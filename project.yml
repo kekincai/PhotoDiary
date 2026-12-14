@@ -56,6 +56,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Photo Diary
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Photo Diary keeps your diary in each photo's caption. It needs to read and edit captions, and never copies or uploads your photos.
+        INFOPLIST_KEY_NSCameraUsageDescription: "Take a photo and write your thoughts directly into its caption."
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

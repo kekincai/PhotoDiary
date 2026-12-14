@@ -4,52 +4,50 @@ import MapKit
 
 // MARK: 列表
 
-/// 按月分组的大照片卡片；顶部“那年今日”横幅。
+/// 按照片拍摄月份翻阅：每月第一篇是开篇，其余收成一行一行（见 MonthSpread）。
+/// 写作统计留在回顾，往年的照片从回顾进入；这里只有日记本身。
 struct ListContent: View {
+    /// 滚动视图的可见大小：宽度定版面，开篇照片最多占高度的 48%。
+    let viewport: CGSize
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
-    @Environment(\.zoomNamespace) private var namespace
-    @Environment(\.isWide) private var wide
     @Environment(\.displayScale) private var scale
-    @State private var width: CGFloat = 0
+
+    private var width: CGFloat { viewport.width }
+    private var layout: SpreadLayout { SpreadLayout(width: width, viewportHeight: viewport.height) }
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             if store.isLimited {
-                LimitedAccessBanner().padding(.horizontal, Metrics.page).padding(.top, 18)
+                LimitedAccessBanner().padding(.horizontal, Metrics.page).padding(.top, 12)
             }
             // 第一次读取照片库的整个过程都显示进度；读到的日记接在下面先显示出来。
             if store.isFirstScan && !store.diaries.isEmpty {
                 FirstScanView(placeholders: false)
             }
-            if let memory = store.onThisDay.first {
-                OnThisDayBanner(entry: memory)
-                    .padding(.horizontal, Metrics.page)
-                    .padding(.top, 16)
-            }
             if store.diaries.isEmpty {
                 emptyState
             }
-            ForEach(Array(store.months.enumerated()), id: \.element.id) { index, month in
-                MonthHeading(date: month.start, count: month.entries.count)
-                    .padding(.horizontal, Metrics.text)
-                    .padding(.top, index == 0 ? 26 : 4)
-                    .padding(.bottom, 12)
-                EntryCardGrid(entries: month.entries, onAppear: prefetch(after:))
-                    .padding(.bottom, Metrics.Spacing.xxl)
+            if width > 0 {
+                ForEach(Array(store.months.enumerated()), id: \.element.id) { index, month in
+                    MonthSpread(month: month, layout: layout, isFirst: index == 0, onAppear: prefetch(after:))
+                }
             }
         }
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
     }
 
-    /// 一张卡片出现时，让后面几张的照片先解好；手机上卡片宽 = 屏宽 − 32，4:3。
+    /// 一篇出现时，让后面几篇的照片先解好：开篇按它在版面上的实际大小，余篇按缩略图。
+    /// 尺寸要和 AssetImage 请求的一模一样，否则命中不了缓存。
     private func prefetch(after entry: DiaryEntry) {
-        guard !wide, width > 0 else { return }
-        let next = store.entries(after: entry.id, count: 6).map(\.id)
+        guard width > 0 else { return }
+        let next = store.entries(after: entry.id, count: 6)
         guard !next.isEmpty else { return }
-        let cardWidth = width - Metrics.page * 2
-        let px = AssetImages.pixelSize(points: CGSize(width: cardWidth, height: cardWidth * 3 / 4), scale: scale)
-        AssetImages.shared.startCaching(ids: next, pixelSize: px)
+        let leads = Set(store.months.compactMap { $0.entries.first?.id })
+        let thumb = AssetImages.pixelSize(points: CGSize(width: SpreadLayout.thumb, height: SpreadLayout.thumb), scale: scale)
+        AssetImages.shared.startCaching(ids: next.filter { !leads.contains($0.id) }.map(\.id), pixelSize: thumb)
+        for lead in next where leads.contains(lead.id) {
+            AssetImages.shared.startCaching(ids: [lead.id], pixelSize: AssetImages.pixelSize(points: layout.leadPhotoSize(for: lead), scale: scale))
+        }
     }
 
     @ViewBuilder private var emptyState: some View {
@@ -68,13 +66,11 @@ struct FirstScanView: View {
     @Environment(DiaryStore.self) private var store
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 32) {
+        VStack(alignment: .leading, spacing: 28) {
             progressCard
-            if placeholders {
-                ForEach(0..<2, id: \.self) { _ in PlaceholderCard() }
-            }
+                .padding(.horizontal, Metrics.page)
+            if placeholders { SpreadPlaceholder() }
         }
-        .padding(.horizontal, Metrics.page)
         .padding(.top, 16)
     }
 
@@ -115,97 +111,59 @@ struct FirstScanView: View {
             }
         }
         .padding(Metrics.Spacing.l)
-        .background(Color.tile, in: .rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
+        .galleryCard(cornerRadius: Metrics.Radius.hero)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// 和 EntryCard 一样的形状，灰块加闪光。
-private struct PlaceholderCard: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            RoundedRectangle(cornerRadius: Metrics.Radius.hero, style: .continuous)
-                .aspectRatio(4 / 3, contentMode: .fit)
-            Group {
-                Capsule().frame(width: 150, height: 11)
-                Capsule().frame(maxWidth: 260).frame(height: 18)
-                Capsule().frame(maxWidth: .infinity).frame(height: 13)
-                Capsule().frame(maxWidth: 220).frame(height: 13)
-            }
-            .padding(.horizontal, 4)
-        }
-        .foregroundStyle(Color.tile)
-        .shimmer()
-        .accessibilityHidden(true)
-    }
-}
-
-/// 月份标题：“10月”半粗，年份和篇数退后一层。
+/// 月份标题，像书里的章节：衬线粗体月份和年份，中间一条细线拉到右边的篇数。
 struct MonthHeading: View {
     let date: Date
     var count: Int? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // 辅助功能大字号时一行放不下：篇数换到下一行，年份不拆开。
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-        layout {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(DiaryDates.monthName(date))
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(Color.ink)
-                Text(DiaryDates.year(date))
-                    .font(.subheadline)
-                    .foregroundStyle(Color.meta)
-                    .fixedSize()
-            }
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            if let count {
-                Text("\(count) 篇")
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(Color.meta)
-                    .fixedSize()
+        Group {
+            // 辅助功能大字号时一行放不下：篇数换到下一行，年份不拆开，不画细线。
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    title
+                    countText
+                }
+            } else {
+                HStack(alignment: .center, spacing: 10) {
+                    title
+                    Rectangle()
+                        .fill(Color.hairline)
+                        .frame(height: 0.5)
+                        .accessibilityHidden(true)
+                    countText
+                }
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
-}
 
-/// 灰底小卡片：缩略图、“1 年前的今天”、宋体一行。
-private struct OnThisDayBanner: View {
-    let entry: DiaryEntry
-    @Environment(\.brand) private var brand
-
-    var body: some View {
-        NavigationLink(value: Route.entry(entry.id)) {
-            HStack(spacing: 12) {
-                AssetImage(id: entry.id, pointSize: CGSize(width: 48, height: 48))
-                    .frame(width: 48, height: 48)
-                    .clipShape(.rect(cornerRadius: Metrics.Radius.thumb, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(DiaryDates.onThisDay(entry.day))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(brand)
-                    Text(entry.title)
-                        .font(.diary(15, relativeTo: .subheadline))
-                        .foregroundStyle(Color.ink)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color(.tertiaryLabel))
-            }
-            .padding(.leading, 8)
-            .padding(.trailing, 16)
-            .padding(.vertical, 8)
-            .background(Color.tile, in: .rect(cornerRadius: Metrics.Radius.card, style: .continuous))
-            .contentShape(.rect(cornerRadius: Metrics.Radius.card))
+    private var title: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(DiaryDates.monthName(date))
+                .font(.diary(24, bold: true, relativeTo: .title2))
+                .foregroundStyle(Color.ink)
+            Text(DiaryDates.year(date))
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .foregroundStyle(Color.meta)
+                .fixedSize()
         }
-        .buttonStyle(.press)
+    }
+
+    @ViewBuilder private var countText: some View {
+        if let count {
+            Text("\(count) 篇")
+                .font(.footnote.weight(.medium).monospacedDigit())
+                .foregroundStyle(Color.meta)
+                .fixedSize()
+        }
     }
 }
 
@@ -226,9 +184,9 @@ struct WeekdayHeader: View {
         .padding(.horizontal, 4)
         .padding(.vertical, 8)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .background(Color(.systemBackground))
+        .background(Color.canvas)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color(.separator)).frame(height: 0.5)
+            Rectangle().fill(Color.hairline).frame(height: 0.5)
         }
         .accessibilityHidden(true)
     }
@@ -311,7 +269,13 @@ private struct MonthGrid: View {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)
                     .overlay { AssetImage(id: first.id) }
-                    .clipShape(.rect(cornerRadius: Metrics.Radius.thumb, style: .continuous))
+                    // 左上角压一层暗，白色日期在亮天空上也看得清。
+                    .overlay {
+                        LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .topLeading, endPoint: .center)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    .editorialPhotoFrame(cornerRadius: Metrics.Radius.thumb)
                     .overlay(alignment: .topLeading) {
                         Text("\(day.day)")
                             .font(.caption.weight(.semibold).monospacedDigit())
@@ -455,12 +419,13 @@ struct DayEntriesView: View {
                     NavigationLink(value: Route.entry(entry.id)) {
                         EntryRow(entry: entry, showsSeparator: entry.id != entries.last?.id)
                     }
-                    .buttonStyle(.row)
+                    .buttonStyle(EntryRow.pressStyle)
                     .entryContextMenu(entry)
                 }
             }
             .padding(.vertical, 8)
         }
+        .background(Color.canvas.ignoresSafeArea())
         // “打开今天的日记”（小组件、快捷指令）在今天还没写时也会到这里。
         .overlay {
             if entries.isEmpty { EmptyHint(title: "这一天还没写日记") }

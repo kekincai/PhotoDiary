@@ -38,6 +38,8 @@ struct EditorRequest: Identifiable, Hashable {
     var seed: String? = nil
     /// 点哪个按钮打开的（matchedTransitionSource 的 id）：编辑器从这个按钮放大出来。
     var zoomSource: String? = nil
+    /// 从详情页追加：保存后回到详情，让刚写的那段露出来（见 Router.appendLanding）。
+    var landsInDetail = false
 
     /// “追加感想”按钮的 zoom 来源 id。
     static func appendButton(_ assetID: String) -> String { "append:\(assetID)" }
@@ -47,7 +49,7 @@ struct EditorRequest: Identifiable, Hashable {
 @Observable
 final class Router {
     var tab: AppTab = .journal {
-        didSet { if tab != oldValue { tabBarCollapsed = false } }
+        didSet { if tab != oldValue { tabBarCollapsed = false; searchShowsTabBar = false } }
     }
     var journalPath: [Route] = []
     var reviewPath: [Route] = []
@@ -57,7 +59,23 @@ final class Router {
     private(set) var scrollToTopRequests: [AppTab: Int] = [:]
 
     /// 往下滚时标签栏收起成只剩当前标签的小胶囊（系统标签栏的做法），往上滚或回到顶部时展开。
+    /// 日记收起时小胶囊旁边换成视图切换（照片 App 的做法）。
     private(set) var tabBarCollapsed = false
+    /// 各标签根页面是否在顶部附近：在顶部再点当前标签不用再滚，换成收起（日记露出视图切换）。
+    private var nearTop: [AppTab: Bool] = [:]
+
+    /// 搜索页底部平时是［🔍］+ 搜索框。在搜索页起点再点 🔍，换成完整的标签栏去别的标签；
+    /// 点标签栏里的“搜索”或滚动页面换回搜索框，切走标签时复原。
+    var searchShowsTabBar = false
+
+    /// 详情页上追加感想保存成功、表单收起后的一次性通知：哪张照片、这是第几次。
+    /// 详情页看到自己的照片就把新的那段滚出来、洇一次墨，然后清掉；取消、失败、别处同步来的改动都不会有它。
+    var appendLanding: AppendLanding?
+
+    struct AppendLanding: Equatable {
+        let assetID: String
+        let id = UUID()
+    }
 
     var showAddFromPhotos = false
     var showSettings = false
@@ -86,7 +104,14 @@ final class Router {
     /// 点标签栏（iOS 惯例）：切到别的标签只切换；点当前标签时，在子页面先回到根页面，已在根页面则滚回顶部。
     func select(_ tab: AppTab) {
         guard tab == self.tab else { self.tab = tab; return }
-        if isAtRoot { scrollToTop(tab) } else { popToRoot() }
+        if tab == .search, searchShowsTabBar { searchShowsTabBar = false; return }
+        guard isAtRoot else { popToRoot(); return }
+        // 日记已在顶部：收起标签栏，露出视图切换（地图、短列表滚不动，靠这里换视图）。
+        if tab == .journal, !tabBarCollapsed, nearTop[.journal] ?? true {
+            setCollapsed(true)
+        } else {
+            scrollToTop(tab)
+        }
     }
 
     func scrollToTop(_ tab: AppTab) {
@@ -167,6 +192,7 @@ final class Router {
             editor = nil
             tab = .search
             searchPath = []
+            searchShowsTabBar = false
             searchRequest = query
         }
     }
@@ -197,10 +223,12 @@ final class Router {
     // MARK: 标签栏收起
 
     /// 根页面的滚动视图每次滚动都来报一下：往下滚过一段就收起，往上滚一点就展开，靠近顶部一定展开。
+    /// 靠近顶部时只有往上滚才展开：在顶部点“日记”收起后，轻轻一动或换视图时新列表报一次位置，都不该弹回去。
     func scrolled(from old: CGFloat, to new: CGFloat) {
         let delta = new - old
+        nearTop[tab] = new < 48
         if new < 48 {
-            setCollapsed(false)
+            if delta < -1 { setCollapsed(false) }
         } else if delta > 4 {
             setCollapsed(true)
         } else if delta < -4 {
@@ -209,6 +237,9 @@ final class Router {
     }
 
     func expandTabBar() { setCollapsed(false) }
+
+    /// 换了视图：新的列表从顶上开始。
+    func resetScroll(_ tab: AppTab) { nearTop[tab] = true }
 
     private func setCollapsed(_ collapsed: Bool) {
         guard collapsed != tabBarCollapsed else { return }

@@ -17,7 +17,7 @@ final class IntelligenceTests: DiaryUITestCase {
         tap(tagToken)
         XCTAssertTrue(app.buttons["去掉“标签“散步””"].waitForExistence(timeout: 5), "点了建议没有变成正式筛选")
         XCTAssertEqual(field.value as? String, "去年 散步", "采纳标签后输入的文字不该变")
-        tap(app.buttons["回到日记"])
+        leaveSearch()
     }
 
     /// 写“下午去散步”：键盘上方出现 #散步# 的建议，点一下写进正文末尾，保存后详情页有这个标签。

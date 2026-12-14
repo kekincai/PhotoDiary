@@ -126,7 +126,59 @@ class DiaryUITestCase: XCTestCase {
             guard back.waitForExistence(timeout: 1), back.isHittable else { break }
             back.tap()
         }
+        // 标签栏收起着时“日记”是小胶囊，先展开。
+        let compact = button(containing: "展开标签栏")
+        if compact.waitForExistence(timeout: 1) { compact.tap() }
         tap(tab("日记"))
+    }
+
+    /// 搜索页左下角的 🔍。
+    @MainActor var searchDockTab: XCUIElement {
+        app.buttons.matching(identifier: "search-dock-tab").firstMatch
+    }
+
+    /// 从搜索页去别的标签：点 🔍 回到搜索首页，再点换出标签栏，点那个标签。
+    @MainActor func leaveSearch(to title: String = "日记", file: StaticString = #filePath, line: UInt = #line) {
+        let target = tab(title)
+        for _ in 0..<2 where !target.waitForExistence(timeout: 2) {
+            tap(searchDockTab, "搜索页左下角的 🔍", file: file, line: line)
+        }
+        tap(target, "标签栏里的\(title)", file: file, line: line)
+    }
+
+    /// 日记的视图切换（列表、日历、照片、地图）：标签栏收起时在“日记”小胶囊旁边。
+    @MainActor var journalModes: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "journal-modes").firstMatch
+    }
+
+    /// 让日记的视图切换露出来：先回到日记根页面，再点“日记”（在顶部时收起标签栏露出视图切换，不在顶部时先回到顶部）。
+    @MainActor func revealJournalModes(file: StaticString = #filePath, line: UInt = #line) {
+        guard !journalModes.waitForExistence(timeout: 2) else { return }
+        let back = app.buttons["BackButton"]
+        for _ in 0..<5 {
+            guard back.waitForExistence(timeout: 1), back.isHittable else { break }
+            back.tap()
+        }
+        // 别的标签收起着：先展开。
+        let compact = button(containing: "展开标签栏")
+        if !journalModes.waitForExistence(timeout: 1), compact.exists { compact.tap() }
+        for _ in 0..<3 where !journalModes.waitForExistence(timeout: 2) {
+            tap(tab("日记"), "标签栏里的日记", file: file, line: line)
+        }
+        XCTAssertTrue(journalModes.waitForExistence(timeout: 5), "点“日记”没有露出视图切换", file: file, line: line)
+    }
+
+    /// 用底部的视图切换换日记的视图。
+    @MainActor func switchJournal(to mode: String, file: StaticString = #filePath, line: UInt = #line) {
+        revealJournalModes(file: file, line: line)
+        tap(journalModes.buttons[mode], "视图切换里的\(mode)", file: file, line: line)
+        assertJournalMode(mode, file: file, line: line)
+    }
+
+    @MainActor func assertJournalMode(_ mode: String, file: StaticString = #filePath, line: UInt = #line) {
+        revealJournalModes(file: file, line: line)
+        let selected = journalModes.buttons.matching(NSPredicate(format: "label == %@ AND isSelected == true", mode)).firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5), "视图没有切到\(mode)", file: file, line: line)
     }
 
     /// 从日记列表打开含这段文字的日记（点的时候系统会自动滚到它）。

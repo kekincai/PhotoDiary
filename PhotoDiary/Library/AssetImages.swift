@@ -233,7 +233,7 @@ final class AssetImages {
                     Log.images.debug("取图已取消 \(id)（\(Int(pixelSize.width))×\(Int(pixelSize.height))）")
                 } else if let error, !allowNetwork, (error as NSError).code == PHPhotosError.networkAccessRequired.rawValue {
                     // 开了“优化储存空间”的照片本机只有小图：缩略图、封面这类本来就只用本地的，拿到模糊的预览就够了，
-                    // 不算失败；每张照片只记一次，免得封面轮换每隔几秒刷一行。
+                    // 不算失败；每张照片只记一次，免得同一张反复刷屏。
                     Task { @MainActor in
                         if AssetImages.shared.notedInCloud.insert(id).inserted {
                             Log.images.notice("原图在 iCloud，只用本地预览 \(id)")

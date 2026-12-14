@@ -54,7 +54,7 @@ final class MoreFlowsTests: DiaryUITestCase {
         tap(app.buttons["完成"], "选日期的完成")
         XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 10), "只选今天时没有今天的日记")
         XCTAssertFalse(button(containing: "寺里的苔藓").exists, "只选今天时混进了别的日子")
-        tap(app.buttons["回到日记"])
+        leaveSearch()
     }
 
     /// 长按日记卡片：“编辑”打开整条说明的编辑器；“分享”打开分享面板。
@@ -82,18 +82,14 @@ final class MoreFlowsTests: DiaryUITestCase {
     /// 照片视图里点一张、地图视图里点一个点，都进到那一篇。
     @MainActor func testOpenEntryFromPhotoGridAndMap() {
         for mode in ["照片", "地图"] {
-            goToJournalRoot()
-            tap(button(containing: "视图："))
-            tap(app.buttons[mode], "视图菜单里的\(mode)")
+            switchJournal(to: mode)
             let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "银杏开始黄了")).firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 15), "\(mode)视图里没有今天的日记")
             // 照片视图第一排在导航栏下面：点格子的下半部分，别点到导航栏上。
             entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
             XCTAssertTrue(app.buttons["追加感想"].waitForExistence(timeout: 10), "从\(mode)视图没有进入详情")
         }
-        goToJournalRoot()
-        tap(button(containing: "视图："))
-        tap(app.buttons["列表"])
+        switchJournal(to: "列表")
     }
 
     /// 回顾页“还没写的照片”：标题打开“从照片添加”；点一张写一篇，保存后回到日记、打开这一篇。

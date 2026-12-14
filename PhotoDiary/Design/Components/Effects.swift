@@ -5,11 +5,13 @@ struct BottomFade: View {
     let height: CGFloat
 
     var body: some View {
-        let bg = Color(.systemBackground)
+        let bg = Color.canvas
+        // 四段缓动：上沿看不出起点，底部几乎实色。
         LinearGradient(stops: [
             .init(color: bg.opacity(0), location: 0),
-            .init(color: bg.opacity(0.75), location: 0.55),
-            .init(color: bg.opacity(0.92), location: 1),
+            .init(color: bg.opacity(0.42), location: 0.36),
+            .init(color: bg.opacity(0.82), location: 0.72),
+            .init(color: bg.opacity(0.97), location: 1.0),
         ], startPoint: .top, endPoint: .bottom)
         .frame(height: height)
         .allowsHitTesting(false)
@@ -26,8 +28,9 @@ struct PhotoScrim: View {
     var body: some View {
         LinearGradient(stops: [
             .init(color: .black.opacity(strength), location: 0),
-            .init(color: .black.opacity(strength * 0.5), location: 0.55),
-            .init(color: .black.opacity(0), location: 1),
+            .init(color: .black.opacity(strength * 0.62), location: 0.38),
+            .init(color: .black.opacity(strength * 0.22), location: 0.72),
+            .init(color: .black.opacity(0), location: 1.0),
         ], startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -44,7 +47,7 @@ struct Shimmer: ViewModifier {
             .overlay {
                 if !reduceMotion {
                     GeometryReader { geo in
-                        LinearGradient(colors: [.clear, Color(.systemBackground).opacity(0.65), .clear],
+                        LinearGradient(colors: [.clear, Color.canvas.opacity(0.65), .clear],
                                        startPoint: .leading, endPoint: .trailing)
                             .frame(width: geo.size.width * 0.5)
                             .offset(x: phase * geo.size.width * 1.5)
@@ -84,4 +87,55 @@ struct StretchyHeader: ViewModifier {
 
 extension View {
     func stretchyHeader() -> some View { modifier(StretchyHeader()) }
+}
+
+// MARK: 画廊：照片框、卡片
+
+/// 照片的框：连续圆角裁切，内侧一圈 0.5pt 细边；需要时加一层贴地投影和一层环境投影。
+struct EditorialPhotoFrame: ViewModifier {
+    let cornerRadius: CGFloat
+    let shadow: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let dark = colorScheme == .dark
+        content
+            .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.photoRim, lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: shadow ? .black.opacity(dark ? 0.24 : 0.04) : .clear, radius: 2, y: 1)
+            .shadow(color: shadow ? .black.opacity(dark ? 0.38 : 0.08) : .clear, radius: 14, y: 6)
+    }
+}
+
+/// 画廊卡片：纸面底色、0.5pt 描边、很淡的贴地加环境投影。
+struct GalleryCard: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let dark = colorScheme == .dark
+        content
+            .background(Color.paperCard, in: .rect(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.rim, lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: .black.opacity(dark ? 0.25 : 0.025), radius: 2, y: 1)
+            .shadow(color: .black.opacity(dark ? 0.42 : 0.055), radius: dark ? 18 : 16, y: dark ? 8 : 7)
+    }
+}
+
+extension View {
+    func editorialPhotoFrame(cornerRadius: CGFloat = Metrics.Radius.innerPhoto, shadow: Bool = false) -> some View {
+        modifier(EditorialPhotoFrame(cornerRadius: cornerRadius, shadow: shadow))
+    }
+
+    func galleryCard(cornerRadius: CGFloat = Metrics.Radius.hero) -> some View {
+        modifier(GalleryCard(cornerRadius: cornerRadius))
+    }
 }

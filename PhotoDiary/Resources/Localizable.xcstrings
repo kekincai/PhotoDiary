@@ -17,22 +17,6 @@
         }
       }
     },
-    "%@…… %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ … %2$@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@…… %2$@"
-          }
-        }
-      }
-    },
     "%@。%@": {
       "localizations": {
         "en": {
@@ -247,34 +231,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld日後"
-          }
-        }
-      }
-    },
-    "%lld 年前": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld year ago"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld years ago"
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld年前"
           }
         }
       }
@@ -496,6 +452,7 @@
       }
     },
     "Apple Intelligence": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -539,6 +496,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "1年の振り返り"
+          }
+        }
+      }
+    },
+    "上次发送 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last sent · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回の送信 · %@"
           }
         }
       }
@@ -591,18 +564,34 @@
         }
       }
     },
-    "之前写的：%@": {
+    "主题色": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Written earlier: %@"
+            "value": "Theme Color"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "以前に書いたこと：%@"
+            "value": "テーマカラー"
+          }
+        }
+      }
+    },
+    "仅导出当前列出的日记，不含照片。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exports only the entries listed now, without photos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いま表示されている日記だけを書き出します。写真は含まれません。"
           }
         }
       }
@@ -827,34 +816,18 @@
         }
       }
     },
-    "全部照片": {
+    "全部": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All Photos"
+            "value": "All"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "すべての写真"
-          }
-        }
-      }
-    },
-    "关于": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "About"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このAppについて"
+            "value": "すべて"
           }
         }
       }
@@ -1387,18 +1360,18 @@
         }
       }
     },
-    "回到日记": {
+    "回到搜索首页": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back to Diary"
+            "value": "Back to Search Home"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "日記に戻る"
+            "value": "検索のトップに戻る"
           }
         }
       }
@@ -1463,22 +1436,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "iPhone の Watch App で「写真日記」をインストールすると、手首で日記を読み返したり感想を口述したりできます。"
-          }
-        }
-      }
-    },
-    "在“设置”中修改": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change in Settings"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「設定」で変更"
           }
         }
       }
@@ -1659,18 +1616,18 @@
         }
       }
     },
-    "导出全部日记（Markdown）": {
+    "导出全部日记": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Export All Entries (Markdown)"
+            "value": "Export All Entries"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "すべての日記を書き出す（Markdown）"
+            "value": "すべての日記を書き出す"
           }
         }
       }
@@ -1687,6 +1644,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "診断ログを書き出す"
+          }
+        }
+      }
+    },
+    "展开": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展開"
           }
         }
       }
@@ -1767,22 +1740,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "iPhone に送信しました"
-          }
-        }
-      }
-    },
-    "已同步 · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synced · %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同期済み · %@"
           }
         }
       }
@@ -1905,22 +1862,23 @@
         }
       }
     },
-    "往年的今天还没有日记": {
+    "当前设备不支持拍照": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No entries from this day in past years"
+            "value": "Camera is not available on this device."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "過去のこの日の日記はまだありません"
+            "value": "このデバイスではカメラを使用できません。"
           }
         }
       }
     },
+    "往年的今天还没有日记": {},
     "手记建议": {
       "extractionState": "stale",
       "localizations": {
@@ -1934,6 +1892,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ジャーナルの提案"
+          }
+        }
+      }
+    },
+    "打不开这张照片：照片日记可能没有访问它的权限": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't open this photo. Photo Diary may not have access to it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真を開けません。フォト日記にアクセス権がない可能性があります。"
           }
         }
       }
@@ -1998,6 +1972,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@に撮影"
+          }
+        }
+      }
+    },
+    "拍照": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラ"
           }
         }
       }
@@ -2098,6 +2088,22 @@
         }
       }
     },
+    "收起": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折りたたむ"
+          }
+        }
+      }
+    },
     "收起键盘": {
       "localizations": {
         "en": {
@@ -2178,6 +2184,22 @@
         }
       }
     },
+    "整条说明匹配时，这些照片不列入日记。忽略首尾空白和大小写，不修改照片说明。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos whose whole caption matches are left out of the diary. Leading and trailing spaces and letter case are ignored; captions aren’t changed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャプション全体が一致する写真は日記に含めません。前後の空白と大文字・小文字は区別せず、キャプションは変更しません。"
+          }
+        }
+      }
+    },
     "日历": {
       "localizations": {
         "en": {
@@ -2190,6 +2212,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "カレンダー"
+          }
+        }
+      }
+    },
+    "日常": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyday"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日々の設定"
           }
         }
       }
@@ -2450,6 +2488,22 @@
         }
       }
     },
+    "最近照片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent Photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近の写真"
+          }
+        }
+      }
+    },
     "最近的照片都写过了": {
       "localizations": {
         "en": {
@@ -2666,6 +2720,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "パイン"
+          }
+        }
+      }
+    },
+    "查看照片和之前写的": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the photo and what you wrote before"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真と前に書いたことを表示します"
+          }
+        }
+      }
+    },
+    "查看说明格式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the caption format"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャプションの形式を表示します"
           }
         }
       }
@@ -3054,6 +3140,38 @@
         }
       }
     },
+    "照片与日记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos & Diary"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真と日記"
+          }
+        }
+      }
+    },
+    "照片中的说明": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caption in the Photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真のキャプション"
+          }
+        }
+      }
+    },
     "照片库是空的": {
       "localizations": {
         "en": {
@@ -3086,6 +3204,22 @@
         }
       }
     },
+    "照片没能存进照片库，再拍一次试试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo couldn't be saved to your library. Try taking it again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真をライブラリに保存できませんでした。もう一度撮影してください。"
+          }
+        }
+      }
+    },
     "照片访问": {
       "localizations": {
         "en": {
@@ -3098,22 +3232,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "写真へのアクセス"
-          }
-        }
-      }
-    },
-    "版本": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バージョン"
           }
         }
       }
@@ -3182,6 +3300,22 @@
         }
       }
     },
+    "相册": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アルバム"
+          }
+        }
+      }
+    },
     "石墨": {
       "localizations": {
         "en": {
@@ -3210,6 +3344,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "示例 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サンプル · %@"
+          }
+        }
+      }
+    },
+    "示例日记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample Entry"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サンプルの日記"
           }
         }
       }
@@ -3470,6 +3636,22 @@
         }
       }
     },
+    "自定义": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム"
+          }
+        }
+      }
+    },
     "自定义颜色": {
       "localizations": {
         "en": {
@@ -3550,22 +3732,6 @@
         }
       }
     },
-    "视图：%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View: %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "表示：%@"
-          }
-        }
-      }
-    },
     "视频": {
       "localizations": {
         "en": {
@@ -3610,22 +3776,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定…"
-          }
-        }
-      }
-    },
-    "说明和这些文字完全一样的照片不算日记。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photos whose caption exactly matches one of these aren’t treated as diary entries."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "キャプションがこれらと完全に一致する写真は日記として扱いません。"
           }
         }
       }
@@ -4091,22 +4241,6 @@
         }
       }
     },
-    "通用": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "General"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一般"
-          }
-        }
-      }
-    },
     "通知未允许": {
       "localizations": {
         "en": {
@@ -4167,6 +4301,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "インデックスを再作成しますか？"
+          }
+        }
+      }
+    },
+    "重新读取允许访问的照片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reread Allowed Photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセスを許可した写真を読み直す"
           }
         }
       }

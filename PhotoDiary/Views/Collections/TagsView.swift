@@ -31,6 +31,7 @@ struct TagsView: View {
             .padding(.top, 12)
             .padding(.bottom, 40)
         }
+        .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("标签")
         .navigationSubtitle(subtitle)
         .toolbarTitleDisplayMode(.large)
@@ -90,7 +91,9 @@ struct TagsView: View {
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color.white, selected ? brand : Color.black.opacity(0.15))
                             .shadow(color: .black.opacity(0.25), radius: 2)
-                            .padding(10)
+                            // 对齐前面那张照片的右上角（上面露出 5pt 的是后面那张衬纸）。
+                            .padding(.top, 15)
+                            .padding(.trailing, 10)
                     }
                     .opacity(selection.isEmpty || selected ? 1 : 0.7)
             }
@@ -147,27 +150,39 @@ struct TagsView: View {
     }
 }
 
-/// 标签封面：最近一篇的照片，下方标签名和篇数。
+/// 标签封面：像一叠照片，最近一篇的照片压在一张衬纸上；下方衬线标签名和篇数。
 struct TagCover: View {
     let name: String
     let detail: String
     @Environment(DiaryStore.self) private var store
+    @Environment(\.brand) private var brand
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .background(Color.tile)
-                .overlay {
-                    if let id = store.entries(tagged: name).first?.id {
-                        AssetImage(id: id)
+            ZStack(alignment: .top) {
+                // 后面那张衬纸，从照片上沿露出 5pt。
+                RoundedRectangle(cornerRadius: Metrics.Radius.card - 2, style: .continuous)
+                    .fill(Color.paperCard)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Metrics.Radius.card - 2, style: .continuous)
+                            .strokeBorder(Color.rim, lineWidth: 0.5)
                     }
-                }
-                .clipShape(.rect(cornerRadius: Metrics.Radius.card, style: .continuous))
-                .padding(.bottom, 4)
-            Text(verbatim: "#\(name)#")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.ink)
+                    .aspectRatio(1, contentMode: .fit)
+                    .padding(.horizontal, 10)
+                    .offset(y: -5)
+                Color.tile
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        if let id = store.entries(tagged: name).first?.id {
+                            AssetImage(id: id)
+                        }
+                    }
+                    .editorialPhotoFrame(cornerRadius: Metrics.Radius.card, shadow: true)
+            }
+            .padding(.top, 5)
+            .padding(.bottom, 6)
+            Text(title)
+                .font(.diary(16, bold: true, relativeTo: .subheadline))
                 .lineLimit(1)
             Text(detail)
                 .font(.footnote)
@@ -177,6 +192,15 @@ struct TagCover: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(Spoken.tag(name))，\(detail)")
+    }
+
+    /// 两个 # 用主题色，标签名用墨色。
+    private var title: AttributedString {
+        var mark = AttributedString("#")
+        mark.foregroundColor = brand
+        var text = AttributedString(name)
+        text.foregroundColor = Color.ink
+        return mark + text + mark
     }
 }
 
@@ -192,6 +216,7 @@ struct TagEntriesView: View {
                 .padding(.top, Metrics.Spacing.m)
                 .padding(.bottom, 40)
         }
+        .background(Color.canvas.ignoresSafeArea())
         .overlay {
             if entries.isEmpty { EmptyHint(title: "这个标签下没有日记了") }
         }
@@ -213,6 +238,7 @@ struct PlaceEntriesView: View {
                 .padding(.top, Metrics.Spacing.m)
                 .padding(.bottom, 40)
         }
+        .background(Color.canvas.ignoresSafeArea())
         .overlay {
             if entries.isEmpty { EmptyHint(title: "这个地点没有日记了") }
         }

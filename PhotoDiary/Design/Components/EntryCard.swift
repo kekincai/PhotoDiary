@@ -1,66 +1,121 @@
 import SwiftUI
 
-/// 首页的大照片卡片：4:3 照片，下面是日期地点、标题、预览和标签。
+/// 首页的画廊卡片：纸面卡片上衬一圈边的照片（按原比例，限制在 0.82–1.52 之间），
+/// 下面左栏是日期和星期，右栏是日期地点、标题、预览和标签。
 struct EntryCard: View {
     let entry: DiaryEntry
     var namespace: Namespace.ID?
+    @Environment(\.brand) private var brand
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.Spacing.m) {
-            Color.clear
-                .aspectRatio(4 / 3, contentMode: .fit)
-                // 首页的主画面：原图在 iCloud 时也下载清晰的，不停在模糊的本地预览上。
-                .overlay { AssetImage(id: entry.id, allowNetwork: true) }
-                .clipShape(.rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
-                .overlay(alignment: .bottomTrailing) {
-                    if entry.segments.count > 1 {
-                        ParagraphBadge(count: entry.segments.count).padding(Metrics.Spacing.m)
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    MediaBadge(kind: entry.mediaKind).padding(Metrics.Spacing.m)
-                }
-                .zoomSource(entry.id, in: namespace, cornerRadius: Metrics.Radius.hero)
-
-            VStack(alignment: .leading, spacing: Metrics.Spacing.xs) {
-                Text(metaLine)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.meta)
-                    // 平时一行；大字号时可以换行，不把地点截掉。
-                    .lineLimit(2)
-                if !entry.title.isEmpty {
-                    Text(entry.title)
-                        .font(.diary(20, bold: true, relativeTo: .title3))
-                        .lineSpacing(4)
-                        .foregroundStyle(Color.ink)
-                }
-                if !entry.preview.isEmpty {
-                    Text(entry.preview)
-                        .font(.diary(15.5, relativeTo: .subheadline))
-                        .lineSpacing(7)
-                        .lineLimit(3)
-                        .foregroundStyle(Color.inkSecondary)
-                }
-                if !entry.tags.isEmpty {
-                    Text(entry.tagLine)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(Color.meta)
-                        .padding(.top, 2)
-                }
-            }
-            .multilineTextAlignment(.leading)
-            // 文字按自己需要的高度排，字号再大也不被压成一行加省略号。
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Metrics.Spacing.xs)
+        VStack(alignment: .leading, spacing: 0) {
+            photo
+                .padding(.horizontal, Metrics.mat)
+                .padding(.top, Metrics.mat)
+            spread
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+                .padding(.bottom, 18)
         }
-        .contentShape(.rect)
+        .galleryCard(cornerRadius: Metrics.Radius.hero)
+        .contentShape(.rect(cornerRadius: Metrics.Radius.hero))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entry.spokenSummary)
     }
 
-    /// 周五 · 10月30日 · 杉并区
+    private var photo: some View {
+        let ratio = min(max(entry.aspectRatio, 0.82), 1.52)
+        return Color.tile
+            .aspectRatio(ratio, contentMode: .fit)
+            // 首页的主画面：原图在 iCloud 时也下载清晰的，不停在模糊的本地预览上。
+            .overlay { AssetImage(id: entry.id, allowNetwork: true) }
+            .editorialPhotoFrame(cornerRadius: Metrics.Radius.innerPhoto)
+            .overlay(alignment: .bottomTrailing) {
+                if entry.segments.count > 1 {
+                    ParagraphBadge(count: entry.segments.count).padding(Metrics.Spacing.m)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                MediaBadge(kind: entry.mediaKind).padding(Metrics.Spacing.m)
+            }
+            .zoomSource(entry.id, in: namespace, cornerRadius: Metrics.Radius.innerPhoto)
+    }
+
+    private var spread: some View {
+        // 辅助功能大字号时左右两栏会把正文挤窄：改成上下排，日期缩成一行。
+        let accessible = typeSize.isAccessibilitySize
+        let layout = accessible
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.Spacing.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+        return layout {
+            dateStamp
+            if !accessible {
+                Rectangle().fill(Color.hairline).frame(width: 0.5).padding(.vertical, 2)
+            }
+            story
+        }
+    }
+
+    @ViewBuilder private var dateStamp: some View {
+        let day = Text("\(entry.day.day)")
+            .font(.diary(26, bold: true, relativeTo: .title2))
+            .foregroundStyle(Color.ink)
+            .monospacedDigit()
+        let weekday = Text(DiaryDates.weekday(entry.displayDate))
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Color.meta)
+        if typeSize.isAccessibilitySize {
+            HStack(alignment: .firstTextBaseline, spacing: 6) { day; weekday }
+        } else {
+            VStack(spacing: 2) { day; weekday }
+                .frame(minWidth: 44, alignment: .top)
+        }
+    }
+
+    private var story: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(metaLine)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.meta)
+                // 平时一行；大字号时可以换行，不把地点截掉。
+                .lineLimit(2)
+            if !entry.title.isEmpty {
+                Text(entry.title)
+                    .font(.diary(20, bold: true, relativeTo: .title3))
+                    .lineSpacing(4)
+                    .foregroundStyle(Color.ink)
+            }
+            if !entry.preview.isEmpty {
+                Text(entry.preview)
+                    .font(.diary(15.5, relativeTo: .subheadline))
+                    .lineSpacing(7)
+                    .lineLimit(3)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            if !entry.tags.isEmpty {
+                FlowLayout(spacing: 6) {
+                    ForEach(entry.tags, id: \.self) { tag in
+                        Text(verbatim: "#\(tag)#")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(brand)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(brand.soft(), in: .capsule)
+                    }
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+        // 文字按自己需要的高度排，字号再大也不被压成一行加省略号。
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 10月30日 · 杉并区（星期在左栏）
     private var metaLine: String {
-        [DiaryDates.weekday(entry.displayDate), DiaryDates.short(entry.day), entry.placeName]
+        [DiaryDates.short(entry.day), entry.placeName]
             .compactMap { $0 }
             .joined(separator: " · ")
     }
@@ -71,6 +126,9 @@ struct EntryRow: View {
     let entry: DiaryEntry
     var showsSeparator = true
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// 行按钮按下时的底色：暖亚麻，不用冷灰的 systemGray6。
+    static var pressStyle: PressStyle { PressStyle(scale: 1, highlight: Color.tile) }
 
     var body: some View {
         // 辅助功能大字号时左边的日期栏和右边的缩略图会把正文挤成一字一行：改成上下排。
@@ -83,7 +141,8 @@ struct EntryRow: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.meta)
                 Text("\(entry.day.day)")
-                    .font(.system(.title2, design: .default, weight: .semibold))
+                    .font(.diary(23, bold: true, relativeTo: .title3))
+                    .monospacedDigit()
                     .foregroundStyle(Color.ink)
             }
             .frame(minWidth: 36)
@@ -115,7 +174,7 @@ struct EntryRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Metrics.Spacing.l)
             .overlay(alignment: .bottom) {
-                if showsSeparator { Rectangle().fill(Color.hairline).frame(height: 1) }
+                if showsSeparator { Rectangle().fill(Color.hairline).frame(height: 0.5) }
             }
 
             thumbnail
@@ -140,7 +199,7 @@ struct EntryRow: View {
         let side = Metrics.rowThumb
         return AssetImage(id: entry.id, pointSize: CGSize(width: side, height: side))
             .frame(width: side, height: side)
-            .clipShape(.rect(cornerRadius: Metrics.Radius.tile, style: .continuous))
+            .editorialPhotoFrame(cornerRadius: Metrics.Radius.tile)
             .overlay(alignment: .bottomTrailing) {
                 if entry.segments.count > 1 {
                     ParagraphBadge(count: entry.segments.count).padding(Metrics.Spacing.xs)

@@ -27,7 +27,35 @@ final class WritingTests: DiaryUITestCase {
         XCTAssertTrue(text(containing: "寺里的苔藓").waitForExistence(timeout: 5), "追加时纸上没有显示之前写的字")
         type("\(mark) 过了几天再看")
         saveEditor()
-        XCTAssertTrue(text(containing: mark).waitForExistence(timeout: 10), "追加的感想没有出现在详情页")
+        let fresh = text(containing: mark)
+        XCTAssertTrue(fresh.waitForExistence(timeout: 10), "追加的感想没有出现在详情页")
+        // 保存回来直接读得到刚写的字：在屏幕上、没被底部按钮挡住。
+        let visible = NSPredicate(format: "isHittable == true")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: visible, evaluatedWith: fresh)], timeout: 5), .completed,
+                       "追加保存后新写的那段不在眼前")
+    }
+
+    /// 编辑器顶上只有一行参照；点小照片收起键盘看完整照片，点照片回到正文，写到一半的字还在、光标回来。
+    @MainActor func testEditorReferenceExpandsAndReturnsToWriting() {
+        openEntry("寺里的苔藓")
+        tap(app.buttons["追加感想"])
+        let field = editorText
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        type("写到一半")
+        tap(app.buttons["editor.reference"], "编辑器顶上的参照行")
+        let photo = app.buttons["editor.reference.photo"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 5), "点参照行后没有展开照片")
+        tap(photo, "展开的照片")
+        XCTAssertTrue(app.buttons["editor.reference"].waitForExistence(timeout: 5), "点照片后没有收回参照行")
+        let deadline = Date.now.addingTimeInterval(3)
+        while (field.value(forKey: "hasKeyboardFocus") as? Bool) != true, Date.now < deadline {
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "收回参照后正文没有拿回焦点")
+        XCTAssertTrue((field.value as? String)?.contains("写到一半") == true, "展开、收起后写到一半的字不见了")
+        tap(app.buttons["取消"])
+        tap(app.buttons["放弃"])
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10))
     }
 
     @MainActor func testEditDiaryFromDetail() {
@@ -46,8 +74,8 @@ final class WritingTests: DiaryUITestCase {
     @MainActor func testAppendFromListContextMenu() {
         let mark = marker("长按")
         goToJournalRoot()
-        // 列表最上面“1 年前的今天”也含这段字，要长按的是下面的日记卡片（读法以日期开头）。
-        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label BEGINSWITH %@)", "去年今天的咖啡", "1 年前")).firstMatch
+        // 列表里不再有“那年今日”横幅，含这段字的只有这篇日记自己（开篇或余篇）。
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "去年今天的咖啡")).firstMatch
         for _ in 0..<10 where !card.waitForExistence(timeout: 1) { app.swipeUp() }
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.press(forDuration: 1.2)

@@ -37,7 +37,7 @@ struct DateRangeCalendar: View {
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 24)
             }
-            .background(Color(.systemBackground))
+            .background(Color.canvas.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -136,6 +136,11 @@ private struct RangeMonthGrid: View {
                 if let first {
                     AssetImage(id: first.id)
                         .overlay { if selected { brand.opacity(endpoint ? 0.45 : 0.3) } }
+                        // 左上角压一层暗，白色日期在亮天空上也看得清（和日记的日历一样）。
+                        .overlay {
+                            LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .topLeading, endPoint: .center)
+                                .allowsHitTesting(false)
+                        }
                 } else if endpoint {
                     brand
                 } else if selected {
@@ -165,7 +170,13 @@ private struct RangeMonthGrid: View {
                 }
             }
             .overlay {
-                if endpoint && first != nil { shape.strokeBorder(brand, lineWidth: 2.5) }
+                if first != nil {
+                    if endpoint {
+                        shape.strokeBorder(brand, lineWidth: 2.5)
+                    } else {
+                        shape.strokeBorder(Color.photoRim, lineWidth: 0.5)
+                    }
+                }
             }
             .contentShape(shape)
     }

@@ -34,7 +34,7 @@ struct PressStyle: ButtonStyle {
 
 extension ButtonStyle where Self == PressStyle {
     static var press: PressStyle { PressStyle() }
-    static var row: PressStyle { PressStyle(scale: 1, highlight: Color(.systemGray6)) }
+    static var row: PressStyle { PressStyle(scale: 1, highlight: Color.tile) }
 }
 
 extension View {

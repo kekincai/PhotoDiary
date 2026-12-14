@@ -28,10 +28,12 @@ struct AccessibilityTests {
         #expect(spoken.contains("京都"))
     }
 
-    @Test func summaryMentionsSegmentsAndMediaKind() {
+    /// 写过两次：读出隔了多久再读后来那段，不读“2 段”这种数字。
+    @Test func summaryMentionsLaterWritingAndMediaKind() {
         let e = entry("第一段\n— 2026.10.20\n\n第二段\n— 2026.10.25", kind: .video)
         let spoken = e.spokenSummary
-        #expect(spoken.contains("2 段"))
+        #expect(spoken.contains("5 天后：第二段"))
+        #expect(!spoken.contains("2 段"))
         #expect(spoken.hasSuffix("视频"))
         #expect(entry("一张", kind: .livePhoto).spokenSummary.hasSuffix("实况照片"))
     }

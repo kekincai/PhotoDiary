@@ -40,16 +40,20 @@ enum Spoken {
 }
 
 extension DiaryEntry {
-    /// 一篇日记读出来的样子：日期和地点、标题、预览、标签、段数、媒体类型，用句号隔开。
-    /// 例如“10月30日 周五，杉并区。买到了熟透的无花果。切开的时候汁水流到桌布上。标签：美食”。
+    /// 一篇日记读出来的样子：拍摄日和地点、第一句、余文或后来写的那段（先说隔了多久）、标签、媒体类型，用句号隔开。
+    /// 例如“10月30日 周五，杉并区。买到了熟透的无花果。切开的时候汁水流到桌布上。标签：美食”，
+    /// 写过两次的“……等了一个小时才等到云散开。3 年后：现在才想起来……”。
     var spokenSummary: String {
         var when = DiaryDates.dayTitle(displayDate)
         if day.year != DayStamp.today.year { when = DiaryDates.fullWithWeekday(displayDate) }
         var parts = [placeName.map { String(localized: "\(when)，\($0)", bundle: .app, locale: .app) } ?? when]
-        if !title.isEmpty { parts.append(title) }
-        if !preview.isEmpty { parts.append(preview) }
+        let excerpt = DiaryExcerpt(self)
+        if !excerpt.title.isEmpty, !excerpt.isTagsOnly { parts.append(excerpt.title) }
+        if !excerpt.rest.isEmpty { parts.append(excerpt.rest) }
+        if let later = excerpt.later {
+            parts.append(String(localized: "\(later.when)：\(later.text)", bundle: .app, locale: .app))
+        }
         if let tags = Spoken.tags(tags) { parts.append(tags) }
-        if segments.count > 1 { parts.append(String(localized: "\(segments.count) 段", bundle: .app, locale: .app)) }
         switch mediaKind {
         case .photo: break
         case .video: parts.append(String(localized: "视频", bundle: .app, locale: .app))

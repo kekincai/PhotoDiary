@@ -10,6 +10,8 @@ enum Metrics {
     static let text: CGFloat = 20
     /// 详情页正文的阅读边距。
     static let reading: CGFloat = 24
+    /// 画廊卡片里照片四周的衬纸边。
+    static let mat: CGFloat = 10
 
     // MARK: 间距
 
@@ -27,24 +29,26 @@ enum Metrics {
     enum Radius {
         /// 日历格子、小缩略图。
         static let thumb: CGFloat = 8
-        /// 行里的 78pt 缩略图。
+        /// 行里的 80pt 缩略图。
         static let tile: CGFloat = 12
+        /// 画廊卡片里的照片：hero 圆角减去衬纸边（22 − 10 ≈ 13，略放宽一点看起来才同心）。
+        static let innerPhoto: CGFloat = 13
         /// 灰底卡片、封面。
         static let card: CGFloat = 16
         /// 首页的大照片卡片。
-        static let hero: CGFloat = 24
+        static let hero: CGFloat = 22
     }
 
     // MARK: 控件
 
     /// 浮动玻璃控件的高度。
     static let control: CGFloat = 52
-    /// 主题色“+”按钮。
-    static let primaryAction: CGFloat = 62
+    /// 主题色“+”按钮：和浮动标签栏一样高，两者视觉上对齐。
+    static let primaryAction: CGFloat = 52
     /// 底部浮动标签栏占用的高度，滚动内容要留出来。
-    static let bottomBarInset: CGFloat = 170
+    static let bottomBarInset: CGFloat = 156
     /// 底部只有一个浮动分段控件（“从照片添加”）时要留出来的高度。
     static let bottomControlInset: CGFloat = 110
     /// 列表里行的缩略图边长。
-    static let rowThumb: CGFloat = 78
+    static let rowThumb: CGFloat = 80
 }

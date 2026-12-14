@@ -630,15 +630,23 @@ final class DiaryStore {
     }
 
     /// 索引里出现多次的短说明（不像日记的那种），给设置里的过滤规则做建议。
+    ///
+    /// 按隐藏规则的匹配方式（忽略首尾空白和大小写）归并：“IMG”和“img”是同一条，张数是隐藏后真正会少掉的照片数；
+    /// 显示用其中最常见的写法。
     func frequentShortCaptions(limit: Int = 8) -> [(caption: String, count: Int)] {
-        var counts: [String: Int] = [:]
+        var groups: [String: (total: Int, spellings: [String: Int])] = [:]
         for entry in entries.values where !hiddenIDs.contains(entry.id) {
             let text = entry.caption.trimmingCharacters(in: .whitespacesAndNewlines)
             guard text.count <= 12, !text.contains("\n"), entry.writingDays.isEmpty else { continue }
-            counts[text, default: 0] += 1
+            let key = CaptionFilter.normalized(text)
+            groups[key, default: (0, [:])].total += 1
+            groups[key]!.spellings[text, default: 0] += 1
         }
-        return counts.filter { $0.value >= 2 }
-            .map { (caption: $0.key, count: $0.value) }
+        return groups.values.filter { $0.total >= 2 }
+            .map { group in
+                let spelling = group.spellings.max { ($0.value, $1.key) < ($1.value, $0.key) }!.key
+                return (caption: spelling, count: group.total)
+            }
             .sorted { ($0.count, $1.caption) > ($1.count, $0.caption) }
             .prefix(limit)
             .map { $0 }

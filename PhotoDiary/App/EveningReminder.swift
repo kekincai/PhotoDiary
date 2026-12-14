@@ -161,7 +161,9 @@ final class ReminderScheduler {
     }
 
     func reschedule(store: DiaryStore) async {
-        center.removePendingNotificationRequests(withIdentifiers: Reminder.identifiers)
+        // 这个调用是同步的进程间通信：通知服务没回话时（模拟器上碰到过）会一直等。放到主线程外面，
+        // 不然启动时主线程卡在这里，开屏永远收不回去。
+        await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Reminder.identifiers) }.value
         guard isEnabled else { return }
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional || status == .ephemeral else { return }

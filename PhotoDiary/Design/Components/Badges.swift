@@ -16,6 +16,7 @@ struct ParagraphBadge: View {
             .background {
                 Capsule().fill(.black.opacity(0.3)).background(.ultraThinMaterial, in: .capsule)
             }
+            .overlay { Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
             .environment(\.colorScheme, .dark)
             .accessibilityHidden(true)
     }
@@ -62,7 +63,7 @@ struct DiaryText: View {
     }
 }
 
-/// 段落之间的分隔线：两侧细线，中间是相对时间（略重）和日期。
+/// 段落之间的分隔线：两侧细线，中间一枚小菱形，接着相对时间（略重）和日期，像书里的章节分隔。
 struct SegmentDivider: View {
     let primary: String
     var secondary: String? = nil
@@ -70,9 +71,14 @@ struct SegmentDivider: View {
     var body: some View {
         HStack(spacing: 10) {
             line
+            Rectangle()
+                .fill(Color.meta.opacity(0.55))
+                .frame(width: 3.5, height: 3.5)
+                .rotationEffect(.degrees(45))
+                .accessibilityHidden(true)
             HStack(spacing: 6) {
                 Text(primary).fontWeight(.semibold).foregroundStyle(Color.inkSecondary)
-                if let secondary { Text(secondary).foregroundStyle(Color.meta) }
+                if let secondary, !secondary.isEmpty { Text(secondary).foregroundStyle(Color.meta) }
             }
             .font(.caption.monospacedDigit())
             .fixedSize()
@@ -82,7 +88,28 @@ struct SegmentDivider: View {
     }
 
     private var line: some View {
-        Rectangle().fill(Color.hairline).frame(height: 1)
+        Rectangle().fill(Color.hairline).frame(height: 0.5)
+    }
+}
+
+/// 详情里后来写的每一段上面那一行小字：先说隔了多久，再写那天的日期（“3 年后　2026年10月31日”）。
+/// 不画线，靠上面的留白和这行字把两次书写分开。
+struct SegmentDateLine: View {
+    let primary: String
+    var secondary: String? = nil
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(primary)
+                .font(.footnote.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Color.inkSecondary)
+            if let secondary, !secondary.isEmpty {
+                Text(secondary)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Color.meta)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

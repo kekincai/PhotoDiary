@@ -145,6 +145,22 @@ struct DerivedDataTests {
         #expect(suggestions.map(\.count) == [3, 2])
     }
 
+    /// 大小写、首尾空白不同的同一段短说明会被同一条隐藏规则命中：建议里合成一行，张数是合计，显示最常见的写法。
+    @Test func frequentShortCaptionsMergesCaseVariants() async {
+        let library = FakeLibrary()
+        library.seed("a", caption: "IMG", date: date(2026, 10, 1))
+        library.seed("b", caption: "img", date: date(2026, 10, 2))
+        library.seed("c", caption: " img ", date: date(2026, 10, 3))
+        library.seed("d", caption: "Scan", date: date(2026, 10, 4))
+        library.seed("e", caption: "scan", date: date(2026, 10, 5))
+        let store = await startedStore(library)
+
+        let suggestions = store.frequentShortCaptions()
+        // 一样多时取排序靠前的写法，结果固定。
+        #expect(suggestions.map(\.caption) == ["img", "Scan"])
+        #expect(suggestions.map(\.count) == [3, 2])
+    }
+
     @Test func markdownExportIsOldestFirstWithPlace() async {
         let store = await store()
         let text = store.markdownExport()

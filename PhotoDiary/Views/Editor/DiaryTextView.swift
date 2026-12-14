@@ -48,6 +48,9 @@ final class EditorController {
 
     func dismissKeyboard() { textView?.resignFirstResponder() }
 
+    /// 回到正文：光标和选区还在上次的位置（UITextView 收起键盘时不动它们）。
+    func focus() { textView?.becomeFirstResponder() }
+
     /// 换成另一段文字（放回草稿）。
     func restore(_ text: String) {
         self.text = text

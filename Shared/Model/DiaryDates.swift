@@ -35,6 +35,8 @@ enum DiaryDates {
     /// 2023年10月31日 周二
     static func fullWithWeekday(_ date: Date) -> String { format("yMMMdEEE", date) }
     static func weekday(_ date: Date) -> String { format("EEE", date) }
+    /// 月份标题下面每篇只写日和星期：31日 周二 / 31日(火) / Tue 31
+    static func dayOfMonth(_ date: Date) -> String { format("dEEE", date) }
     static func short(_ day: DayStamp) -> String { format("MMMd", day.date) }
     static func full(_ day: DayStamp) -> String { format("yMMMd", day.date) }
     /// 日期范围，重复的部分只写一次：10月3日至12日 / Oct 3 – 12；不在今年才写年份。
@@ -86,8 +88,9 @@ enum DiaryDates {
     }
 
     /// 段落之间的分隔：（“两天后”，“10月22日”）。
+    /// 不知道前一段哪天写的，或者日期倒过来了（别处改过说明），说不出隔了多久：只写这一段的日期，第二项为空。
     static func gap(from previous: DayStamp?, to day: DayStamp) -> (relative: String, date: String) {
-        guard let previous else { return (dated(day, relativeTo: nil), "") }
+        guard let previous, previous <= day else { return (dated(day, relativeTo: nil), "") }
         let n = previous.days(to: day)
         let relative: String
         switch n {
@@ -104,10 +107,6 @@ enum DiaryDates {
     /// 同一年只写月日，跨年才带年份。
     private static func dated(_ day: DayStamp, relativeTo other: DayStamp?) -> String {
         day.year == (other?.year ?? DayStamp.today.year) ? short(day) : full(day)
-    }
-
-    static func yearsAgo(_ day: DayStamp) -> String {
-        String(localized: "\(DayStamp.today.year - day.year) 年前", bundle: .app, locale: .app)
     }
 
     /// “3 年前的今天”

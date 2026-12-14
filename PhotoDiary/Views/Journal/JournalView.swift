@@ -14,7 +14,7 @@ enum JournalMode: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 顶部视图按钮上的图标，随当前视图变化。
+    /// 长按“日记”标签弹出的菜单里每一项的图标。
     var symbol: String {
         switch self {
         case .list: "rectangle.grid.1x2"
@@ -25,7 +25,7 @@ enum JournalMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// 选视图的菜单内容：带勾选的四项。顶部按钮和长按“日记”标签共用。
+/// 长按“日记”标签弹出的菜单内容：带勾选的四项。
 struct JournalModePicker: View {
     @Binding var mode: JournalMode
 
@@ -44,13 +44,15 @@ extension EnvironmentValues {
 }
 
 /// 日记：同一份日记的四种视图。白底，大标题随内容滚走；颜色交给照片。
-/// 视图切换在右上角的按钮里（图标就是当前视图），长按底部的“日记”标签也能切。
+/// 视图切换在底部：标签栏收起时“日记”小胶囊旁边就是它（往下滚，或在顶部再点“日记”）；长按“日记”标签也能切。
 struct JournalView: View {
     @Binding var mode: JournalMode
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pastTitle = false
+    /// 列表的可见大小（版面按宽度排，开篇照片按高度定上限）。
+    @State private var viewport: CGSize = .zero
 
     var body: some View {
         Group {
@@ -64,7 +66,10 @@ struct JournalView: View {
         .id(mode)
         .transition(.opacity)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: mode)
-        .onChange(of: mode) { pastTitle = false }
+        .onChange(of: mode) {
+            pastTitle = false
+            router.resetScroll(.journal)
+        }
 
         .navigationTitle("日记")
         .navigationBarTitleDisplayMode(.inline)
@@ -72,20 +77,16 @@ struct JournalView: View {
         .toolbarBackgroundVisibility(mode == .map ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
+                // 列表用系统的行内标题，一直在；日历、照片的大标题滚走后才出现。
                 Text("日记")
                     .font(.headline)
-                    .opacity(pastTitle || mode == .map ? 1 : 0)
+                    .opacity(showsInlineTitle ? 1 : 0)
                     .animation(.easeOut(duration: 0.15), value: pastTitle)
-                    .accessibilityHidden(!(pastTitle || mode == .map))
+                    .accessibilityHidden(!showsInlineTitle)
             }
             WideAddButton()
-            // 视图按钮和 ⋯ 合在一个玻璃胶囊里。
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                modeMenu
-                moreMenu
-            }
+            ToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
-        .sensoryFeedback(.selection, trigger: mode)
     }
 
     // MARK: 列表、日历
@@ -94,22 +95,32 @@ struct JournalView: View {
     /// 监听挂在滚动视图上，不挂在列表行里（滚远后行会被回收，收不到通知）。
     private static let topID = "journal-top"
 
+    private var showsInlineTitle: Bool { mode == .list || mode == .map || pastTitle }
+
     private var scroll: some View {
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                TitleBlock(subtitle: subtitle)
-                    .id(Self.topID)
-                Section {
-                    if mode == .calendar { CalendarContent() } else { ListContent() }
-                } header: {
-                    if mode == .calendar { WeekdayHeader().padding(.top, 16) }
+                if mode == .calendar {
+                    TitleBlock(subtitle: subtitle)
+                        .id(Self.topID)
+                    Section {
+                        CalendarContent()
+                    } header: {
+                        WeekdayHeader().padding(.top, 16)
+                    }
+                } else {
+                    // 列表没有刊头：回顶锚点是一条看不见的线，标题在导航栏里。
+                    Color.clear.frame(height: 0).id(Self.topID)
+                    ListContent(viewport: viewport)
                 }
             }
             .padding(.bottom, Metrics.bottomBarInset)
         }
         .scrollIndicators(.hidden)
+        .background(Color.canvas.ignoresSafeArea())
         .collapsesTabBarOnScroll()
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { viewport = $0 }
         .onScrollGeometryChange(for: Bool.self) { geo in
             geo.contentOffset.y + geo.contentInsets.top > 46
         } action: { _, past in
@@ -168,19 +179,6 @@ struct JournalView: View {
         return n == 0 ? String(localized: "本月还没写", bundle: .app, locale: .app) : String(localized: "本月写了 \(n) 篇", bundle: .app, locale: .app)
     }
 
-    private var modeMenu: some View {
-        Menu {
-            JournalModePicker(mode: $mode)
-        } label: {
-            Label {
-                Text("视图：\(mode.title)")
-            } icon: {
-                Image(systemName: mode.symbol)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-        }
-    }
-
     private var moreMenu: some View {
         Menu {
             Button("标签", systemImage: "tag") { router.push(.tags) }
@@ -192,21 +190,35 @@ struct JournalView: View {
     }
 }
 
-/// 页面大标题 + 一行副标题；照片网格里是白字压在照片上。
+/// 刊头：一行小字（主题色圆点 + 副标题）压在衬线大标题上，下面一条细线；照片网格里是白字压在照片上。
 private struct TitleBlock: View {
     let subtitle: String
     var onPhoto = false
+    @Environment(\.brand) private var brand
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(onPhoto ? Color.white.opacity(0.85) : brand)
+                    .frame(width: 5, height: 5)
+                    .accessibilityHidden(true)
+                Text(subtitle)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(onPhoto ? Color.white.opacity(0.9) : Color.meta)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: subtitle)
+            }
             Text("日记")
-                .font(.largeTitle.bold())
+                .font(.diary(34, bold: true, relativeTo: .largeTitle))
                 .accessibilityAddTraits(.isHeader)
-            Text(subtitle)
-                .font(.subheadline.weight(onPhoto ? .medium : .regular))
-                .foregroundStyle(onPhoto ? Color.white : Color.meta)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: subtitle)
+            if !onPhoto {
+                Rectangle()
+                    .fill(Color.hairline)
+                    .frame(height: 0.5)
+                    .padding(.top, 12)
+                    .accessibilityHidden(true)
+            }
         }
         .foregroundStyle(onPhoto ? Color.white : Color.ink)
         .shadow(color: .black.opacity(onPhoto ? 0.25 : 0), radius: 8, y: 1)
@@ -231,6 +243,6 @@ struct LimitedAccessBanner: View {
         }
         .padding(.horizontal, Metrics.page)
         .padding(.vertical, 12)
-        .background(Color.tile, in: .rect(cornerRadius: Metrics.Radius.card, style: .continuous))
+        .galleryCard(cornerRadius: Metrics.Radius.card)
     }
 }

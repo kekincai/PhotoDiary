@@ -29,7 +29,7 @@ struct ReviewView: View {
             withAnimation(.move) { proxy.scrollTo("review-top", anchor: .top) }
         }
         }
-        .background(Color(.systemBackground))
+        .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("回顾")
         .toolbarTitleDisplayMode(.large)
         .toolbar { WideAddButton() }
@@ -38,39 +38,26 @@ struct ReviewView: View {
     }
 }
 
-// MARK: 那年今日：横向翻页的大卡片，露出下一张的边缘
+// MARK: 那年今日：一次读一张照片下的旧句；多张时横向翻页，露出下一张的边缘
 
 private struct OnThisDaySection: View {
     @Environment(DiaryStore.self) private var store
-    @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.zoomNamespace) private var namespace
     @State private var page: String?
 
     var body: some View {
         let memories = store.onThisDay
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(title: String(localized: "那年今日", bundle: .app, locale: .app))
-                .padding(.horizontal, Metrics.text)
-            if memories.isEmpty {
-                Text("往年的今天还没有日记")
-                    .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
-                .background(Color.tile, in: .rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
-                .padding(.horizontal, Metrics.page)
-            } else {
+        // 没有往年的今天：整节不出现，回顾直接从本周开始。
+        if !memories.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle(title: String(localized: "那年今日", bundle: .app, locale: .app))
+                    .padding(.horizontal, Metrics.text)
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 10) {
+                    LazyHStack(alignment: .top, spacing: 16) {
                         ForEach(memories) { entry in
-                            card(entry)
+                            OnThisDayPage(entry: entry)
                                 .containerRelativeFrame(.horizontal) { width, _ in
-                                    min(memories.count > 1 ? width - 60 : width - 32, 480)
-                                }
-                                .frame(height: 420)
-                                // 不在中间的卡片略小一点；“减少动态效果”时不变。
-                                .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
-                                    content.scaleEffect(phase.isIdentity || reduceMotion ? 1 : 0.96)
+                                    min(memories.count > 1 ? width - 56 : width - 32, 520)
                                 }
                                 .id(entry.id)
                         }
@@ -81,6 +68,7 @@ private struct OnThisDaySection: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $page)
                 .scrollIndicators(.hidden)
+                .scrollDisabled(memories.count < 2)
 
                 if memories.count > 1 {
                     PageDots(count: memories.count, index: memories.firstIndex { $0.id == page } ?? 0)
@@ -88,77 +76,72 @@ private struct OnThisDaySection: View {
             }
         }
     }
+}
 
-    private func card(_ entry: DiaryEntry) -> some View {
-        NavigationLink(value: Route.entry(entry.id)) {
-            Color.black
-                .overlay {
-                    // 视差：翻页时照片比卡片走得慢一点，像隔着一扇窗（WWDC23“Beyond scroll views”的做法）。
-                    AssetImage(id: entry.id, allowNetwork: true)
-                        .scaleEffect(reduceMotion ? 1 : 1.2)
-                        .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
-                            content.offset(x: reduceMotion ? 0 : phase.value * -50)
-                        }
+/// 一张往年的照片：照片在上，时间和原文在下（和首页开篇同一套摘录），右边单独一个“追加感想”。
+/// 点照片和文字进详情，点“+”直接追加，两个操作互不包含。
+private struct OnThisDayPage: View {
+    let entry: DiaryEntry
+    @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.zoomNamespace) private var namespace
+    @Environment(\.brand) private var brand
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            NavigationLink(value: Route.entry(entry.id)) {
+                VStack(alignment: .leading, spacing: 14) {
+                    photo
+                    ExcerptText(entry: entry, meta: meta)
+                        .padding(.trailing, 52)
                 }
-                .overlay(alignment: .bottom) {
-                    PhotoScrim(edge: .bottom, strength: 0.72)
-                        .frame(height: 260)
-                }
-                .overlay(alignment: .bottomLeading) { caption(entry) }
-                .clipShape(.rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
-                .contentShape(.rect(cornerRadius: Metrics.Radius.hero))
-        }
-        .buttonStyle(.press)
-        .overlay(alignment: .bottomTrailing) {
-            Button {
-                router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id))
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
+                .contentShape(.rect)
             }
             .buttonStyle(.press)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .zoomSource(EditorRequest.appendButton(entry.id), in: namespace, cornerRadius: 22)
-            .environment(\.colorScheme, .dark)
-            .padding(.trailing, 16)
-            .padding(.bottom, 20)
-            .accessibilityLabel("追加感想")
-            .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), systemImage: "plus")
+            .accessibilityElement(children: .ignore)
+            // 先说是几年前的今天，再读这篇：和看到的顺序一样。
+            .accessibilityLabel(Spoken.sentences([DiaryDates.onThisDay(entry.day), entry.spokenSummary]))
+            .accessibilityAddTraits(.isButton)
         }
+        .overlay(alignment: .bottomTrailing) { appendButton }
     }
 
-    private func caption(_ entry: DiaryEntry) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(DiaryDates.onThisDay(entry.day))
-                .font(.footnote.weight(.semibold))
-                .tracking(0.3)
-                .opacity(0.88)
-            Text(entry.title)
-                .font(.diary(23, bold: true, relativeTo: .title2))
-                .lineSpacing(8)
-                .lineLimit(3)
-                .multilineTextAlignment(.leading)
-            if let detail = detail(entry) {
-                Text(detail)
-                    .font(.footnote)
-                    .opacity(0.82)
-                    .lineLimit(1)
+    /// 视差：翻页时照片比框走得慢一点，像隔着一扇窗。
+    private var photo: some View {
+        Color.tile
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .overlay {
+                AssetImage(id: entry.id, allowNetwork: true)
+                    .scaleEffect(reduceMotion ? 1 : 1.15)
+                    .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] content, phase in
+                        content.offset(x: reduceMotion ? 0 : phase.value * -40)
+                    }
             }
-        }
-        .foregroundStyle(.white)
-        .padding(.leading, 24)
-        .padding(.trailing, 72)
-        .padding(.bottom, 24)
+            .overlay { Rectangle().strokeBorder(Color.photoRim, lineWidth: 0.5).allowsHitTesting(false) }
+            .overlay(alignment: .topTrailing) { MediaBadge(kind: entry.mediaKind).padding(Metrics.Spacing.m) }
+            .clipped()
+            .zoomSource(entry.id, in: namespace, cornerRadius: 0)
     }
 
-    /// Höfn í Hornafirði · 2 段
-    private func detail(_ entry: DiaryEntry) -> String? {
-        var parts: [String] = []
-        if let place = entry.placeName { parts.append(place) }
-        if entry.segments.count > 1 { parts.append(String(localized: "\(entry.segments.count) 段", bundle: .app, locale: .app)) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    /// 3 年前的今天 · 京都
+    private var meta: String {
+        [DiaryDates.onThisDay(entry.day), entry.placeName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var appendButton: some View {
+        Button {
+            router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id))
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(brand)
+                .frame(width: 44, height: 44)
+                .background(brand.soft(), in: .circle)
+        }
+        .buttonStyle(.press)
+        .zoomSource(EditorRequest.appendButton(entry.id), in: namespace, cornerRadius: 22)
+        .accessibilityLabel("追加感想")
+        .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), systemImage: "plus")
     }
 }
 
@@ -206,10 +189,10 @@ private struct WeekSection: View {
                             .font(.caption)
                             .foregroundStyle(Color.meta)
                         Text("\(item.day.day)")
-                            .font(.callout.weight(isToday ? .semibold : .regular).monospacedDigit())
+                            .font(.callout.weight(isToday ? .semibold : (item.wrote ? .medium : .regular)).monospacedDigit())
                             .foregroundStyle(isToday ? .white : (item.day > today ? Color(.tertiaryLabel) : Color.ink))
                             .frame(width: circle, height: circle)
-                            .background(isToday ? brand : .clear, in: .circle)
+                            .background(isToday ? brand : (item.wrote ? brand.soft() : .clear), in: .circle)
                         Circle()
                             .fill(item.wrote ? brand : .clear)
                             .frame(width: 5, height: 5)
@@ -223,7 +206,7 @@ private struct WeekSection: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.horizontal, 8)
             .padding(.vertical, 16)
-            .background(Color.tile, in: .rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
+            .galleryCard(cornerRadius: Metrics.Radius.hero)
             .padding(.horizontal, Metrics.page)
             if intelligence.isEnabled, !store.weekEntries.isEmpty {
                 WeeklyReviewText(entries: store.weekEntries)
@@ -250,6 +233,7 @@ private struct WeeklyReviewText: View {
     let entries: [DiaryEntry]
     @Environment(DiaryStore.self) private var store
     @Environment(Intelligence.self) private var intelligence
+    @Environment(\.brand) private var brand
     @State private var text = ""
 
     private var key: Int {
@@ -261,18 +245,27 @@ private struct WeeklyReviewText: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            IntelligenceMark()
-                .padding(.top, 3)
-            Text(text)
-                .font(.diary(17, relativeTo: .body))
-                .lineSpacing(7)
-                .foregroundStyle(Color.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentTransition(.interpolate)
+        // 像书里的引文：左边一道主题色细竖线。
+        HStack(alignment: .top, spacing: 12) {
+            Capsule()
+                .fill(brand.opacity(0.45))
+                .frame(width: 2)
+                .accessibilityHidden(true)
+            HStack(alignment: .top, spacing: 10) {
+                IntelligenceMark()
+                    .padding(.top, 3)
+                Text(text)
+                    .font(.diary(17, relativeTo: .body))
+                    .lineSpacing(7)
+                    .foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentTransition(.interpolate)
+            }
         }
-        .padding(.horizontal, 8)
-        .padding(.top, 4)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .galleryCard(cornerRadius: Metrics.Radius.card)
         .opacity(text.isEmpty ? 0 : 1)
         .animation(.move, value: text.isEmpty)
         .accessibilityElement(children: .ignore)
@@ -311,7 +304,7 @@ private struct YearsSection: View {
                 SectionTitle(title: String(localized: "一年回顾", bundle: .app, locale: .app))
                     .padding(.horizontal, Metrics.text)
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 10) {
+                    LazyHStack(spacing: 12) {
                         ForEach(reviews) { review in
                             tile(review)
                         }
@@ -319,6 +312,8 @@ private struct YearsSection: View {
                 }
                 .contentMargins(.horizontal, 16, for: .scrollContent)
                 .scrollIndicators(.hidden)
+                // 书的投影不被滚动区域裁掉。
+                .scrollClipDisabled()
             }
             .fullScreenCover(item: $open) { review in
                 YearReviewView(review: review)
@@ -328,9 +323,20 @@ private struct YearsSection: View {
 
     private func tile(_ review: YearInReview) -> some View {
         Button { open = review } label: {
-            AssetImage(id: review.cover, pointSize: CGSize(width: 160, height: 210))
-                .frame(width: 160, height: 210)
+            AssetImage(id: review.cover, pointSize: CGSize(width: 166, height: 220))
+                .frame(width: 166, height: 220)
                 .overlay(alignment: .bottom) { PhotoScrim(edge: .bottom, strength: 0.6).frame(height: 120) }
+                // 精装书的书脊：左边一道压痕。
+                .overlay(alignment: .leading) {
+                    LinearGradient(stops: [
+                        .init(color: .white.opacity(0.24), location: 0),
+                        .init(color: .black.opacity(0.18), location: 6.0 / 14.0),
+                        .init(color: .white.opacity(0.10), location: 8.0 / 14.0),
+                        .init(color: .clear, location: 1.0),
+                    ], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 14)
+                    .allowsHitTesting(false)
+                }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: String(review.year))
@@ -343,6 +349,12 @@ private struct YearsSection: View {
                     .padding(14)
                 }
                 .clipShape(.rect(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
+                        .allowsHitTesting(false)
+                }
+                .shadow(color: .black.opacity(0.12), radius: 10, y: 5)
                 .contentShape(.rect(cornerRadius: 18))
         }
         .buttonStyle(.press)
@@ -377,7 +389,9 @@ private struct UnwrittenSection: View {
                 }
                 .contentMargins(.horizontal, 16, for: .scrollContent)
                 .scrollIndicators(.hidden)
-                .frame(height: 150)
+                .frame(height: 152)
+                // 照片的投影不被滚动区域裁掉。
+                .scrollClipDisabled()
                 .padding(.top, 12)
             }
         }
@@ -392,9 +406,16 @@ private struct UnwrittenSection: View {
         return Button {
             router.editor = EditorRequest(assetID: photo.id, mode: .new)
         } label: {
-            AssetImage(id: photo.id, pointSize: CGSize(width: 150, height: 150))
-                .frame(width: 150, height: 150)
-                .clipShape(.rect(cornerRadius: Metrics.Radius.card, style: .continuous))
+            AssetImage(id: photo.id, pointSize: CGSize(width: 152, height: 152))
+                .frame(width: 152, height: 152)
+                // 左上角压一层暗，日期在亮照片上也看得清。
+                .overlay {
+                    if label != nil {
+                        LinearGradient(colors: [.black.opacity(0.36), .clear], startPoint: .topLeading, endPoint: .center)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .editorialPhotoFrame(cornerRadius: Metrics.Radius.card, shadow: true)
                 .overlay(alignment: .topLeading) {
                     if let label {
                         Text(label)
@@ -457,7 +478,7 @@ private struct SuggestionsSection: View {
                     .foregroundStyle(Color(.tertiaryLabel))
             }
             .padding(14)
-            .background(Color.tile, in: .rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
+            .galleryCard(cornerRadius: Metrics.Radius.hero)
             .contentShape(.rect(cornerRadius: Metrics.Radius.hero))
         }
         .buttonStyle(.press)

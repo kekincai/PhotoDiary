@@ -13,15 +13,38 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(app.navigationBars["设置"].waitForNonExistence(timeout: 5))
     }
 
+    /// 外观和主题色：色板默认收起，点“主题色”展开；选色后色板不收起，能连着比较。关掉再开，颜色还在、色板收起。
     @MainActor func testAppearanceAndThemeColor() {
         openSettings()
         tap(app.buttons["深色"], "外观里的深色")
-        tap(app.buttons["胭脂"], "主题色胭脂")
+        XCTAssertFalse(app.buttons["胭脂"].exists, "色板默认应该收起")
+        tap(button(containing: "主题色"), "主题色那一行")
+        tap(app.buttons["胭脂"], timeout: 5, "主题色胭脂")
         XCTAssertTrue(app.buttons["胭脂"].isSelected)
+        XCTAssertTrue(app.buttons["湖蓝"].exists, "选色后色板不该收起")
         assertAlive()
         tap(app.buttons["自动"], "外观里的自动")
         tap(app.buttons["湖蓝"])
         XCTAssertTrue(app.buttons["湖蓝"].isSelected)
+        closeSettings()
+
+        openSettings()
+        XCTAssertFalse(app.buttons["胭脂"].exists, "重新打开设置时色板应该收起")
+        XCTAssertTrue(button(containing: "主题色").value as? String == "湖蓝"
+                      || text(containing: "湖蓝").exists, "重新打开后主题色不是湖蓝")
+        closeSettings()
+    }
+
+    /// 顶上的示例日记进说明格式页：上面是排版，下面是照片说明里的原文。
+    @MainActor func testSampleEntryOpensCaptionFormat() {
+        openSettings()
+        tap(app.buttons["示例日记"], "设置顶上的示例日记")
+        XCTAssertTrue(app.navigationBars["说明格式"].waitForExistence(timeout: 5), "示例日记没有打开说明格式")
+        XCTAssertTrue(text(containing: "照片中的说明").exists, "说明格式页没有原文")
+        XCTAssertTrue(text(containing: "— 2029.11.02").exists, "原文里没有第二段的日期行")
+        XCTAssertTrue(text(containing: "3 年后").exists, "排版里没有两段之间隔了多久")
+        tap(app.buttons["BackButton"])
+        XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 5))
         closeSettings()
     }
 
@@ -69,16 +92,14 @@ final class SettingsTests: DiaryUITestCase {
         tap(tab("回顾"))
         XCTAssertTrue(probeDay.waitForExistence(timeout: 10), "改成周日开始后，本周没有换成从周日起的七天")
         tap(tab("日记"))
-        tap(button(containing: "视图："))
-        tap(app.buttons["日历"])
+        switchJournal(to: "日历")
         assertAlive()
 
         openSettings()
         tap(button(containing: "一周从"))
         tap(app.buttons["周一"])
         closeSettings()
-        tap(button(containing: "视图："))
-        tap(app.buttons["列表"])
+        switchJournal(to: "列表")
         tap(tab("回顾"))
         XCTAssertTrue(probeDay.waitForNonExistence(timeout: 10), "改回周一后本周没有换回来")
     }
@@ -117,6 +138,14 @@ final class SettingsTests: DiaryUITestCase {
         let hidden = app.buttons["取消隐藏“0”"]
         XCTAssertTrue(hidden.waitForExistence(timeout: 5), "隐藏后没有出现在已隐藏里")
         XCTAssertTrue(suggestion.waitForNonExistence(timeout: 5), "隐藏后它们还算日记（还在常见的短说明里）")
+
+        // 已经隐藏的不能再添加一次（大小写、空白不同也算同一条）。
+        tap(button(containing: "添加…"))
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "添加弹窗没有出现")
+        field.typeText(" 0 ")
+        XCTAssertFalse(app.alerts.buttons["隐藏"].isEnabled, "重复的规则还能提交")
+        tap(app.alerts.buttons["取消"])
 
         tap(hidden)
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), "取消隐藏后它们没有回到日记里")

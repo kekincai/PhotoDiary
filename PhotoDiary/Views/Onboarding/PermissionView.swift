@@ -19,7 +19,7 @@ struct PermissionView: View {
             ScrollView { page.padding(.vertical, Metrics.Spacing.xl) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground))
+        .background(Color.canvas.ignoresSafeArea())
         .opacity(appeared ? 1 : 0)
         .onAppear { withAnimation(.easeOut(duration: 0.35)) { appeared = true } }
     }
@@ -29,10 +29,15 @@ struct PermissionView: View {
             Spacer(minLength: 0)
             icon
                 .padding(.bottom, Metrics.Spacing.xl)
+            // 像画册的扉页：标题上方一小段主题色细线。
+            Capsule()
+                .fill(brand)
+                .frame(width: 32, height: 2)
+                .padding(.bottom, 14)
+                .accessibilityHidden(true)
             Text("把日记写在\n照片的说明里")
-                .font(.largeTitle.bold())
-                .tracking(-0.5)
-                .lineSpacing(2)
+                .font(.diary(34, bold: true, relativeTo: .largeTitle))
+                .lineSpacing(6)
                 .foregroundStyle(Color.ink)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, Metrics.Spacing.xxl)
@@ -92,9 +97,10 @@ struct PermissionView: View {
     private func point(_ symbol: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: Metrics.Spacing.l) {
             Image(systemName: symbol)
-                .font(.title)
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Color.ink)
-                .frame(minWidth: 40, minHeight: 40)
+                .frame(width: 42, height: 42)
+                .galleryCard(cornerRadius: 12)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline).foregroundStyle(Color.ink)

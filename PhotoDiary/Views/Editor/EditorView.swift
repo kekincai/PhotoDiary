@@ -2,7 +2,8 @@ import SwiftUI
 import Photos
 
 /// 写日记 / 追加感想 / 编辑说明。
-/// 一张纸：顶上是这张照片（按原来的横竖比例），下面是以前写的几行（退后一层）、一条“今天”的分隔线和新写的字。
+/// 键盘弹起时先看见光标：顶上只有一行参照（小照片，追加时是上次写的那段开头），下面就是写字的地方。
+/// 点小照片收起键盘、看完整的照片和以前写的字，点回正文接着写。
 struct EditorView: View {
     let assetID: String
     let mode: DiaryStore.WriteMode
@@ -25,6 +26,8 @@ struct EditorView: View {
     @State private var savedCount = 0
     /// 保存了，或者用户明确放弃了。没走到这一步就被收起（zoom 手势）时，没保存的字留成草稿。
     @State private var finished = false
+    /// 参照区展开：完整的照片和以前写的字。开始输入就收回成一行。
+    @State private var expanded = false
 
     init(assetID: String, mode: DiaryStore.WriteMode, existingCaption: String?, seed: String? = nil,
          onFinish: @escaping (Bool) -> Void) {
@@ -53,14 +56,11 @@ struct EditorView: View {
     }
 
     var body: some View {
-        paper
-            .padding(.horizontal, PhotoPaper.margin)
-            .padding(.top, 6)
-            .padding(.bottom, 10)
+        page
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { PhotoPaper.desk.ignoresSafeArea() }
-            .containerBackground(PhotoPaper.desk, for: .navigation)
+            .background { PhotoPaper().ignoresSafeArea() }
+            .containerBackground(PhotoPaper.color, for: .navigation)
             .safeAreaInset(edge: .bottom, spacing: 0) { accessory }
             .navigationBarBackButtonHidden()
             .navigationBarTitleDisplayMode(.inline)
@@ -98,6 +98,10 @@ struct EditorView: View {
                 if !finished, isDirty { router.saveDraft(controller.text, for: assetID, mode: mode) }
                 router.editorIsDirty = false
             }
+            // 点回正文开始输入：参照区收回成一行，给键盘上方留出写字的地方。
+            .onChange(of: controller.isEditing) { _, editing in
+                if editing, expanded { withAnimation(reduceMotion ? nil : .snappy) { expanded = false } }
+            }
             // 停笔不到一秒就按正文建议标签；追加时连同以前写的一起看。
             .task(id: controller.text) {
                 let text = controller.text
@@ -120,27 +124,13 @@ struct EditorView: View {
         onFinish(saved)
     }
 
-    // MARK: 相纸
+    // MARK: 纸面
 
-    /// 一张纸：以前写的字、今天的分隔线、正在写的字，都在同一张纸背上。
-    private var paper: some View {
+    /// 参照区、共享提示、正文。正文框一直是同一个，展开、收起参照区都不重建它。
+    private var page: some View {
         VStack(alignment: .leading, spacing: 0) {
-            photo.padding(.bottom, 18)
-            if isShared { sharedWarning.padding(.bottom, 18) }
-            if mode != .edit {
-                if let earlier = earlierWriting {
-                    Text(earlier)
-                        .font(.diary(16, relativeTo: .subheadline))
-                        .lineSpacing(8)
-                        .foregroundStyle(Color.inkSecondary)
-                        .lineLimit(4)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, 20)
-                        .accessibilityLabel(Text("之前写的：\(earlier)"))
-                }
-                SegmentDivider(primary: String(localized: "今天", bundle: .app, locale: .app), secondary: DiaryDates.short(.today))
-                    .padding(.bottom, 14)
-            }
+            reference
+            if isShared { sharedWarning.padding(.top, 12) }
             DiaryTextView(controller: controller, hint: placeholder)
                 .overlay(alignment: .topLeading) {
                     if controller.text.isEmpty {
@@ -153,39 +143,123 @@ struct EditorView: View {
                             .accessibilityHidden(true)
                     }
                 }
+                .padding(.top, 16)
         }
         .padding(.horizontal, PhotoPaper.inset)
-        .padding(.top, 22)
+        .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background { PhotoPaper() }
     }
 
-    /// 这张照片，按它自己的横竖比例：横图就是一条横的，竖图不超过纸宽的一半高。
-    private var photo: some View {
+    /// 一行参照：左边小照片；新写时右边是拍摄时间和地点，追加时是上次写的日期和那段的开头，编辑整条时只有拍摄信息。
+    /// 展开后是完整的照片和以前写的字。
+    @ViewBuilder private var reference: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if expanded {
+                expandedReference
+            } else {
+                Button(action: expand) {
+                    HStack(alignment: .center, spacing: 14) {
+                        AssetImage(id: assetID, pointSize: CGSize(width: Self.thumb, height: Self.thumb))
+                            .frame(width: Self.thumb, height: Self.thumb)
+                            .editorialPhotoFrame(cornerRadius: 6)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(referenceCaption)
+                                .font(.footnote)
+                                .foregroundStyle(Color.meta)
+                                .lineLimit(1)
+                            if let last = lastWriting {
+                                Text(last.text)
+                                    .font(.diary(15, relativeTo: .subheadline))
+                                    .lineSpacing(4)
+                                    .foregroundStyle(Color.inkSecondary)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.press)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(Text("查看照片和之前写的"))
+                .accessibilityIdentifier("editor.reference")
+            }
+        }
+        .padding(.bottom, 14)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
+        // 大字号时参照区最先让位：最多两档辅助字号，保住键盘上方写字的地方。
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private static let thumb: CGFloat = 56
+
+    /// 完整的照片（按原比例）和以前写的每一段；点照片回到正文接着写。太长时在这一块里滚动。
+    private var expandedReference: some View {
         let ratio = asset.map { CGFloat($0.pixelWidth) / CGFloat(max($0.pixelHeight, 1)) } ?? 4 / 3
-        return AssetImage(id: assetID, pointSize: CGSize(width: 400, height: 400 / ratio))
-            .aspectRatio(ratio, contentMode: .fit)
-            .frame(maxHeight: ratio >= 1 ? 200 : 150, alignment: .leading)
-            .clipShape(.rect(cornerRadius: 4, style: .continuous))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityHidden(true)
+        let content = VStack(alignment: .leading, spacing: 14) {
+            Button(action: collapse) {
+                AssetImage(id: assetID, allowNetwork: true, pointSize: CGSize(width: 680, height: 680 / ratio))
+                    .aspectRatio(ratio, contentMode: .fit)
+                    .frame(maxHeight: 320)
+                    .editorialPhotoFrame(cornerRadius: 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.press)
+            .accessibilityLabel(Text("照片"))
+            .accessibilityHint(Text("继续写"))
+            .accessibilityIdentifier("editor.reference.photo")
+            if mode != .edit, let entry {
+                ForEach(Array(entry.displaySegments.enumerated()), id: \.offset) { index, segment in
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let date = segment.date {
+                            Text(DiaryDates.full(date)).font(.footnote).foregroundStyle(Color.meta)
+                        }
+                        Text(segment.text)
+                            .font(.diary(16, relativeTo: .subheadline))
+                            .lineSpacing(7)
+                            .foregroundStyle(Color.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        return ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }.frame(maxHeight: 440)
+        }
+        .transition(.opacity)
+    }
+
+    private func expand() {
+        controller.dismissKeyboard()
+        withAnimation(reduceMotion ? nil : .snappy) { expanded = true }
+    }
+
+    private func collapse() {
+        withAnimation(reduceMotion ? nil : .snappy) { expanded = false }
+        controller.focus()
+    }
+
+    /// 参照行的小字：追加时是上次写的日期（没注明就说没注明），其余是拍摄时间和地点。
+    private var referenceCaption: String {
+        if mode == .append, let last = lastWriting {
+            return last.date.map { DiaryDates.full($0) } ?? String(localized: "未注明日期", bundle: .app, locale: .app)
+        }
+        let when = asset?.creationDate.map(DiaryDates.dayAndTime) ?? DiaryDates.full(DayStamp(photoDate))
+        return [when, entry?.placeName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// 追加时露出的上一次写的那段（最后一段有字的）。
+    private var lastWriting: DiarySegment? {
+        guard mode == .append, let entry else { return nil }
+        return entry.displaySegments.last { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
     private var placeholder: String {
         mode == .append
             ? String(localized: "过了些日子，再看这张照片…", bundle: .app, locale: .app)
             : String(localized: "写下当时的感受，用 #话题# 加标签", bundle: .app, locale: .app)
-    }
-
-    /// 纸上已经有的字：标题……最后一段。一篇日记只有一段时就是整段，最多露四行。
-    private var earlierWriting: String? {
-        guard let entry else { return nil }
-        let segs = entry.displaySegments
-        if segs.count > 1, let last = segs.last {
-            return String(localized: "\(entry.title)…… \(last.text)", bundle: .app, locale: .app)
-        }
-        let text = segs.first?.text ?? entry.caption
-        return text.isEmpty ? nil : text
     }
 
     /// SwiftUI 可能在渲染线程上解析动态颜色：闭包不能带主线程隔离。
@@ -324,8 +398,8 @@ struct EditorView: View {
             .foregroundStyle(brand)
             .padding(.horizontal, 12)
             .frame(minHeight: 34)
-            .background(Color(.systemBackground), in: .capsule)
-            .overlay(Capsule().strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
+            .background(Color.paperCard, in: .capsule)
+            .overlay(Capsule().strokeBorder(Color.rim, lineWidth: 0.5))
     }
 
     /// 采纳建议：标签接到正文末尾（正文里马上高亮出来），胶囊淡出。
@@ -381,6 +455,9 @@ struct EditorSheet: View {
                        seed: request.seed) { saved in
                 dismiss()
                 if saved, request.mode == .new { router.showNewEntry(request.assetID) }
+                if saved, request.mode == .append, request.landsInDetail {
+                    router.appendLanding = Router.AppendLanding(assetID: request.assetID)
+                }
             }
         }
         .zoomDestination(request.zoomSource, in: namespace)

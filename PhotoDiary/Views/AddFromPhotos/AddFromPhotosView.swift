@@ -1,84 +1,142 @@
 import SwiftUI
 import Photos
+import PhotosUI
+import UIKit
+import Synchronization
+import os
 
-/// 从照片添加：默认只列出还没写日记的照片，提醒补记当时的感受。
+/// 从照片添加：每次只看一组候选。
+/// 半屏时是一条横着滑的最近照片和三个入口（拍照、相册、展开）；展开到大档换成按日期分组的照片墙，横条收起来。
+/// 两档共用同一个筛选结果，各自记得看到了哪里。默认只列出还没写日记的照片，提醒补记当时的感受。
 struct AddFromPhotosView: View {
     enum Filter: CaseIterable {
         case unwritten, all
         var title: String {
             switch self {
             case .unwritten: String(localized: "还没写", bundle: .app, locale: .app)
-            case .all: String(localized: "全部照片", bundle: .app, locale: .app)
+            case .all: String(localized: "全部", bundle: .app, locale: .app)
             }
         }
+    }
+
+    /// 后台取好的一张照片：id、拍摄时间、横竖比（夹在 0.78…1.42，横条里不会出现过窄过宽的卡片）。
+    private struct PhotoItem: Sendable, Identifiable {
+        let id: String
+        let date: Date?
+        let ratio: CGFloat
     }
 
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var filter: Filter = .unwritten
-    @State private var photos: [(id: String, date: Date?)] = []
+    @State private var photos: [PhotoItem] = []
+    /// 按当前筛选留下的照片（横条和数量用）。
+    @State private var filteredPhotos: [PhotoItem] = []
     /// 拍摄时间，读给 VoiceOver：一格格照片只说“还没写日记的照片”分不出是哪张。
     @State private var dates: [String: Date] = [:]
     @State private var loaded = false
     /// 分组结果缓存：照片多时每次刷新都重新分组会卡。
     @State private var sections: [Section] = []
     @State private var path: [String] = []
+    @State private var detent: PresentationDetent = .height(430)
+    /// 现在看的是照片墙（大档）还是横条（半屏）。跟着用户拖动的档位走；进编辑器时不变，取消回来还是原来那一档。
+    @State private var expanded = false
+    /// 进编辑器前的档位：取消回来放回去。
+    @State private var returnDetent: PresentationDetent = .height(430)
+    /// 横条最左边那张（滚动位置），收起回来还在原处。
+    @State private var stripAnchor: String?
+    /// 照片墙上看得见的照片，和收起前最上面那张：再展开时回到那里。
+    @State private var visibleGrid: Set<String> = []
+    @State private var gridAnchor: String?
+    @State private var failure: Failure?
+    /// 编辑器从哪里放大出来：横条、照片墙的缩略图；拍照、相册没有来源，普通推入。
+    @State private var zoomSourceID: String = ""
+    @State private var showCamera = false
+    @State private var showSystemPicker = false
     @Namespace private var zoom
 
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var columns: [GridItem] {
-        sizeClass == .regular ? [GridItem(.adaptive(minimum: 120), spacing: 2)] : Array(repeating: GridItem(.flexible(), spacing: 2), count: 4)
+    /// 拍照、相册没能接着写的原因：在原处说清楚，不静默消失、不进空编辑器。
+    enum Failure: Identifiable {
+        case noCamera, saveFailed, unavailable
+        var id: Self { self }
+        var message: String {
+            switch self {
+            case .noCamera: String(localized: "当前设备不支持拍照", bundle: .app, locale: .app)
+            case .saveFailed: String(localized: "照片没能存进照片库，再拍一次试试", bundle: .app, locale: .app)
+            case .unavailable: String(localized: "打不开这张照片：照片日记可能没有访问它的权限", bundle: .app, locale: .app)
+            }
+        }
     }
+
     nonisolated static let limit = 6000
+    private static let halfDetent = PresentationDetent.height(430)
+    private static let stripHeight: CGFloat = 152
+
+    private var columns: [GridItem] {
+        sizeClass == .regular
+            ? [GridItem(.adaptive(minimum: 128), spacing: 4)]
+            : Array(repeating: GridItem(.flexible(), spacing: 4), count: 3)
+    }
+
+    /// 横屏手机、iPad 的表单没有半屏：直接给照片墙，也不放“收起”。
+    private var onlyLarge: Bool { sizeClass == .regular || verticalSizeClass == .compact }
+    private var showsGrid: Bool { expanded || onlyLarge }
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: []) {
-                    if store.isLimited { LimitedAccessBanner().padding(.horizontal, Metrics.page).padding(.bottom, 16) }
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    filterBar
+                        .id(Self.topID)
 
-                    ForEach(sections, id: \.title) { section in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(section.title)
-                                .font(.title3.weight(.semibold))
-                            if let detail = section.detail {
-                                Text(detail).font(.footnote).foregroundStyle(Color.meta)
-                            }
-                        }
-                        .padding(.horizontal, Metrics.page)
-                        .padding(.top, 4)
-                        .padding(.bottom, 12)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isHeader)
-
-                        LazyVGrid(columns: columns, spacing: 2) {
-                            ForEach(section.items, id: \.self) { id in
-                                cell(id)
-                            }
-                        }
-                        .padding(.bottom, 24)
+                    if store.isLimited {
+                        LimitedAccessBanner()
+                            .padding(.horizontal, Metrics.page)
+                            .padding(.bottom, 12)
                     }
 
-                    if loaded && sections.isEmpty {
-                        if filter == .unwritten {
-                            EmptyHint(title: "最近的照片都写过了")
-                        } else {
-                            EmptyHint(title: "照片库是空的")
+                    if showsGrid {
+                        quickActions
+                        if !sections.isEmpty {
+                            grid
+                        } else if loaded {
+                            emptyHint
                         }
+                    } else {
+                        if !filteredPhotos.isEmpty {
+                            strip
+                        } else if loaded {
+                            emptyHint
+                        }
+                        quickActions
                     }
                 }
-                .padding(.top, 8)
-                .padding(.bottom, Metrics.bottomControlInset)
+                .padding(.bottom, 24)
             }
+            .onChange(of: showsGrid) { _, grid in
+                guard grid else {
+                    // 收起：记下照片墙最上面那张，下次展开回到那里。
+                    gridAnchor = filteredPhotos.first { visibleGrid.contains($0.id) }?.id
+                    return
+                }
+                // 展开：回到上次看到的地方；第一次展开对齐横条最左边那张。
+                guard let target = gridAnchor ?? stripAnchor else { return }
+                Task { proxy.scrollTo("grid:\(target)", anchor: .top) }
+            }
+            .onChange(of: filter) {
+                // 主动换筛选：两档都回到这一组的开头。
+                stripAnchor = nil
+                gridAnchor = nil
+                proxy.scrollTo(Self.topID, anchor: .top)
+            }
+            }
+            .background(Color.canvas)
+            .containerBackground(Color.canvas, for: .navigation)
             .overlay { if !loaded { ProgressView() } }
-            .overlay(alignment: .bottom) {
-                ZStack(alignment: .bottom) {
-                    BottomFade(height: 120).ignoresSafeArea(edges: .bottom)
-                    GlassSegmented(options: Filter.allCases, selection: $filter.animation(.snappy), title: \.title)
-                        .padding(.bottom, 12)
-                }
-            }
             .navigationTitle("从照片添加")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -96,48 +154,338 @@ struct AddFromPhotosView: View {
                         _ = path.popLast()
                     }
                 }
-                .navigationTransition(.zoom(sourceID: id, in: zoom))
+                // 横条、照片墙从缩略图放大；拍照、相册没有缩略图可放大，普通推入。
+                .zoomDestination((zoomSourceID.hasPrefix("strip:") || zoomSourceID.hasPrefix("grid:")) ? zoomSourceID : nil, in: zoom)
             }
         }
+        .presentationDetents(path.isEmpty && !onlyLarge ? [Self.halfDetent, .large] : [.large], selection: $detent)
+        .onChange(of: detent) { _, new in
+            // 编辑器推入时档位是程序改的，照片墙、横条不跟着换（不先闪一帧照片墙）。
+            guard path.isEmpty else { return }
+            if (new == .large) != expanded { withAnimation(.snappy) { expanded = new == .large } }
+        }
+        .onChange(of: path.isEmpty) { _, back in
+            // 从编辑器退回（取消或返回手势）：回到进来前的那一档，照片墙、横条还停在原处。
+            if back { detent = returnDetent }
+        }
+        .onAppear { if onlyLarge { detent = .large } }
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+        .presentationBackground(Color.canvas)
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraCaptureSheet { image in
+                showCamera = false
+                if let image { savePhoto(image) }
+            }
+            .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showSystemPicker) {
+            SystemPhotoLibraryPicker { result in
+                showSystemPicker = false
+                switch result {
+                case .cancelled: break
+                case .picked(let id): openPicked(id)
+                case .noIdentifier: failure = .unavailable
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .alert(failure?.message ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            if failure == .unavailable, store.isLimited {
+                Button(String(localized: "选择更多", bundle: .app, locale: .app)) { LimitedLibrary.present(store: store) }
+            }
+            Button(String(localized: "好", bundle: .app, locale: .app), role: .cancel) {}
+        }
         .task {
-            photos = await Task.detached(priority: .userInitiated) {
-                AssetImages.recentAssets(limit: Self.limit)
-            }.value
-            dates = Dictionary(photos.compactMap { p in p.date.map { (p.id, $0) } }, uniquingKeysWith: { a, _ in a })
-            rebuildSections()
+            await reload()
             loaded = true
         }
         .onChange(of: filter) { rebuildSections() }
         .onChange(of: store.diaries.count) { rebuildSections() }
     }
 
-    private func cell(_ id: String) -> some View {
-        let hasDiary = store.entry(id) != nil
-        return Button { path.append(id) } label: {
-            AssetImage(id: id)
-                .aspectRatio(1, contentMode: .fit)
-                .overlay(alignment: .bottomLeading) {
-                    if hasDiary {
-                        Image(systemName: "text.alignleft")
-                            .font(.system(size: 10, weight: .semibold))
-                            // 白底上固定用黑色：跟随深色模式的 label 会变成白字白底。
-                            .foregroundStyle(.black)
-                            .frame(width: 20, height: 20)
-                            .background(.white.opacity(0.94), in: .circle)
-                            .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
-                            .padding(4)
+    private func openEditor(for id: String, sourceID: String) {
+        zoomSourceID = sourceID
+        returnDetent = detent
+        detent = .large
+        path.append(id)
+    }
+
+    private static let topID = "add-top"
+
+    @ViewBuilder private var emptyHint: some View {
+        if filter == .unwritten {
+            EmptyHint(title: "最近的照片都写过了")
+        } else {
+            EmptyHint(title: "照片库是空的")
+        }
+    }
+
+    // MARK: 筛选
+
+    private var filterBar: some View {
+        HStack(alignment: .center) {
+            GlassSegmented(options: Filter.allCases, selection: $filter.animation(.snappy), title: \.title)
+            Spacer()
+            if loaded {
+                Text("\(filteredPhotos.count) 张")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Color.meta)
+            }
+        }
+        .padding(.horizontal, Metrics.page)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+    }
+
+    // MARK: 横条：最近的照片，按原比例
+
+    private var strip: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 10) {
+                ForEach(Array(filteredPhotos.prefix(24))) { item in
+                    stripCard(item)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollPosition(id: $stripAnchor, anchor: .leading)
+        .contentMargins(.horizontal, Metrics.page, for: .scrollContent)
+        .scrollIndicators(.hidden)
+        .frame(height: 156)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("最近照片"))
+    }
+
+    private func stripCard(_ item: PhotoItem) -> some View {
+        let hasDiary = store.entry(item.id) != nil
+        let height = Self.stripHeight
+        let width = (height * item.ratio).rounded()
+        return Button { openEditor(for: item.id, sourceID: "strip:\(item.id)") } label: {
+            Color.tile
+                .overlay {
+                    AssetImage(id: item.id, pointSize: CGSize(width: width, height: height))
+                }
+                .frame(width: width, height: height)
+                .overlay(alignment: .topLeading) {
+                    if let date = item.date {
+                        stripDate(date)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2.5)
+                            .background(.black.opacity(0.34), in: .capsule)
+                            .padding(7)
+                            .accessibilityHidden(true)
                     }
                 }
-                .matchedTransitionSource(id: id, in: zoom)
+                .overlay(alignment: .bottomLeading) {
+                    if hasDiary { diaryBadge.padding(7) }
+                }
+                .editorialPhotoFrame(cornerRadius: 16, shadow: true)
+                .matchedTransitionSource(id: "strip:\(item.id)", in: zoom) { $0.clipShape(.rect(cornerRadius: 16, style: .continuous)) }
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel(cellLabel(item.id, hasDiary: hasDiary))
+    }
+
+    private func stripDate(_ date: Date) -> Text {
+        if Calendar.diary.isDateInToday(date) { return Text("今天") }
+        if Calendar.diary.isDateInYesterday(date) { return Text("昨天") }
+        return Text(verbatim: DiaryDates.short(DayStamp(date)))
+    }
+
+    private var diaryBadge: some View {
+        Image(systemName: "text.alignleft")
+            .font(.system(size: 10, weight: .semibold))
+            // 白底上固定用黑色：跟随深色模式的 label 会变成白字白底。
+            .foregroundStyle(.black)
+            .frame(width: 20, height: 20)
+            .background(.white.opacity(0.94), in: .circle)
+            .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
+            .accessibilityHidden(true)
+    }
+
+    // MARK: 快捷入口：拍照 · 相册 · 展开 / 收起
+
+    private var quickActions: some View {
+        HStack(spacing: 10) {
+            actionTile(String(localized: "拍照", bundle: .app, locale: .app), systemImage: "camera.fill") {
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    showCamera = true
+                } else {
+                    failure = .noCamera
+                }
+            }
+            actionTile(String(localized: "相册", bundle: .app, locale: .app), systemImage: "photo.on.rectangle.angled") {
+                showSystemPicker = true
+            }
+            if !onlyLarge {
+                actionTile(expanded ? String(localized: "收起", bundle: .app, locale: .app) : String(localized: "展开", bundle: .app, locale: .app),
+                           systemImage: expanded ? "chevron.compact.down" : "square.grid.2x2") {
+                    withAnimation(.drawer) { detent = expanded ? Self.halfDetent : .large }
+                }
+            }
+        }
+        .padding(.horizontal, Metrics.page)
+        .padding(.top, 14)
+        .padding(.bottom, 18)
+    }
+
+    private func actionTile(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.ink)
+                    .frame(width: 32, height: 32)
+                    .background(Color.tile, in: .circle)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .galleryCard(cornerRadius: 16)
+        }
+        .buttonStyle(.press)
+    }
+
+    // MARK: 照片墙：按日期分组
+
+    private var grid: some View {
+        ForEach(sections, id: \.title) { section in
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(section.title)
+                    .font(.diary(20, bold: true, relativeTo: .title3))
+                    .foregroundStyle(Color.ink)
+                if let detail = section.detail {
+                    Text(detail).font(.footnote).foregroundStyle(Color.meta)
+                }
+            }
+            .padding(.horizontal, Metrics.page)
+            .padding(.top, 4)
+            .padding(.bottom, 12)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(section.items, id: \.self) { id in
+                    cell(id)
+                }
+            }
+            .padding(.horizontal, Metrics.page)
+            .padding(.bottom, 24)
+        }
+    }
+
+    private func cell(_ id: String) -> some View {
+        let hasDiary = store.entry(id) != nil
+        return Button { openEditor(for: id, sourceID: "grid:\(id)") } label: {
+            Color.tile
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { AssetImage(id: id) }
+                .overlay(alignment: .bottomLeading) {
+                    if hasDiary { diaryBadge.padding(5) }
+                }
+                .editorialPhotoFrame(cornerRadius: 10, shadow: false)
+                .matchedTransitionSource(id: "grid:\(id)", in: zoom) { $0.clipShape(.rect(cornerRadius: 10, style: .continuous)) }
         }
         .buttonStyle(.press)
         .accessibilityLabel(cellLabel(id, hasDiary: hasDiary))
+        .id("grid:\(id)")
+        .onScrollVisibilityChange(threshold: 0.5) { visible in
+            if visible { visibleGrid.insert(id) } else { visibleGrid.remove(id) }
+        }
     }
 
     private func cellLabel(_ id: String, hasDiary: Bool) -> Text {
         guard let date = dates[id] else { return hasDiary ? Text("已写日记的照片") : Text("还没写日记的照片") }
         let when = DiaryDates.dayAndTime(date)
         return hasDiary ? Text("已写日记的照片，\(when)") : Text("还没写日记的照片，\(when)")
+    }
+
+    // MARK: 拍照、相册
+
+    /// 拍好的照片先存进照片库（日记写在照片说明里，照片得在库里），再打开编辑器。
+    private func savePhoto(_ image: UIImage) {
+        Task {
+            do {
+                guard let newID = try await Self.saveCapturedPhoto(image) else {
+                    failure = .saveFailed
+                    return
+                }
+                AssetImages.shared.warm(ids: [newID])
+                await reload()
+                openEditor(for: newID, sourceID: "camera")
+            } catch {
+                Log.images.error("保存拍摄的照片失败：\(error, privacy: .public)")
+                failure = .saveFailed
+            }
+        }
+    }
+
+    /// 照片库在自己的队列上跑 changeBlock：闭包是 @Sendable，不碰任何主线程上的状态。
+    @concurrent
+    nonisolated static func saveCapturedPhoto(_ image: UIImage) async throws -> String? {
+        let created = Mutex<String?>(nil)
+        try await PHPhotoLibrary.shared().performChanges { @Sendable in
+            let request = PHAssetChangeRequest.creationRequestForAsset(from: image)
+            let id = request.placeholderForCreatedAsset?.localIdentifier
+            created.withLock { $0 = id }
+        }
+        return created.withLock { $0 }
+    }
+
+    private func openPicked(_ id: String) {
+        Task {
+            // 有限访问时系统相册里能选到照片日记看不到的照片：拿不到就说清楚，不进空编辑器。
+            let found = await Task.detached(priority: .userInitiated) { Self.creationDate(of: id) }.value
+            guard let found else {
+                failure = .unavailable
+                return
+            }
+            if let date = found { dates[id] = date }
+            AssetImages.shared.warm(ids: [id])
+            openEditor(for: id, sourceID: "album")
+        }
+    }
+
+    /// 照片日记看得到这张照片时回传它的拍摄日期（可能没有）；看不到回传 nil。
+    nonisolated private static func creationDate(of id: String) -> Date?? {
+        let options = PHFetchOptions()
+        options.includeAssetSourceTypes = LibraryScanner.sourceTypes
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: options).firstObject else { return nil }
+        return .some(asset.creationDate)
+    }
+
+    // MARK: 读照片（后台）
+
+    private func reload() async {
+        let fetched = await Task.detached(priority: .userInitiated) {
+            Self.fetchRecentPhotos(limit: Self.limit)
+        }.value
+        photos = fetched
+        dates = Dictionary(fetched.compactMap { p in p.date.map { (p.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        rebuildSections()
+        AssetImages.shared.warm(ids: Array(fetched.prefix(60).map(\.id)))
+    }
+
+    nonisolated private static func fetchRecentPhotos(limit: Int) -> [PhotoItem] {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.includeAssetSourceTypes = LibraryScanner.sourceTypes
+        options.fetchLimit = limit
+        let result = PHAsset.fetchAssets(with: options)
+        var out: [PhotoItem] = []
+        out.reserveCapacity(result.count)
+        result.enumerateObjects { asset, _, _ in
+            let raw = asset.pixelHeight > 0 ? CGFloat(asset.pixelWidth) / CGFloat(asset.pixelHeight) : 1.0
+            out.append(PhotoItem(id: asset.localIdentifier, date: asset.creationDate, ratio: min(max(raw, 0.78), 1.42)))
+        }
+        return out
     }
 
     // MARK: 分组：今天 / 昨天 / 本周早些时候 / 本月早些时候 / 按月
@@ -149,6 +497,9 @@ struct AddFromPhotosView: View {
     }
 
     private func rebuildSections() {
+        let visible = filter == .unwritten ? photos.filter { store.entry($0.id) == nil } : photos
+        filteredPhotos = visible
+
         let cal = Calendar.diary
         let now = Date.now
         let startOfToday = cal.startOfDay(for: now)
@@ -167,8 +518,7 @@ struct AddFromPhotosView: View {
             out.append(Section(title: t, detail: detail, items: [id]))
             lastKey = key
         }
-        for photo in photos {
-            if filter == .unwritten, store.entry(photo.id) != nil { continue }
+        for photo in visible {
             guard let date = photo.date else {
                 add(1, photo.id) { (String(localized: "没有日期", bundle: .app, locale: .app), nil) }
                 continue
@@ -186,5 +536,71 @@ struct AddFromPhotosView: View {
             }
         }
         sections = out
+    }
+}
+
+// MARK: - 系统相机
+
+/// 系统相机（UIImagePickerController 的 .camera 只能全屏弹出）。拍完回传照片，取消回传 nil。
+private struct CameraCaptureSheet: UIViewControllerRepresentable {
+    let onFinish: @MainActor (UIImage?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
+
+    nonisolated final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate, @unchecked Sendable {
+        private let onFinish: @MainActor (UIImage?) -> Void
+        init(onFinish: @escaping @MainActor (UIImage?) -> Void) { self.onFinish = onFinish }
+
+        // 代理回调不保证在主线程：nonisolated，拿到照片后再回主线程。
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            let image = (info[.editedImage] ?? info[.originalImage]) as? UIImage
+            Task { @MainActor in self.onFinish(image) }
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            Task { @MainActor in self.onFinish(nil) }
+        }
+    }
+}
+
+// MARK: - 系统相册选择器
+
+/// 系统照片选择器，选一张，回传它在照片库里的 id。取消和“选了但拿不到 id”分开：后者要告诉用户。
+private struct SystemPhotoLibraryPicker: UIViewControllerRepresentable {
+    enum Result: Sendable { case cancelled, picked(String), noIdentifier }
+    let onFinish: @MainActor (Result) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration(photoLibrary: .shared())
+        config.selectionLimit = 1
+        config.filter = .any(of: [.images, .livePhotos, .videos])
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: PHPickerViewController, context: Context) {}
+
+    nonisolated final class Coordinator: NSObject, PHPickerViewControllerDelegate, @unchecked Sendable {
+        private let onFinish: @MainActor (Result) -> Void
+        init(onFinish: @escaping @MainActor (Result) -> Void) { self.onFinish = onFinish }
+
+        // 代理回调在 XPC 队列上：整个类 nonisolated，取出 id 后再回主线程。
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            let result: Result = results.isEmpty ? .cancelled : results.first?.assetIdentifier.map { .picked($0) } ?? .noIdentifier
+            Task { @MainActor in self.onFinish(result) }
+        }
     }
 }

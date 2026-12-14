@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// 浮在内容上的玻璃分段控件（“从照片添加”的范围：还没写 / 全部照片）。
+/// 浮在内容上的玻璃分段控件（日记的四种视图、“从照片添加”的范围）。
 struct GlassSegmented<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
     let title: (Value) -> String
+    /// 点已选中的那一段。
+    var onReselect: (() -> Void)? = nil
     @Namespace private var pill
 
     var body: some View {
@@ -12,7 +14,7 @@ struct GlassSegmented<Value: Hashable>: View {
             ForEach(options, id: \.self) { option in
                 let selected = option == selection
                 Button {
-                    if !selected { selection = option }
+                    if selected { onReselect?() } else { selection = option }
                 } label: {
                     Text(title(option))
                         .font(.subheadline.weight(selected ? .semibold : .medium))
@@ -42,20 +44,20 @@ struct GlassSegmented<Value: Hashable>: View {
     }
 }
 
-/// 分组标题（22pt 半粗）；可点的组带灰色箭头。
+/// 分组标题（22pt 衬线粗体）；可点的组带暖灰箭头。
 struct SectionTitle: View {
     let title: String
     var chevron = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(title)
-                .font(.title2.weight(.semibold))
+                .font(.diary(22, bold: true, relativeTo: .title2))
                 .foregroundStyle(Color.ink)
             if chevron {
                 Image(systemName: "chevron.right")
-                    .font(.headline)
-                    .foregroundStyle(Color(.tertiaryLabel))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.meta)
                     .accessibilityHidden(true)
             }
         }
@@ -64,10 +66,11 @@ struct SectionTitle: View {
     }
 }
 
-/// 胶囊：灰底（地点、时间）或主题色浅底（标签）。
+/// 胶囊：亚麻底（地点、时间）或主题色浅底（标签），外加一圈 0.5pt 细边；`border` 传 nil 去掉。
 struct Chip<Content: View>: View {
     var height: CGFloat = 36
     var fill: Color = .tile
+    var border: Color? = .rim
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -77,6 +80,9 @@ struct Chip<Content: View>: View {
             .padding(.vertical, 6)
             .frame(minHeight: height)
             .background(fill, in: .capsule)
+            .overlay {
+                if let border { Capsule().strokeBorder(border, lineWidth: 0.5) }
+            }
     }
 }
 
@@ -87,8 +93,14 @@ struct EmptyHint: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            // 一小段细线压在标题上方，像书里的空白页；不加字。
+            Capsule()
+                .fill(Color.hairline)
+                .frame(width: 24, height: 1.5)
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
             Text(title)
-                .font(.headline)
+                .font(.diary(18, bold: true, relativeTo: .headline))
                 .foregroundStyle(Color.ink)
             if let action {
                 Button(action.label, action: action.perform)

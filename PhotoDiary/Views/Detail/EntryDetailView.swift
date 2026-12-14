@@ -3,7 +3,8 @@ import PhotosUI
 import AVKit
 import UniformTypeIdentifiers
 
-/// 日记详情：照片顶到屏幕最上，按钮浮在照片上；正文之后是地点和标签胶囊；底部分享和“追加感想”。
+/// 日记详情：照片按原比例完整显示在导航栏下面；顺着时间读完这张照片下写过的每一段，段与段之间是隔了多久和那天的日期；
+/// 正文之后是地点和标签胶囊；底部分享和“追加感想”。
 /// 不显示拍摄参数、相机、文件大小等照片元信息。
 struct EntryDetailView: View {
     let id: String
@@ -18,12 +19,14 @@ struct EntryDetailView: View {
     @State private var showViewer = false
     @State private var confirmDelete = false
     @State private var errorMessage: String?
-    @State private var articleHeight: CGFloat = 0
     @State private var pastPhoto = false
     @Namespace private var viewerNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 刚追加的一段（序号）和它渗进纸里的进度：在这页上追加感想、保存回来时，新的那段像墨水一样洇出来。
     @State private var freshSegment: Int?
     @State private var inkProgress: Double = 1
+    /// 最后一段在正文里的位置和滚动位置。只在追加保存回来时读一次，不随滚动重绘。
+    @State private var landing = LandingGeometry()
 
     var body: some View {
         Group {
@@ -40,8 +43,6 @@ struct EntryDetailView: View {
             await ShaderWarmup.ink()
         }
         .navigationBarTitleDisplayMode(.inline)
-        // 浮在照片上时按钮用浅色；滚过照片后回到系统默认。
-        .toolbarColorScheme(store.entry(id) != nil && !pastPhoto ? .dark : nil, for: .navigationBar)
         .toolbar {
             if let entry = store.entry(id) {
                 ToolbarItem(placement: .principal) {
@@ -81,43 +82,47 @@ struct EntryDetailView: View {
         }
     }
 
-    /// 照片的高度跟着正文走：正文短时照片长高，把底部按钮以上的空间铺满（整张照片放在模糊底上），
-    /// 不在正文下面留一大片空白；正文长时照片保持原来的比例，整页滚动。
+    /// 照片的大小只看它自己的比例和窗口：完整显示，最高占可用高度的 55%，正文短时下面留白。
+    /// 照片从导航栏下面开始，按钮不压在照片上。
     private func content(_ entry: DiaryEntry) -> some View {
         GeometryReader { viewport in
-            let topInset = viewport.safeAreaInsets.top
             let width = viewport.size.width
-            // iPad 上照片不按屏宽算高度，最多占到视口的六成。
-            let natural = min(width / min(max(entry.aspectRatio, 0.8), 1.25), viewport.size.height * 0.62)
-            let available = viewport.size.height + topInset
-            let height = max(natural, available - articleHeight - Self.articleBottomPadding)
-            ScrollView {
-                VStack(spacing: 0) {
-                    MediaHeader(entry: entry, height: height, topInset: topInset)
-                        .overlay(alignment: .top) {
-                            // 让浮在照片上的按钮和状态栏看得清。
-                            PhotoScrim(edge: .top, strength: 0.28).frame(height: 120)
-                        }
-                        // 下拉时照片跟着拉伸。
-                        .stretchyHeader()
-                        .onTapGesture { if entry.mediaKind != .video { showViewer = true } }
-                        // 点照片看大图：VoiceOver 读成按钮，双击就打开。
-                        .modifier(ViewerAction(enabled: entry.mediaKind != .video) { showViewer = true })
-                        .matchedTransitionSource(id: "viewer", in: viewerNamespace)
-                    article(entry)
-                        .padding(.bottom, Self.articleBottomPadding)
-                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { articleHeight = $0 }
+            let ratio = entry.pixelWidth > 0 && entry.pixelHeight > 0 ? entry.aspectRatio : 4 / 3
+            let height = min(width / ratio, viewport.size.height * 0.55).rounded()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        MediaHeader(entry: entry, size: CGSize(width: width, height: height))
+                            // 下拉时照片跟着拉伸。
+                            .stretchyHeader()
+                            .onTapGesture { if entry.mediaKind != .video { showViewer = true } }
+                            // 点照片看大图：VoiceOver 读成按钮，双击就打开。
+                            .modifier(ViewerAction(enabled: entry.mediaKind != .video) { showViewer = true })
+                            .matchedTransitionSource(id: "viewer", in: viewerNamespace)
+                        article(entry)
+                            .padding(.bottom, 28)
+                    }
+                    .coordinateSpace(.named(LandingGeometry.space))
+                }
+                .onScrollGeometryChange(for: Bool.self) { geo in
+                    geo.contentOffset.y + geo.contentInsets.top > height - 60
+                } action: { _, past in
+                    pastPhoto = past
+                }
+                .onScrollGeometryChange(for: LandingGeometry.Viewport.self) { geo in
+                    LandingGeometry.Viewport(top: geo.contentOffset.y + geo.contentInsets.top,
+                                             bottom: geo.contentOffset.y + geo.containerSize.height - geo.contentInsets.bottom)
+                } action: { _, viewport in
+                    landing.viewport = viewport
+                }
+                .onChange(of: router.appendLanding, initial: true) { _, signal in
+                    guard let signal, signal.assetID == id else { return }
+                    router.appendLanding = nil
+                    land(entry: entry, proxy: proxy)
                 }
             }
-            .ignoresSafeArea(edges: .top)
-            .scrollEdgeEffectHidden(!pastPhoto, for: .top)
-            .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentOffset.y > height - 110
-            } action: { _, past in
-                pastPhoto = past
-            }
         }
-        .background(Color(.systemBackground))
+        .background(Color.canvas)
         .safeAreaInset(edge: .bottom) { bottomBar(entry) }
         .fullScreenCover(isPresented: $showViewer) {
             PhotoViewer(id: entry.id)
@@ -125,76 +130,96 @@ struct EntryDetailView: View {
         }
     }
 
-    private static let articleBottomPadding: CGFloat = 28
+    /// 追加感想保存回来：等表单收回、新的一段排好，新段第一行不在眼前才滚过去，然后洇一次墨。
+    /// 减少动态效果时直接定位，字立刻就在。
+    private func land(entry: DiaryEntry, proxy: ScrollViewProxy) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 80 : 420))
+            guard let current = store.entry(id) else { return }
+            let last = current.displaySegments.count - 1
+            guard last >= 0 else { return }
+            let anchor = landing.segment.flatMap { segment in
+                AppendScroll.anchor(segmentTop: segment.minY, segmentHeight: segment.height,
+                                    visibleTop: landing.viewport.top, visibleBottom: landing.viewport.bottom)
+            }
+            if let anchor {
+                withAnimation(reduceMotion ? nil : .move) { proxy.scrollTo(Self.segmentID(last), anchor: anchor) }
+            }
+            guard !reduceMotion, last > 0 else { return }
+            freshSegment = last
+            inkProgress = 0
+            withAnimation(.easeOut(duration: 1.1).delay(anchor == nil ? 0 : 0.3)) { inkProgress = 1 } completion: {
+                freshSegment = nil
+            }
+        }
+    }
+
+    private static func segmentID(_ index: Int) -> String { "segment-\(index)" }
 
     private func article(_ entry: DiaryEntry) -> some View {
         let segments = entry.displaySegments
         return VStack(alignment: .leading, spacing: 0) {
-            Text(metaLine(entry))
-                .font(.footnote.weight(.semibold))
+            Text(DiaryDates.fullWithWeekday(entry.displayDate))
+                .font(.footnote)
                 .foregroundStyle(Color.meta)
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                if index == 0 {
-                    let split = CaptionFormat.splitTitle(segment.text)
-                    DiaryText(text: split.title, size: 24, bold: true)
-                        .lineSpacing(9)
-                        .padding(.top, 10)
-                        .accessibilityAddTraits(.isHeader)
-                    if !split.rest.isEmpty {
-                        DiaryText(text: split.rest, size: 18, color: Color.inkSecondary)
-                            .lineSpacing(11)
-                            .padding(.top, 12)
-                    }
-                    // 写的日子和拍的日子不同时，才注明写于哪天。
-                    if let written = segment.date, written != entry.day {
-                        Text("写于 \(DiaryDates.full(written))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(Color.meta)
-                            .padding(.top, 8)
-                    }
-                } else {
-                    Group {
-                        if let day = segment.date {
-                            let gap = DiaryDates.gap(from: segments[index - 1].date, to: day)
-                            SegmentDivider(primary: gap.relative, secondary: gap.date)
-                        } else {
-                            SegmentDivider(primary: String(localized: "未注明日期", bundle: .app, locale: .app))
+                Group {
+                    if index == 0 {
+                        firstSegment(segment, of: entry)
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            if let day = segment.date {
+                                let gap = DiaryDates.gap(from: segments[index - 1].date, to: day)
+                                SegmentDateLine(primary: gap.relative, secondary: gap.date)
+                            } else {
+                                SegmentDateLine(primary: String(localized: "未注明日期", bundle: .app, locale: .app))
+                            }
+                            DiaryText(text: segment.text, size: 18.5)
+                                .lineSpacing(11)
+                                .inkIn(index == freshSegment ? inkProgress : 1, lineHeight: 18.5 * 1.4 + 11)
                         }
+                        .padding(.top, 36)
                     }
-                    .padding(.top, 32)
-                    .padding(.bottom, 24)
-                    DiaryText(text: segment.text, size: 18, color: Color.inkSecondary)
-                        .lineSpacing(11)
-                        .inkIn(index == freshSegment ? inkProgress : 1, lineHeight: 18 * 1.4 + 11)
                 }
+                .id(Self.segmentID(index))
+                .modifier(TrackLastSegment(isLast: index == segments.count - 1, landing: landing))
             }
             chips(entry)
             suggestedTags(entry)
         }
         .textSelection(.enabled)
-        .onChange(of: segments.count) { old, new in
-            guard new > old else { return }
-            freshSegment = new - 1
-            inkProgress = 0
-            // 等编辑器收回按钮（zoom 转场）再开始洇。
-            withAnimation(.easeOut(duration: 1.1).delay(0.35)) { inkProgress = 1 } completion: {
-                freshSegment = nil
-            }
-        }
         .frame(maxWidth: 720, alignment: .leading)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Metrics.reading)
-        .padding(.top, Metrics.reading)
+        .padding(.top, 20)
     }
 
-    /// 2023年10月31日 周二 · 3 年前
-    private func metaLine(_ entry: DiaryEntry) -> String {
-        let date = DiaryDates.fullWithWeekday(entry.displayDate)
-        guard entry.day.year < DayStamp.today.year else { return date }
-        return "\(date) · \(DiaryDates.yearsAgo(entry.day))"
+    /// 第一次写的：第一句稍大，余文接着读，不重复第一句。写的日子和拍的日子不同时，才注明写于哪天。
+    @ViewBuilder
+    private func firstSegment(_ segment: DiarySegment, of entry: DiaryEntry) -> some View {
+        let split = CaptionFormat.splitTitle(segment.text)
+        VStack(alignment: .leading, spacing: 0) {
+            if !split.title.isEmpty {
+                DiaryText(text: split.title, size: 24, bold: true)
+                    .lineSpacing(8)
+                    .padding(.top, 10)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if !split.rest.isEmpty {
+                DiaryText(text: split.rest, size: 18.5)
+                    .lineSpacing(11)
+                    .padding(.top, 12)
+            }
+            if let written = segment.date, written != entry.day {
+                Text("写于 \(DiaryDates.full(written))")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Color.meta)
+                    .padding(.top, 10)
+            }
+        }
     }
 
-    /// 地点（灰底）和标签（主题色浅底）胶囊。
+    /// 地点（纸面底）和标签（主题色浅底）胶囊。
     @ViewBuilder
     private func chips(_ entry: DiaryEntry) -> some View {
         if entry.placeName != nil || !entry.tags.isEmpty {
@@ -202,7 +227,7 @@ struct EntryDetailView: View {
                 if let place = entry.placeName {
                     // 点地点看同一地点的其他日记（只有一篇时不跳转）。
                     Button { router.push(.place(place)) } label: {
-                        Chip(height: 34) {
+                        Chip(height: 34, fill: Color.paperCard, border: Color.rim) {
                             Image(systemName: "mappin.and.ellipse").font(.footnote.weight(.semibold))
                             Text(place)
                         }
@@ -217,7 +242,7 @@ struct EntryDetailView: View {
                 }
                 ForEach(entry.tags, id: \.self) { tag in
                     Button { router.push(.tag(tag)) } label: {
-                        Chip(height: 34, fill: brand.soft()) {
+                        Chip(height: 34, fill: brand.soft(), border: brand.opacity(0.22)) {
                             Text("#\(tag)#")
                         }
                         .font(.subheadline.weight(.semibold))
@@ -241,7 +266,7 @@ struct EntryDetailView: View {
                     .frame(height: 34)
                 ForEach(suggested, id: \.self) { tag in
                     Button { accept(tag) } label: {
-                        Chip(height: 34, fill: brand.soft()) {
+                        Chip(height: 34, fill: brand.soft(), border: brand.opacity(0.25)) {
                             Text("#\(tag)#")
                         }
                         .font(.subheadline.weight(.semibold))
@@ -293,7 +318,8 @@ struct EntryDetailView: View {
             Spacer()
 
             Button {
-                router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id))
+                router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id),
+                                              landsInDetail: true)
             } label: {
                 Label("追加感想", systemImage: "plus")
                     .font(.callout.weight(.semibold))
@@ -351,50 +377,38 @@ private struct ViewerAction: ViewModifier {
 
 private struct MediaHeader: View {
     let entry: DiaryEntry
-    let height: CGFloat
-    /// 状态栏 + 导航按钮的高度；照片完整显示时从这下面开始放。
-    let topInset: CGFloat
+    /// 照片区域：宽度是窗口宽，高度按照片比例、最多可用高度的 55%。
+    let size: CGSize
     @State private var player: AVPlayer?
 
     var body: some View {
-        GeometryReader { geo in
-            let containerAspect = geo.size.width / max(geo.size.height, 1)
-            // 照片比区域宽很多（区域被拉高了）时完整显示，背后铺一层模糊的同一张照片；否则铺满裁切。
-            let fits = entry.mediaKind != .video && entry.aspectRatio > containerAspect * 1.15
-            ZStack {
-                if fits {
-                    AssetImage(id: entry.id, pointSize: CGSize(width: 80, height: 80))
-                        .blur(radius: 40, opaque: true)
-                        .overlay(Color.black.opacity(0.12))
-                }
-                media(size: fits ? fittedSize(in: geo.size) : geo.size, mode: fits ? .fit : .fill)
-                    .padding(.top, fits ? topInset / 2 : 0)
+        let fitted = fittedSize
+        media(size: fitted)
+            .frame(width: size.width, height: size.height)
+            // 高图左右露出同一底色，不做模糊扩边。
+            .background(Color.canvas)
+            .task(id: entry.id) {
+                guard entry.mediaKind == .video, player == nil,
+                      let item = await AssetImages.shared.playerItem(for: entry.id) else { return }
+                player = AVPlayer(playerItem: item)
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-        }
-        .frame(height: height)
-        .clipped()
-        .task(id: entry.id) {
-            guard entry.mediaKind == .video, player == nil,
-                  let item = await AssetImages.shared.playerItem(for: entry.id) else { return }
-            player = AVPlayer(playerItem: item)
-        }
-        // 推入地点、标签页，或者弹出“追加感想”时停下，不让声音在别的页面上继续放。
-        .onDisappear { player?.pause() }
-        // 照片本身对辅助功能是隐藏的，要在这里自己成为一个元素，否则 VoiceOver 摸不到它、也就点不开大图。
-        // 视频保留播放器自己的控件。
-        .accessibilityElement(children: entry.mediaKind == .video ? .contain : .ignore)
-        .accessibilityLabel(entry.mediaKind == .video ? Text("视频") : Text("照片"))
-        .accessibilityAddTraits(.isImage)
+            // 推入地点、标签页，或者弹出“追加感想”时停下，不让声音在别的页面上继续放。
+            .onDisappear { player?.pause() }
+            // 照片本身对辅助功能是隐藏的，要在这里自己成为一个元素，否则 VoiceOver 摸不到它、也就点不开大图。
+            // 视频保留播放器自己的控件。
+            .accessibilityElement(children: entry.mediaKind == .video ? .contain : .ignore)
+            .accessibilityLabel(entry.mediaKind == .video ? Text("视频") : Text("照片"))
+            .accessibilityAddTraits(.isImage)
     }
 
-    private func fittedSize(in size: CGSize) -> CGSize {
-        let w = size.width
-        return CGSize(width: w, height: min(w / max(entry.aspectRatio, 0.01), size.height - topInset / 2))
+    /// 照片完整显示的大小：宽图铺满宽度，高图按高度、居中。
+    private var fittedSize: CGSize {
+        let ratio = entry.pixelWidth > 0 && entry.pixelHeight > 0 ? entry.aspectRatio : size.width / max(size.height, 1)
+        return CGSize(width: min(size.width, size.height * ratio).rounded(), height: size.height)
     }
 
     @ViewBuilder
-    private func media(size: CGSize, mode: ContentMode) -> some View {
+    private func media(size: CGSize) -> some View {
         Group {
             switch entry.mediaKind {
             case .video:
@@ -414,12 +428,47 @@ private struct MediaHeader: View {
                             .padding(12)
                     }
             case .photo:
-                // 头图有大半屏高：按 1024 封顶的话放大后发糊。
-                AssetImage(id: entry.id, contentMode: mode, allowNetwork: true, maxPixels: AssetImages.largePixels)
+                // 头图有大半屏宽：按 1024 封顶的话放大后发糊。
+                AssetImage(id: entry.id, allowNetwork: true, maxPixels: AssetImages.largePixels)
             }
         }
         .frame(width: size.width, height: size.height)
         .clipped()
+    }
+}
+
+/// 记下最后一段在正文里的位置（正文坐标，只在排版变化时更新，滚动时不变）。
+private struct TrackLastSegment: ViewModifier {
+    let isLast: Bool
+    let landing: LandingGeometry
+
+    func body(content: Content) -> some View {
+        if isLast {
+            content.onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(LandingGeometry.space)) }) { landing.segment = $0 }
+        } else {
+            content
+        }
+    }
+}
+
+/// 追加回来时要用的几何信息。是个普通的类：滚动、排版时只记下来，不让详情页跟着重绘。
+final class LandingGeometry {
+    static let space = "entry-article"
+    struct Viewport: Equatable { var top: CGFloat = 0; var bottom: CGFloat = 0 }
+    var viewport = Viewport()
+    var segment: CGRect?
+}
+
+/// 追加保存回来时要不要滚、滚到哪。
+enum AppendScroll {
+    /// 新段第一行已经在眼前（导航栏下、底部按钮上）就不动，返回 nil。
+    /// 否则长段把段首对到上面，短段放在中间偏上，尽量带上前一段的末尾。
+    static func anchor(segmentTop: CGFloat, segmentHeight: CGFloat, visibleTop: CGFloat, visibleBottom: CGFloat,
+                       firstLine: CGFloat = 64) -> UnitPoint? {
+        let span = visibleBottom - visibleTop
+        guard span > 0 else { return nil }
+        if segmentTop >= visibleTop, segmentTop + firstLine <= visibleBottom { return nil }
+        return segmentHeight > span * 0.6 ? UnitPoint(x: 0.5, y: 0.08) : UnitPoint(x: 0.5, y: 0.42)
     }
 }
 
