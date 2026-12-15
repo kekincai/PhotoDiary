@@ -79,19 +79,19 @@ final class SettingsTests: DiaryUITestCase {
                              : sundayFirst.dateInterval(of: .weekOfYear, for: today)!.start
         let probeDay = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", shortDate(probe))).firstMatch
 
-        tap(tab("回顾"))
+        openTab("回顾")
         XCTAssertTrue(app.staticTexts["回顾"].waitForExistence(timeout: 10))
         XCTAssertFalse(probeDay.exists, "一周从周一开始时不该有这一天")
 
         // 设置在日记页的 ⋯ 菜单里。
-        tap(tab("日记"))
+        openTab("日记")
         openSettings()
         tap(button(containing: "一周从"))
         tap(app.buttons["周日"])
         closeSettings()
-        tap(tab("回顾"))
+        openTab("回顾")
         XCTAssertTrue(probeDay.waitForExistence(timeout: 10), "改成周日开始后，本周没有换成从周日起的七天")
-        tap(tab("日记"))
+        openTab("日记")
         switchJournal(to: "日历")
         assertAlive()
 
@@ -100,7 +100,7 @@ final class SettingsTests: DiaryUITestCase {
         tap(app.buttons["周一"])
         closeSettings()
         switchJournal(to: "列表")
-        tap(tab("回顾"))
+        openTab("回顾")
         XCTAssertTrue(probeDay.waitForNonExistence(timeout: 10), "改回周一后本周没有换回来")
     }
 
@@ -132,6 +132,7 @@ final class SettingsTests: DiaryUITestCase {
     /// 种子照片里有两张说明只有“0”的（导入工具留下的那种）：它们在“常见的短说明”里；隐藏后从建议里消失，取消隐藏后回来。
     @MainActor func testHideCaptionAndShowAgain() {
         openSettings()
+        scrollTo(button(containing: "隐藏的说明"))
         tap(button(containing: "隐藏的说明"))
         let suggestion = app.buttons["隐藏“0”，2 张照片"]
         tap(suggestion, timeout: 10, "常见短说明里的 0")

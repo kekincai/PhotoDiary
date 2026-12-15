@@ -7,7 +7,7 @@ final class IntelligenceTests: DiaryUITestCase {
 
     /// 输入“去年 散步”：模型拆成“去年”的日期和“散步”标签，浅色胶囊显示出来；点标签胶囊变成正式筛选。
     @MainActor func testNaturalLanguageSearch() {
-        tap(tab("搜索"))
+        openTab("搜索")
         let field = app.textFields.firstMatch
         focus(field)
         field.typeText("去年 散步")
@@ -64,7 +64,7 @@ final class IntelligenceTests: DiaryUITestCase {
         type("\(mark) 这周的一天")
         saveEditor()
         goToJournalRoot()
-        tap(tab("回顾"))
+        openTab("回顾")
         XCTAssertTrue(text(containing: "这一周写了").waitForExistence(timeout: 15), "回顾页没有出现本周回顾")
         clearDiary(containing: mark)
     }

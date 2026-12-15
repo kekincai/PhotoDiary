@@ -18,7 +18,12 @@ class DiaryUITestCase: XCTestCase {
 
     override func tearDownWithError() throws {
         nonisolated(unsafe) let test = self
-        MainActor.assumeIsolated { test.assertStillRunning() }
+        let failed = (testRun?.failureCount ?? 0) > 0
+        MainActor.assumeIsolated {
+            test.assertStillRunning()
+            // 只在失败后查：每次都去问 SpringBoard 很慢，机器忙的时候会超时。
+            if failed { test.dismissLeftoverSystemAlert() }
+        }
     }
 
     /// 子类加自己的启动参数（例如 -fakeIntelligence、-openURL photodiary://…）。
@@ -52,6 +57,29 @@ class DiaryUITestCase: XCTestCase {
     /// 底部浮动标签栏里的标签。
     @MainActor func tab(_ title: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
+    /// 点底部标签栏里的标签。标签栏收起着时（日记往下滑过、换了视图）只剩小胶囊，先点它展开。
+    @MainActor func openTab(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let target = tab(title)
+        if !target.waitForExistence(timeout: 2) {
+            let compact = button(containing: "展开标签栏")
+            if compact.waitForExistence(timeout: 2) { compact.tap() }
+        }
+        tap(target, "标签栏里的\(title)", file: file, line: line)
+    }
+
+    /// 当前在这个标签上：展开时是选中的标签，收起时是写着“当前是…”的小胶囊。
+    @MainActor func currentTab(_ title: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "(label == %@ AND isSelected == true) OR label CONTAINS %@", title, "当前是\(title)")).firstMatch
+    }
+
+    /// 往上滑直到这个元素能点（列表里靠下的行一开始不在屏幕上，不会出现在界面树里）。
+    @MainActor func scrollTo(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<6 where !(element.exists && element.isHittable) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.exists, "往下翻也找不到：\(element.description)", file: file, line: line)
     }
 
     /// label 里含有这段文字的按钮（卡片、行、格子都是按钮）。
@@ -245,7 +273,18 @@ class DiaryUITestCase: XCTestCase {
     }
 
     @MainActor func confirmPhotoDeletion() {
-        XCTAssertTrue(tapSystemAlert(["删除", "Delete"], timeout: 10), "没有出现系统的删除确认")
+        // 整套跑时模拟器慢，系统的确认框有时十几秒才出来。
+        XCTAssertTrue(tapSystemAlert(["删除", "Delete"], timeout: 30), "没有出现系统的删除确认")
+    }
+
+    /// 失败的测试留下的系统弹窗会一直挡在最上面，让后面的测试全部失败：收尾时关掉（选不改动的那个按钮）。
+    @MainActor private func dismissLeftoverSystemAlert() {
+        let alert = springboard.alerts.firstMatch
+        guard alert.waitForExistence(timeout: 1) else { return }
+        for title in ["不允许", "Don’t Allow", "取消", "Cancel"] where alert.buttons[title].exists {
+            alert.buttons[title].tap()
+            return
+        }
     }
 
     @discardableResult

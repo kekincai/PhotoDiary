@@ -34,7 +34,7 @@ fi
 if (( ! keep )) || [[ ! -f "$DERIVED/.seeded-$device" ]]; then
     xcrun simctl shutdown "$device" 2>/dev/null || true
     xcrun simctl erase "$device"
-    rm -f "$DERIVED"/.seeded-*
+    rm -f "$DERIVED"/.seeded-*(N)
 fi
 xcrun simctl boot "$device" 2>/dev/null || true
 xcrun simctl bootstatus "$device" -b >/dev/null

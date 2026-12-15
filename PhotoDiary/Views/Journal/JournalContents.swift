@@ -368,30 +368,32 @@ struct MediaGridContent: View {
 
 // MARK: 地图
 
-/// 按照片自带位置显示有日记的照片。
+/// 按照片自带位置显示有日记的照片。离得近的并成一个点（最新那张 + 篇数），点一下放大分开（见 MapClusters）。
 struct MapContent: View {
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var position: MapCameraPosition = .automatic
+    /// 地图当前看到的范围；还没报上来时按全部日记的范围分。
+    @State private var visible: MKMapRect?
+    @State private var width: CGFloat = 390
 
     var body: some View {
         let located = store.diaries.filter { $0.coordinate != nil }
-        Map(initialPosition: .automatic) {
-            ForEach(located) { entry in
-                Annotation(entry.title, coordinate: entry.coordinate!, anchor: .bottom) {
-                    Button { router.push(.entry(entry.id)) } label: {
-                        AssetImage(id: entry.id, pointSize: CGSize(width: 46, height: 46))
-                            .frame(width: 46, height: 46)
-                            .clipShape(.rect(cornerRadius: Metrics.Radius.thumb, style: .continuous))
-                            .padding(4)
-                            .background(.white, in: .rect(cornerRadius: Metrics.Radius.tile, style: .continuous))
-                            .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-                    }
-                    .buttonStyle(.press)
-                    .accessibilityLabel(entry.spokenSummary)
+        let clusters = MapClustering.clusters(located, visible: visible ?? MapClustering.initialRect(located),
+                                              columns: max(1, width / MapClustering.cellPoints))
+        Map(position: $position) {
+            ForEach(clusters) { cluster in
+                Annotation(cluster.lead.title, coordinate: cluster.coordinate, anchor: .bottom) {
+                    Button { open(cluster) } label: { pin(cluster) }
+                        .buttonStyle(.press)
+                        .accessibilityLabel(label(cluster))
                 }
                 .annotationTitles(.hidden)
             }
         }
+        .onMapCameraChange(frequency: .onEnd) { context in visible = context.rect }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .mapControls { MapCompass(); MapScaleView() }
         .overlay {
             if located.isEmpty {
@@ -401,6 +403,41 @@ struct MapContent: View {
                     .padding(.horizontal, Metrics.page).padding(.vertical, 12)
                     .glassEffect(.regular, in: .capsule)
             }
+        }
+    }
+
+    /// 白边小照片；几篇并在一起时右下角是篇数（和日历格子的篇数一样）。
+    private func pin(_ cluster: MapCluster) -> some View {
+        AssetImage(id: cluster.lead.id, pointSize: CGSize(width: 46, height: 46))
+            .frame(width: 46, height: 46)
+            .clipShape(.rect(cornerRadius: Metrics.Radius.thumb, style: .continuous))
+            .overlay(alignment: .bottomTrailing) {
+                if cluster.count > 1 {
+                    Text("\(cluster.count)")
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .background(.black.opacity(0.5), in: .capsule)
+                        .padding(3)
+                }
+            }
+            .padding(4)
+            .background(.white, in: .rect(cornerRadius: Metrics.Radius.tile, style: .continuous))
+            .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+    }
+
+    /// 一篇读这一篇；几篇先说篇数，再读看得到的那张。
+    private func label(_ cluster: MapCluster) -> String {
+        guard cluster.count > 1 else { return cluster.lead.spokenSummary }
+        return Spoken.sentences([String(localized: "\(cluster.count) 篇", bundle: .app, locale: .app), cluster.lead.spokenSummary])
+    }
+
+    private func open(_ cluster: MapCluster) {
+        switch cluster.action {
+        case .open(let id): router.push(.entry(id))
+        case .place(let name): router.push(.place(name))
+        case .zoom(let rect):
+            withAnimation(reduceMotion ? nil : .move) { position = .rect(rect) }
         }
     }
 }

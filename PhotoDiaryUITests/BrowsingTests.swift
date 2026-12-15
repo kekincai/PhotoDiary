@@ -38,7 +38,7 @@ final class BrowsingTests: DiaryUITestCase {
         switchJournal(to: "列表")
         // 别的标签收起时没有视图切换。
         tap(button(containing: "展开标签栏"))
-        tap(tab("回顾"))
+        openTab("回顾")
         for _ in 0..<3 where !button(containing: "展开标签栏").exists { app.swipeUp() }
         XCTAssertFalse(journalModes.exists, "回顾页收起时也有视图切换")
     }
@@ -46,11 +46,11 @@ final class BrowsingTests: DiaryUITestCase {
     /// 长按底部的“日记”标签也能换视图；从回顾长按，选完回到日记。
     @MainActor func testSwitchJournalModeByLongPressingTab() {
         // 在日记页时底部视图切换里也有同名按钮，从回顾长按，菜单里的就是唯一的。
-        tap(tab("回顾"))
+        openTab("回顾")
         tab("日记").press(forDuration: 1.2)
         tap(app.buttons["日历"], "长按菜单里的日历")
         assertJournalMode("日历")
-        tap(tab("回顾"))
+        openTab("回顾")
         // 上一个菜单刚收起时，模拟器偶尔吞掉紧接着的长按（单独连跑 5 次都过，整套跑时偶发）：没弹出就再按一次。
         tab("日记").press(forDuration: 1.2)
         if !app.buttons["列表"].waitForExistence(timeout: 3) { tab("日记").press(forDuration: 1.2) }
@@ -160,7 +160,7 @@ final class BrowsingTests: DiaryUITestCase {
     }
 
     @MainActor func testSearchByTextAndTag() {
-        tap(tab("搜索"))
+        openTab("搜索")
         let field = app.textFields.firstMatch
         focus(field)
         field.typeText("苔藓\n")
@@ -175,12 +175,12 @@ final class BrowsingTests: DiaryUITestCase {
         XCTAssertFalse(button(containing: "寺里的苔藓").exists, "按标签搜到了没有这个标签的日记")
 
         leaveSearch()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND isSelected == true", "日记")).firstMatch.waitForExistence(timeout: 10), "没有回到日记")
+        XCTAssertTrue(currentTab("日记").waitForExistence(timeout: 10), "没有回到日记")
     }
 
     /// 搜索页左下角的 🔍：有输入时点它回到搜索首页；已在首页再点换出标签栏，点“搜索”换回搜索框，点“日记”离开。
     @MainActor func testSearchDockTabReturnsHomeThenShowsTabBar() {
-        tap(tab("搜索"))
+        openTab("搜索")
         let field = app.textFields.firstMatch
         focus(field)
         field.typeText("苔藓\n")
@@ -200,11 +200,11 @@ final class BrowsingTests: DiaryUITestCase {
         XCTAssertTrue(field.isHittable, "换回后搜索框点不到")
 
         leaveSearch()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND isSelected == true", "日记")).firstMatch.waitForExistence(timeout: 10), "没有回到日记")
+        XCTAssertTrue(currentTab("日记").waitForExistence(timeout: 10), "没有回到日记")
     }
 
     @MainActor func testReviewShowsWeekAndMemories() {
-        tap(tab("回顾"))
+        openTab("回顾")
         XCTAssertTrue(app.staticTexts["回顾"].waitForExistence(timeout: 10))
         // 这一周的七天。
         XCTAssertTrue(text(containing: "今天").waitForExistence(timeout: 10), "这一周里没有今天")
@@ -220,7 +220,7 @@ final class BrowsingTests: DiaryUITestCase {
 
     /// 种子照片里去年有一篇（#咖啡#）：往年的回顾一直列着。打开、一张张翻到分享图、关掉。
     @MainActor func testYearInReviewSwipesThroughAndCloses() {
-        tap(tab("回顾"))
+        openTab("回顾")
         let year = app.buttons["year-\(lastYear)"]
         for _ in 0..<6 where !year.waitForExistence(timeout: 1) { app.swipeUp() }
         tap(year, "\(lastYear) 年的一年回顾")
@@ -245,7 +245,8 @@ final class BrowsingTests: DiaryUITestCase {
     @MainActor func testAddFromPhotosListsPhotosAndCloses() {
         tap(button(containing: "从照片写日记"))
         // 半屏：只有最近照片横条，没有照片墙；默认只列还没写的。
-        let strip = app.otherElements["最近照片"]
+        // 横条是横向的 ScrollView，在界面树里是 scrollView 不是 other，不限类型找。
+        let strip = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "最近照片")).firstMatch
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "还没写日记的照片")).firstMatch.waitForExistence(timeout: 15))
         XCTAssertTrue(strip.exists, "半屏时没有最近照片横条")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "已写日记的照片")).firstMatch.exists)

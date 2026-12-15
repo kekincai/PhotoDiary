@@ -37,7 +37,7 @@ final class MoreFlowsTests: DiaryUITestCase {
 
     /// 搜索页点“最近 30 天”：只剩这段时间里的日记；去掉条件后回到浏览。再用日历只选今天。
     @MainActor func testSearchByTimeCardAndDateRange() {
-        tap(tab("搜索"))
+        openTab("搜索")
         let month = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "最近 30 天")).firstMatch
         tap(month, "时间卡片：最近 30 天")
         XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 10), "最近 30 天里没有今天的日记")
@@ -80,21 +80,28 @@ final class MoreFlowsTests: DiaryUITestCase {
     }
 
     /// 照片视图里点一张、地图视图里点一个点，都进到那一篇。
+    /// 地图上离得近的几篇并成一个点（显示最新的那张，也就是今天这篇）：点它先放大，分开后再点进到这一篇。
     @MainActor func testOpenEntryFromPhotoGridAndMap() {
         for mode in ["照片", "地图"] {
             switchJournal(to: mode)
             let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "银杏开始黄了")).firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 15), "\(mode)视图里没有今天的日记")
-            // 照片视图第一排在导航栏下面：点格子的下半部分，别点到导航栏上。
-            entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
-            XCTAssertTrue(app.buttons["追加感想"].waitForExistence(timeout: 10), "从\(mode)视图没有进入详情")
+            let detail = app.buttons["追加感想"]
+            // 地图上点到并在一起的点只是放大，等地图停下再点一次。
+            for _ in 0..<5 where !detail.exists {
+                XCTAssertTrue(entry.waitForExistence(timeout: 5), "\(mode)视图里找不到今天的日记了")
+                // 照片视图第一排在导航栏下面：点格子的下半部分，别点到导航栏上。
+                entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
+                _ = detail.waitForExistence(timeout: mode == "地图" ? 3 : 10)
+            }
+            XCTAssertTrue(detail.exists, "从\(mode)视图没有进入详情")
         }
         switchJournal(to: "列表")
     }
 
     /// 回顾页“还没写的照片”：标题打开“从照片添加”；点一张写一篇，保存后回到日记、打开这一篇。
     @MainActor func testWriteFromReviewUnwrittenPhotos() {
-        tap(tab("回顾"))
+        openTab("回顾")
         let header = button(containing: "还没写的照片")
         for _ in 0..<6 where !(header.exists && header.isHittable) { app.swipeUp() }
         tap(header, "还没写的照片的标题")

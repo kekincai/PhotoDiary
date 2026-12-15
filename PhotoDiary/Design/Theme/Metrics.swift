@@ -43,10 +43,10 @@ enum Metrics {
 
     /// 浮动玻璃控件的高度。
     static let control: CGFloat = 52
-    /// 主题色“+”按钮：和浮动标签栏一样高，两者视觉上对齐。
-    static let primaryAction: CGFloat = 52
+    /// 主题色“+”按钮（浮动标签栏展开时外胶囊 60 高，“+”略大一点）。
+    static let primaryAction: CGFloat = 62
     /// 底部浮动标签栏占用的高度，滚动内容要留出来。
-    static let bottomBarInset: CGFloat = 156
+    static let bottomBarInset: CGFloat = 170
     /// 底部只有一个浮动分段控件（“从照片添加”）时要留出来的高度。
     static let bottomControlInset: CGFloat = 110
     /// 列表里行的缩略图边长。

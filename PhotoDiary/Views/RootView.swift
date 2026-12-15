@@ -206,7 +206,7 @@ private struct FloatingTabBar: View {
                     router.showAddFromPhotos = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: collapsed ? 20 : 23, weight: .semibold))
+                        .font(.system(size: collapsed ? 20 : 24, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: plusSize, height: plusSize)
                         .contentShape(.circle)
@@ -267,7 +267,7 @@ private struct FloatingTabBar: View {
         .accessibilityIdentifier("journal-modes")
     }
 
-    /// 展开时和玻璃胶囊一样高（52），中心在同一条水平线上；收起时和小胶囊一样高（46）。
+    /// 展开时 62（比 60 高的玻璃胶囊略大一点，照片 App 的比例），中心在同一条水平线上；收起时和小胶囊一样高（46）。
     private var plusSize: CGFloat { collapsed ? 46 : Metrics.primaryAction }
 
     private func item(_ tab: AppTab) -> some View {
@@ -276,19 +276,19 @@ private struct FloatingTabBar: View {
             // 内容立即切换，只有选中的滑块做动画；点当前标签回到根页面或顶部。
             router.select(tab)
         } label: {
-            VStack(spacing: 1) {
+            VStack(spacing: 2) {
                 Image(systemName: tab.symbol)
                     .symbolVariant(selected ? .fill : .none)
-                    .font(.system(size: 19, weight: .medium))
-                    .frame(height: 23)
+                    .font(.system(size: 20, weight: .medium))
+                    .frame(height: 26)
                     .symbolEffect(.bounce.down.byLayer, value: selected)
                 Text(tab.title)
                     .font(.caption2.weight(.semibold))
             }
             .foregroundStyle(selected ? brand : Color.ink)
             .frame(maxWidth: .infinity)
-            // 内胶囊 44 + 上下各 4 的边距 = 外胶囊 52，和“+”一样高。
-            .frame(height: Metrics.control - Metrics.Spacing.xs * 2)
+            // 内胶囊 52 + 上下各 4 的边距 = 外胶囊 60，和照片 App 的标签栏一样大。
+            .frame(height: Metrics.control)
             .background {
                 if selected {
                     Capsule()
