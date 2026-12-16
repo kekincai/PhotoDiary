@@ -14,7 +14,7 @@ enum JournalMode: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 长按“日记”标签弹出的菜单里每一项的图标。
+    /// 长按“日记”标签弹出的浮层里每一项的图标。
     var symbol: String {
         switch self {
         case .list: "rectangle.grid.1x2"
@@ -22,20 +22,6 @@ enum JournalMode: String, CaseIterable, Identifiable {
         case .media: "square.grid.3x3"
         case .map: "map"
         }
-    }
-}
-
-/// 长按“日记”标签弹出的菜单内容：带勾选的四项。
-struct JournalModePicker: View {
-    @Binding var mode: JournalMode
-
-    var body: some View {
-        Picker("视图", selection: $mode) {
-            ForEach(JournalMode.allCases) { option in
-                Label(option.title, systemImage: option.symbol).tag(option)
-            }
-        }
-        .pickerStyle(.inline)
     }
 }
 

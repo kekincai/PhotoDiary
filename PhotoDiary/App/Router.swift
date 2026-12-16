@@ -49,7 +49,7 @@ struct EditorRequest: Identifiable, Hashable {
 @Observable
 final class Router {
     var tab: AppTab = .journal {
-        didSet { if tab != oldValue { tabBarCollapsed = false; searchShowsTabBar = false } }
+        didSet { if tab != oldValue { tabBarCollapsed = false; searchShowsTabBar = false; quickMenu.close() } }
     }
     var journalPath: [Route] = []
     var reviewPath: [Route] = []
@@ -78,6 +78,12 @@ final class Router {
     }
 
     var showAddFromPhotos = false
+    /// 长按底栏按钮弹出的浮层（“日记”：四种视图；“+”：最近没写的照片、拍照）。只在 iPhone 的浮动标签栏上有。
+    let quickMenu = QuickMenu()
+    /// “从照片添加”打开后直接进拍照或系统相册（快捷写法里点的），用过就清掉。
+    var addFromPhotosStart: AddFromPhotosStart?
+
+    enum AddFromPhotosStart { case camera, album }
     var showSettings = false
     var editor: EditorRequest?
     /// 快捷指令带来的搜索文字，搜索页接过去后清空。
@@ -159,6 +165,7 @@ final class Router {
         // 照片库里一张照片都没有：“写最新一张”什么也不做，开着的东西也不动。
         if link == .writeLatest, latestPhoto == nil { return }
         let hadSheet = showAddFromPhotos || showSettings || editor != nil
+        quickMenu.close()
         showAddFromPhotos = false
         showSettings = false
         switch link {

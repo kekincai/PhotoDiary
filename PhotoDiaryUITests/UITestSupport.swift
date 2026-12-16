@@ -67,6 +67,8 @@ class DiaryUITestCase: XCTestCase {
             if compact.waitForExistence(timeout: 2) { compact.tap() }
         }
         tap(target, "标签栏里的\(title)", file: file, line: line)
+        // 标签栏刚换出来时模拟器偶尔吞掉紧接着的点按：没切过去就再点一次。
+        if !currentTab(title).waitForExistence(timeout: 3), target.exists { target.tap() }
     }
 
     /// 当前在这个标签上：展开时是选中的标签，收起时是写着“当前是…”的小胶囊。

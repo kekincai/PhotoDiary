@@ -59,6 +59,8 @@ enum DiaryDates {
     static func year(_ date: Date) -> String { String(Calendar.diary.component(.year, from: date)) }
     /// 拍摄时间，读给 VoiceOver：10月30日 19:20
     static func dayAndTime(_ date: Date) -> String { format("MMMdjmm", date) }
+    /// 14:24 / 2:24 PM
+    static func time(_ date: Date) -> String { format("jmm", date) }
     /// 多久以前：3 分钟前 / 3 minutes ago（按界面语言，不跟系统语言）。
     static func relative(_ date: Date, to now: Date = .now) -> String {
         let f = RelativeDateTimeFormatter()

@@ -12,6 +12,7 @@
 		01620D71A06EB6C5D95DD769 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99FCF4A837647EB2008638EC /* AppLocalization.swift */; };
 		0226F9615852F7FA95B8F344 /* Ink.metal in Sources */ = {isa = PBXBuildFile; fileRef = 4F81E673ACC67F62CDB1AA02 /* Ink.metal */; };
 		0294866812488186418FA272 /* SearchIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F8877F910DA5AF87DF7C6B0 /* SearchIntent.swift */; };
+		02DEEF8633271AB406AAF395 /* QuickMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70FB0B2A996E6A25FD243AAE /* QuickMenu.swift */; };
 		069DF4B61CABDA96E2BBDFDB /* PermissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42108EFF2BA086AE31997163 /* PermissionView.swift */; };
 		085D0E26589371840B977713 /* WatchSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0EF3EFB5792288FC32C137F /* WatchSnapshot.swift */; };
 		0FC00E539542206D01010797 /* SyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD3511816DF16328D71510DC /* SyncTests.swift */; };
@@ -284,6 +285,7 @@
 		6EE36142E20AD20527851492 /* DayStamp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayStamp.swift; sourceTree = "<group>"; };
 		6F42760F17ECC05E7BDD62AD /* FakeLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeLibrary.swift; sourceTree = "<group>"; };
 		70BFED2D0097F9311ECFA47E /* Metrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Metrics.swift; sourceTree = "<group>"; };
+		70FB0B2A996E6A25FD243AAE /* QuickMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickMenu.swift; sourceTree = "<group>"; };
 		7526DDAC5D00B237445FE8A6 /* WatchHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchHomeView.swift; sourceTree = "<group>"; };
 		7571F7FC7477DFEB4D9E925E /* LibraryScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryScanner.swift; sourceTree = "<group>"; };
 		7866D1C66E2DB8910CAF0FB1 /* PhotoDiaryWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotoDiaryWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -385,6 +387,7 @@
 		1EE16FA70F51727C926B329D /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				70FB0B2A996E6A25FD243AAE /* QuickMenu.swift */,
 				EC86DB655F0D0581DE7737A2 /* RootView.swift */,
 				61F63BA002FB411833E74E47 /* AddFromPhotos */,
 				4BFB4486EEBF75AFA792EC3B /* Collections */,
@@ -1009,6 +1012,7 @@
 				A9AB731F91A11C69AD3A92D2 /* PhotoPaper.swift in Sources */,
 				987B75B2193013B9FF6C0AF3 /* PhotoViewer.swift in Sources */,
 				30DBFE59442AF451E2846E68 /* PlaceNamer.swift in Sources */,
+				02DEEF8633271AB406AAF395 /* QuickMenu.swift in Sources */,
 				609F4BA5EF2EC406E4E30704 /* ReviewView.swift in Sources */,
 				A7B79479B499A9A56A9B9322 /* RootView.swift in Sources */,
 				FA398D5D4F590433BA1DF9E3 /* Router.swift in Sources */,

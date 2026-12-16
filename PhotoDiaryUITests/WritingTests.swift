@@ -20,6 +20,34 @@ final class WritingTests: DiaryUITestCase {
         clearDiary(containing: mark)
     }
 
+    /// 长按“+”：浮层里有最近没写的照片和拍照（模拟器没有相机时是相册），✕ 收起；点照片直接进编辑器，保存后打开这篇。
+    @MainActor func testLongPressPlusWritesRecentPhoto() {
+        let plus = button(containing: "从照片写日记")
+        let close = app.buttons["关闭"]
+        openQuickAdd(plus, close)
+        XCTAssertTrue(app.buttons["拍照"].exists || app.buttons["相册"].exists, "浮层里没有拍照或相册")
+        tap(close, "浮层的 ✕")
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "点 ✕ 浮层没有收起")
+
+        let mark = marker("长按")
+        openQuickAdd(plus, close)
+        let photo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "还没写日记的照片")).firstMatch
+        tap(photo, timeout: 10, "浮层里最近没写的照片")
+        XCTAssertTrue(editorText.waitForExistence(timeout: 10), "点浮层里的照片没有打开编辑器")
+        type("\(mark) 长按加号写的")
+        saveEditor()
+        XCTAssertTrue(app.buttons["追加感想"].waitForExistence(timeout: 10), "保存后没有打开刚写的日记")
+        clearDiary(containing: mark)
+    }
+
+    @MainActor private func openQuickAdd(_ plus: XCUIElement, _ close: XCUIElement) {
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "找不到“+”")
+        plus.press(forDuration: 1.2)
+        // 刚收起别的东西时模拟器偶尔吞掉长按：没弹出就再按一次。
+        if !close.waitForExistence(timeout: 3) { plus.press(forDuration: 1.2) }
+        XCTAssertTrue(close.waitForExistence(timeout: 3), "长按“+”没有弹出浮层")
+    }
+
     @MainActor func testAppendThoughtFromDetail() {
         let mark = marker("追加")
         openEntry("寺里的苔藓")
@@ -79,6 +107,8 @@ final class WritingTests: DiaryUITestCase {
         for _ in 0..<10 where !card.waitForExistence(timeout: 1) { app.swipeUp() }
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.press(forDuration: 1.2)
+        // 刚滚动停下时模拟器偶尔吞掉长按：菜单没出来就再按一次。
+        if !app.buttons["追加感想"].waitForExistence(timeout: 3) { card.press(forDuration: 1.2) }
         tap(app.buttons["追加感想"], "长按菜单里的追加感想")
         type(mark)
         saveEditor()

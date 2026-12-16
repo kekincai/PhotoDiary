@@ -36,7 +36,8 @@ extension EnvironmentValues {
 /// 三个标签页（保留各自的滚动位置）。
 ///
 /// - iPhone：隐藏系统标签栏，底部是自己的浮动玻璃标签栏 + 主题色“+”按钮；往下滚时收起成小胶囊。
-///   日记往下滚（或在顶部再点“日记”）时标签栏收起，“日记”缩成左边的小胶囊，旁边换成视图切换（照片 App 的做法）；长按“日记”标签也能换。
+///   日记往下滚（或在顶部再点“日记”）时标签栏收起，“日记”缩成左边的小胶囊，旁边换成视图切换（照片 App 的做法）。
+///   长按“日记”从左边升起四种视图，长按“+”从右边升起最近没写的照片和拍照（见 QuickMenu）。
 ///   搜索页用自己的底栏［🔍 + 搜索框］代替标签栏：🔍 先回到搜索起点，已在起点再点换出标签栏。
 /// - iPad（宽屏）：系统标签栏（顶部，可展开成侧栏），搜索是独立的搜索标签；“+”在导航栏右上角，视图切换一直在底部。
 private struct MainTabs: View {
@@ -98,6 +99,8 @@ private struct MainTabs: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
+        // 长按“日记”或“+”：盖在标签栏上面。
+        .overlay { QuickMenuOverlay(mode: $mode) }
         .animation(.move, value: router.isAtRoot)
         .animation(.move, value: router.tab == .search)
         .animation(.move, value: router.searchShowsTabBar)
@@ -173,10 +176,14 @@ private struct FloatingTabBar: View {
             HStack(spacing: 10) {
                 Group {
                     if collapsed {
-                        Button { router.expandTabBar() } label: {
+                        Button {
+                            guard !router.quickMenu.swallowsTap else { return }
+                            router.expandTabBar()
+                        } label: {
                             compactItem(router.tab, iconOnly: showsModes)
                         }
                         .buttonStyle(.press)
+                        .quickMenuTrigger(.journal, menu: router.quickMenu, enabled: router.tab == .journal, accessibilityName: "视图")
                         .accessibilityLabel(Text("展开标签栏，当前是\(router.tab.title)"))
                         .largeContent(router.tab.title, systemImage: router.tab.symbol)
                     } else {
@@ -203,6 +210,7 @@ private struct FloatingTabBar: View {
                 }
 
                 Button {
+                    guard !router.quickMenu.swallowsTap else { return }
                     router.showAddFromPhotos = true
                 } label: {
                     Image(systemName: "plus")
@@ -212,8 +220,11 @@ private struct FloatingTabBar: View {
                         .contentShape(.circle)
                 }
                 .buttonStyle(.press)
-                .glassEffect(.regular.tint(brand).interactive(), in: .circle)
+                // 不用 .interactive()：玻璃自己跟踪触摸，长按弹出浮层时被打断，之后会卡在按下的样子、吞掉下一次触摸。按下的反馈由 .press 给。
+                .glassEffect(.regular.tint(brand), in: .circle)
                 .glassEffectID("plus", in: glass)
+                // 长按：最近没写的照片、拍照。
+                .quickMenuTrigger(.add, menu: router.quickMenu, accessibilityName: "最近照片")
                 .accessibilityLabel("从照片写日记")
                 .largeContent(String(localized: "从照片写日记", bundle: .app, locale: .app), systemImage: "plus")
                 .sensoryFeedback(.impact(weight: .light), trigger: router.showAddFromPhotos) { _, new in new }
@@ -274,6 +285,7 @@ private struct FloatingTabBar: View {
         let selected = router.tab == tab
         return Button {
             // 内容立即切换，只有选中的滑块做动画；点当前标签回到根页面或顶部。
+            guard !router.quickMenu.swallowsTap else { return }
             router.select(tab)
         } label: {
             VStack(spacing: 2) {
@@ -303,13 +315,8 @@ private struct FloatingTabBar: View {
         .buttonStyle(.press)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .largeContent(tab.title, systemImage: tab.symbol)
-        // 长按“日记”直接换视图（快捷方式；主入口在标签栏上方）。
-        .contextMenu {
-            if tab == .journal {
-                // 从别的标签长按时，选完也切回日记。
-                JournalModePicker(mode: Binding(get: { mode }, set: { mode = $0; router.tab = .journal }))
-            }
-        }
+        // 长按“日记”直接换视图（快捷方式；主入口在标签栏上方）。从别的标签长按时，选完也切回日记。
+        .quickMenuTrigger(.journal, menu: router.quickMenu, enabled: tab == .journal, accessibilityName: "视图")
     }
 
     /// 收起时的小胶囊：当前标签的实心图标 + 名字；旁边有视图切换时只留图标。

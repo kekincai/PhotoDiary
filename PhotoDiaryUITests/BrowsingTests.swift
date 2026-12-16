@@ -43,19 +43,35 @@ final class BrowsingTests: DiaryUITestCase {
         XCTAssertFalse(journalModes.exists, "回顾页收起时也有视图切换")
     }
 
-    /// 长按底部的“日记”标签也能换视图；从回顾长按，选完回到日记。
+    /// 长按底部的“日记”标签弹出四种视图（浮层），点一颗就换；从回顾长按，选完回到日记。
     @MainActor func testSwitchJournalModeByLongPressingTab() {
-        // 在日记页时底部视图切换里也有同名按钮，从回顾长按，菜单里的就是唯一的。
+        // 在日记页时底部视图切换里也有同名按钮，从回顾长按，浮层里的就是唯一的。
         openTab("回顾")
         tab("日记").press(forDuration: 1.2)
         tap(app.buttons["日历"], "长按菜单里的日历")
         assertJournalMode("日历")
         openTab("回顾")
-        // 上一个菜单刚收起时，模拟器偶尔吞掉紧接着的长按（单独连跑 5 次都过，整套跑时偶发）：没弹出就再按一次。
+        // 上一个浮层刚收起时，模拟器偶尔吞掉紧接着的长按（单独连跑 5 次都过，整套跑时偶发）：没弹出就再按一次。
         tab("日记").press(forDuration: 1.2)
         if !app.buttons["列表"].waitForExistence(timeout: 3) { tab("日记").press(forDuration: 1.2) }
         tap(app.buttons["列表"])
         assertJournalMode("列表")
+    }
+
+    /// 按住“日记”不松手，往上滑到“日历”那颗上松开，直接换过去（不用再点一下）。
+    /// 浮层从下往上是列表、日历、照片、地图，每颗 56 高、间隔 10，最下面一颗离按钮顶边 14：日历中心在按钮中心上方约 134 点。
+    @MainActor func testSwitchJournalModeByDraggingFromTab() {
+        openTab("回顾")
+        let start = tab("日记").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // 刚切过标签时模拟器偶尔吞掉紧接着的长按（同上一条）：没换过去就再拖一次。
+        // 选中后会切回日记标签：还停在回顾就是没成。
+        for _ in 0..<2 where !currentTab("日记").exists {
+            start.press(forDuration: 1.0, thenDragTo: start.withOffset(CGVector(dx: 20, dy: -134)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        assertJournalMode("日历")
+        switchJournal(to: "列表")
     }
 
     @MainActor func testCalendarDayOpensEntries() {

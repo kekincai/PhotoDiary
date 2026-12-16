@@ -168,7 +168,10 @@ struct AddFromPhotosView: View {
             // 从编辑器退回（取消或返回手势）：回到进来前的那一档，照片墙、横条还停在原处。
             if back { detent = returnDetent }
         }
-        .onAppear { if onlyLarge { detent = .large } }
+        .onAppear {
+            if onlyLarge { detent = .large }
+            openRequestedStart()
+        }
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(Color.canvas)
@@ -202,6 +205,27 @@ struct AddFromPhotosView: View {
         }
         .onChange(of: filter) { rebuildSections() }
         .onChange(of: store.diaries.count) { rebuildSections() }
+    }
+
+    private func startCamera() {
+        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            showCamera = true
+        } else {
+            failure = .noCamera
+        }
+    }
+
+    /// 长按“+”选了拍照、相册：表单升上来后直接接着打开（同时弹会被吞掉）。
+    private func openRequestedStart() {
+        guard let start = router.addFromPhotosStart else { return }
+        router.addFromPhotosStart = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            switch start {
+            case .camera: startCamera()
+            case .album: showSystemPicker = true
+            }
+        }
     }
 
     private func openEditor(for id: String, sourceID: String) {
@@ -311,11 +335,7 @@ struct AddFromPhotosView: View {
     private var quickActions: some View {
         HStack(spacing: 10) {
             actionTile(String(localized: "拍照", bundle: .app, locale: .app), systemImage: "camera.fill") {
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    showCamera = true
-                } else {
-                    failure = .noCamera
-                }
+                startCamera()
             }
             actionTile(String(localized: "相册", bundle: .app, locale: .app), systemImage: "photo.on.rectangle.angled") {
                 showSystemPicker = true
