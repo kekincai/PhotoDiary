@@ -251,7 +251,7 @@ private struct Polaroid<Caption: View>: View {
         .padding([.top, .horizontal], border)
         .padding(.bottom, border * 0.5)
         .frame(width: width)
-        .background(MarkPalette.light.frame, in: .rect(cornerRadius: 6, style: .continuous))
+        .background(Color.white, in: .rect(cornerRadius: 6, style: .continuous))
         .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
         .rotationEffect(.degrees(tilt))
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

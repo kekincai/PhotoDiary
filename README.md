@@ -68,7 +68,7 @@ Apple 的“手记”App 会为附加的照片保存一份副本，内容锁在�
 - 照片日期按拍摄地当地时区计算，和照片 App 一致
 - 界面遵循 Apple 的设计原则：Liquid Glass 浮动标签栏（往下滚收起成小胶囊）、临界阻尼弹簧动画、zoom 转场、下拉拉伸照片、日记正文用宋体（系统按需下载）；适配深色模式、动态字体（辅助功能大字号下行内容改成上下排，浮动控件长按显示大字）、VoiceOver（日记读成完整的句子，长按菜单里的操作可以直接选，下拉清除等手势有对应的按钮）、切换控制、“减少动态效果”、“降低透明度”、“增强对比度”和“粗体文本”
 - Apple Watch 通过 WatchConnectivity 同步：快照（不含图）走 applicationContext，缩略图按需逐张拉取并缓存在表上；表上口述的段落可达时直接送达，否则排队
-- 图标和开屏是同一个图形：一张正在显影的拍立得，白边上写着一行字。开屏动画里照片慢慢显影、字自己写出来；首次读取照片库时，读取进度就是显影进度（`Tools/AppIcon/make-icon.swift` 生成图标和启动画面，几何和 `Shared/Design/Mark.swift` 一致）
+- 开屏《隅田川的两个夏天》从 1996 年 9 月翻到本地当前月。两代人看花火的场景由 SwiftUI Canvas 实时绘制，使用系统字体，不读取用户相册。首次约 4.3 秒，日常冷启动约 1.25 秒，轻点可跳过。开启“减少动态效果”或旁白时直接显示印章并淡出。
 
 ## 工程结构
 
@@ -90,7 +90,7 @@ PhotoDiaryUITests/  界面测试：每一条用户操作走一遍
 Tools/              测试脚本、图标生成、测试照片导入
 ```
 
-用 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 生成工程：`xcodegen generate`。开屏动画可以用 `-holdSplash` 启动参数多停几秒，方便截图。
+用 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 生成工程：`xcodegen generate`。用 `-holdSplash` 启动可重播完整开屏，并在结尾多停 6 秒。可用 `-launchStartMonth 199609` 指定起始年月，格式为 YYYYMM。默认值在 `LaunchMonths.defaultStart`，终点取冷启动时的本地年月。
 
 ## 构建
 
@@ -136,13 +136,7 @@ Tools/TestPhotos/fetch.sh
 
 ### 图标
 
-`Tools/AppIcon/make-icon.swift` 生成浅色、深色、着色三个版本的图标；第二个参数给了就同时生成启动画面中间的拍立得（浅色、深色各 1–3 倍），第三个是 Watch 图标。改了图形三样一起重新生成：
-
-```bash
-swift Tools/AppIcon/make-icon.swift PhotoDiary/Assets.xcassets/AppIcon.appiconset \
-    PhotoDiary/Assets.xcassets/LaunchMark.imageset \
-    PhotoDiaryWatch/Assets.xcassets/AppIcon.appiconset
-```
+修改 `Shared/Design/Mark.swift` 后运行 `Tools/AppIcon/generate.sh`，会一起生成浅色、深色、着色版、Watch 图标、启动图和 README 图标。启动图为动画第 0 帧，图标为最后一帧。
 
 ## 待在真机上验证
 

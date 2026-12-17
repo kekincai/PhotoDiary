@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 import UniformTypeIdentifiers
 
-/// 两张分享图（单篇、一年回顾）共用的相纸：宽度、边距、纸色、标签行、右下角的小拍立得。固定浅色，不跟深色模式。
+/// 两张分享图（单篇、一年回顾）共用的相纸：宽度、边距、纸色、标签行、右下角的字标。固定浅色，不跟深色模式。
 enum SharePaper {
     static let width: CGFloat = 390
     static let margin: CGFloat = 18
@@ -20,17 +20,17 @@ enum SharePaper {
         }
     }
 
-    /// 右下角一个小拍立得，代替 App 名。
+    /// 右下角一个字标，代替 App 名。
     struct Signature: View {
         var body: some View {
-            BrandMark(width: 16, palette: .light, shadow: false)
+            BrandMark(width: 20)
                 .opacity(0.8)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }
 
-/// 分享出去的是一张图：照片和日记排在同一张相纸上，像 App 图标里的拍立得。
+/// 分享出去的是一张图：照片和日记排在同一张相纸上。
 /// 多段日记按详情页的样子排，段落之间是同样的分隔线。
 struct ShareCard: View {
     let entry: DiaryEntry

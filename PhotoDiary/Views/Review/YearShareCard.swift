@@ -3,7 +3,7 @@ import Photos
 import UniformTypeIdentifiers
 
 /// 一年回顾最后一张：分享出去的图。和单篇的分享图（ShareCard）是同一张相纸：
-/// 上面是这一年的几张照片（9、4 或 1 张），下面是年份、篇数和常用的标签，右下角一个小拍立得。
+/// 上面是这一年的几张照片（9、4 或 1 张），下面是年份、篇数和常用的标签，右下角一个字标。
 struct YearShareCard<Photo: View>: View {
     let review: YearInReview
     @ViewBuilder let photo: (String) -> Photo

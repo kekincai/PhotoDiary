@@ -79,12 +79,11 @@ struct FirstScanView: View {
         return nil
     }
 
-    /// 读取进度就是显影进度：读完一半，照片显影一半；字在最后一成里写出来。
+    /// 随读取进度展开字标。
     private var progressCard: some View {
         let fraction = progress.map { Double($0.done) / Double(max($0.total, 1)) } ?? 0
         return HStack(alignment: .top, spacing: Metrics.Spacing.l) {
-            BrandMark(width: 52, palette: .light, developed: min(1, fraction / 0.9),
-                      written: max(0, (fraction - 0.85) / 0.15), shadow: false)
+            BrandMark(width: 68, progress: fraction)
                 .animation(.easeOut(duration: 0.6), value: fraction)
                 .frame(width: 72, height: 80)
                 // 和 App 图标一样的底色，不用主题色（主题色只给标签、“+”、选中态这些）。
