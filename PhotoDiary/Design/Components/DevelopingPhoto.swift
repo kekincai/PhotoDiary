@@ -1,7 +1,7 @@
 import SwiftUI
 import Photos
 
-/// 一张正在显影的照片，和开屏的拍立得是同一套语言：先是一片乳白，暗部先浮出来、颜色是淡的，
+/// 一张正在显影的照片：先是一片乳白，暗部先浮出来、颜色是淡的，
 /// 亮部最后褪去乳白，色彩和反差一起到位。
 ///
 /// `active` 第一次为真、并且照片已经取到时开始显影；显影过的不再重来。
@@ -21,7 +21,7 @@ struct DevelopingPhoto: View {
     @State private var developed: Double = 0
 
     var body: some View {
-        MarkPalette.light.undeveloped
+        DevelopingLayer.milk
             .overlay {
                 if let image {
                     DevelopingLayer(image: image, progress: developed, seed: Self.seed(for: id))
@@ -66,7 +66,7 @@ private struct DevelopingLayer: View, Animatable {
         set { progress = newValue }
     }
 
-    private static let milk = MarkPalette.light.undeveloped
+    static let milk = Color(hex: "#E9E3D6")
 
     /// 药水斑的种子：每张照片不一样，同一张每次一样。
     var seed: Float
@@ -76,10 +76,10 @@ private struct DevelopingLayer: View, Animatable {
         if progress >= 1 {
             photo
         } else {
-            let p = Float(progress)
+            let p = Float(progress), milk = Self.milk
             photo.visualEffect { content, proxy in
                 content.colorEffect(ShaderLibrary.develop(
-                    .float(p), .float2(proxy.size), .color(Self.milk), .float(seed)))
+                    .float(p), .float2(proxy.size), .color(milk), .float(seed)))
             }
         }
     }

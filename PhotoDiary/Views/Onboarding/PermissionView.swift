@@ -35,17 +35,17 @@ struct PermissionView: View {
                 .frame(width: 32, height: 2)
                 .padding(.bottom, 14)
                 .accessibilityHidden(true)
-            Text("把日记写在\n照片的说明里")
-                .font(.diary(34, bold: true, relativeTo: .largeTitle))
+            Text("照片里有光\n字里有那天的风")
+                .font(.largeTitle.bold())
                 .lineSpacing(6)
                 .foregroundStyle(Color.ink)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, Metrics.Spacing.xxl)
 
             VStack(alignment: .leading, spacing: Metrics.Spacing.xl) {
-                point("photo.on.rectangle.angled", "不复制照片", "只在原照片上标注，微单拍的大文件也不会多占一份空间")
-                point("icloud", "随照片同步", "日记经 iCloud 同步，在照片 App 里可见、可搜索")
-                point("arrow.triangle.2.circlepath", "两边都能写", "在照片 App 的说明栏写，也会出现在这里")
+                point("photo.on.rectangle.angled", "落笔", "日记就写在原照片的「说明」里，无需另存一份。")
+                point("arrow.triangle.2.circlepath", "续写", "在「照片」里起个头，回到这里慢慢写。")
+                point("icloud", "重读", "日记随 iCloud 照片同步。在「照片」里搜几个字，就能找回那一天。")
             }
             Spacer(minLength: 0)
             Spacer(minLength: 0)
@@ -84,10 +84,10 @@ struct PermissionView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// 和 App 图标一样的拍立得，放在图标的底色上（不用主题色）。
+    /// 和 App 图标一样的字标，放在图标的底色上（不用主题色）。
     private var icon: some View {
         let palette: MarkPalette = colorScheme == .dark ? .dark : .light
-        return BrandMark(width: 40, palette: palette)
+        return BrandMark(width: 88, palette: palette)
             .frame(width: 88, height: 88)
             .background(palette.background, in: .rect(cornerRadius: 20, style: .continuous))
             .shadow(color: .black.opacity(0.18), radius: 16, y: 8)

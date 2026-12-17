@@ -1,166 +1,163 @@
 import SwiftUI
 
-// MARK: 品牌图形：一张正在显影的拍立得，白边上写着一行字（“日记写在照片上”）
-//
-// 和 App 图标同一个图形（Tools/AppIcon/make-icon.swift），坐标是 1024 画布上的。
-// iPhone 的开屏、首次读取的进度卡片、权限页和 Apple Watch 都用它。
-// 图形有两个“进度”：照片显影（0 = 一片乳白，1 = 完整的画面）和白边上的字写到哪里（0…1）。
+nonisolated enum MarkPalette {
+    case light, dark, tinted
 
-nonisolated enum MarkGeometry {
-    /// 整张拍立得微微左倾。
-    static let tilt: Angle = .degrees(-6)
-
-    /// 白框（未旋转）。
-    static let frame = CGRect(x: 272, y: 213, width: 480, height: 598)
-    static let frameRadius: CGFloat = 28
-    static var aspect: CGFloat { frame.height / frame.width }
-
-    /// 照片区域：正方形，上下左右留 32 的白边，下面的白边更宽，是写字的地方。
-    static let photo = CGRect(x: 304, y: 245, width: 416, height: 416)
-    static let photoRadius: CGFloat = 14
-
-    static let sunCenter = CGPoint(x: 596, y: 378)
-    static let sunRadius: CGFloat = 46
-    /// 太阳中心在白框里的位置（缩放锚点）。
-    static var sunAnchor: UnitPoint {
-        UnitPoint(x: (sunCenter.x - frame.minX) / frame.width, y: (sunCenter.y - frame.minY) / frame.height)
-    }
-    /// 照片区域中心在白框里的位置（退场时放大的锚点）。
-    static var photoAnchor: UnitPoint {
-        UnitPoint(x: (photo.midX - frame.minX) / frame.width, y: (photo.midY - frame.minY) / frame.height)
-    }
-
-    /// 两重山，沿照片下沿铺开。
-    static let backMountains: [CGPoint] = [
-        CGPoint(x: 304, y: 661), CGPoint(x: 304, y: 575), CGPoint(x: 380, y: 494), CGPoint(x: 452, y: 556),
-        CGPoint(x: 536, y: 470), CGPoint(x: 630, y: 566), CGPoint(x: 720, y: 520), CGPoint(x: 720, y: 661),
-    ]
-    static let frontMountains: [CGPoint] = [
-        CGPoint(x: 304, y: 661), CGPoint(x: 304, y: 620), CGPoint(x: 410, y: 548), CGPoint(x: 500, y: 612),
-        CGPoint(x: 574, y: 574), CGPoint(x: 660, y: 640), CGPoint(x: 720, y: 612), CGPoint(x: 720, y: 661),
-    ]
-
-    /// 白边上的两笔：一长一短，微微上弧，像随手写的一行。
-    struct Stroke {
-        var start: CGPoint
-        var control: CGPoint
-        var end: CGPoint
-    }
-    static let strokes: [Stroke] = [
-        Stroke(start: CGPoint(x: 342, y: 722), control: CGPoint(x: 460, y: 706), end: CGPoint(x: 586, y: 720)),
-        Stroke(start: CGPoint(x: 342, y: 770), control: CGPoint(x: 410, y: 758), end: CGPoint(x: 478, y: 768)),
-    ]
-    static let strokeWidth: CGFloat = 17
-
-    /// 把 1024 画布上白框内的坐标映射到给定矩形。
-    static func transform(to rect: CGRect) -> CGAffineTransform {
-        let s = rect.width / frame.width
-        return CGAffineTransform(translationX: rect.minX, y: rect.minY)
-            .scaledBy(x: s, y: s)
-            .translatedBy(x: -frame.minX, y: -frame.minY)
-    }
-}
-
-/// 图形的各个部分，都以白框为外接矩形。
-nonisolated enum MarkPart: Shape {
-    case frame, photo, sun, backMountains, frontMountains, strokes
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let g = MarkGeometry.self
+    var paper: UInt32 { self == .light ? 0xFFFCF6 : 0x10111D }
+    var vermilion: UInt32 {
         switch self {
-        case .frame:
-            p.addRoundedRect(in: g.frame, cornerSize: CGSize(width: g.frameRadius, height: g.frameRadius), style: .continuous)
-        case .photo:
-            p.addRoundedRect(in: g.photo, cornerSize: CGSize(width: g.photoRadius, height: g.photoRadius), style: .continuous)
-        case .sun:
-            p.addEllipse(in: CGRect(x: g.sunCenter.x - g.sunRadius, y: g.sunCenter.y - g.sunRadius,
-                                    width: g.sunRadius * 2, height: g.sunRadius * 2))
-        case .backMountains:
-            p.addLines(g.backMountains)
-            p.closeSubpath()
-        case .frontMountains:
-            p.addLines(g.frontMountains)
-            p.closeSubpath()
-        case .strokes:
-            for stroke in g.strokes {
-                p.move(to: stroke.start)
-                p.addQuadCurve(to: stroke.end, control: stroke.control)
-            }
+        case .light: 0xDC3822
+        case .dark: 0xC63021
+        case .tinted: 0x181818
         }
-        return p.applying(g.transform(to: rect))
+    }
+    var background: Color { Color(cgColor: Self.rgb(paper)) }
+    var ink: Color { Color(cgColor: Self.rgb(self == .light ? 0x34251F : 0xFFF8E6)) }
+
+    static let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    static func rgb(_ hex: UInt32) -> CGColor {
+        let components = [16, 8, 0].map { CGFloat((hex >> $0) & 255) / 255 }
+        return CGColor(colorSpace: space, components: components + [1])!
     }
 }
 
-/// 图形的配色：浅色背景上是蓝底白框，深色背景上白框略暗。
-struct MarkPalette {
-    let background: Color
-    let frame: Color
-    /// 还没显影的照片：乳白。
-    let undeveloped: Color
-    let skyTop: Color
-    let skyBottom: Color
-    let sun: Color
-    let backMountain: Color
-    let frontMountain: Color
-    let ink: Color
+/// 与 docs/design/Seal/PhotoDiary-seal.svg 共用印面。桌面图标由系统裁圆角。
+nonisolated enum DiarySeal {
+    static let launchSize: CGFloat = 18
 
-    private static func rgb(_ hex: UInt32) -> Color {
-        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    static func draw(in cg: CGContext, size: CGFloat, palette: MarkPalette, progress: CGFloat = 1, icon: Bool = false) {
+        cg.saveGState()
+        defer { cg.restoreGState() }
+        let red = MarkPalette.rgb(palette.vermilion)
+        let white = MarkPalette.rgb(palette == .tinted ? 0xFFFFFF : 0xFFF8E6)
+        let bounds = CGRect(x: 0, y: 0, width: size, height: size)
+        cg.setFillColor(red)
+        if icon { cg.fill(bounds) }
+        else {
+            let r = size * 0.105
+            cg.addPath(CGPath(roundedRect: bounds, cornerWidth: r, cornerHeight: r, transform: nil))
+            cg.fillPath()
+        }
+        cg.translateBy(x: size / 2, y: size / 2)
+        cg.scaleBy(x: size / 1000, y: size / 1000)
+        func move(_ x: CGFloat, _ y: CGFloat) { cg.move(to: CGPoint(x: x, y: y)) }
+        func line(_ x: CGFloat, _ y: CGFloat) { cg.addLine(to: CGPoint(x: x, y: y)) }
+        func curve(_ a: CGFloat, _ b: CGFloat, _ x: CGFloat, _ y: CGFloat) {
+            cg.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: a, y: b))
+        }
+
+        cg.setStrokeColor(white)
+        cg.setLineWidth(21)
+        cg.setLineJoin(.round)
+        move(-347, -409)
+        line(327, -411)
+        curve(407, -411, 409, -352)
+        line(411, 324)
+        curve(408, 404, 355, 407)
+        line(-345, 412)
+        curve(-409, 411, -409, 357)
+        line(-412, -342)
+        curve(-412, -407, -347, -409)
+        cg.closePath()
+        cg.strokePath()
+        move(-217, -429); line(-183, -423); line(-207, -390); line(-219, -396); cg.closePath()
+        move(391, -175); line(425, -192); line(423, -154); line(416, -164); line(408, -151); cg.closePath()
+        move(-430, 150); line(-398, 134); line(-390, 139); line(-401, 156); line(-397, 165); line(-426, 159); cg.closePath()
+        move(206, 386); line(238, 418); line(217, 431); line(216, 409); line(203, 408); cg.closePath()
+        move(-122, 379); line(-107, 421); line(-114, 430); cg.closePath()
+        cg.fillPath()
+        cg.setFillColor(white)
+        move(-331, -411); line(-287, -409); line(-321, -393); cg.closePath()
+        move(-403, -288); line(-390, -256); line(-406, -264); cg.closePath()
+        move(405, 271); line(390, 300); line(410, 285); cg.closePath()
+        cg.fillPath()
+
+        // 相册读取时，印文按实际进度从上至下显出。
+        cg.clip(to: CGRect(x: -500, y: -500, width: 1000, height: 1000 * min(1, max(0, progress))))
+        cg.scaleBy(x: 0.9, y: 0.9)
+        move(-361, -320)
+        curve(-144, -337, -7, -340)
+        curve(-111, -188, -198, -119)
+        curve(-272, -189, -361, -320)
+        cg.closePath()
+        move(-257, -276)
+        line(-197, -198)
+        line(-112, -281)
+        cg.closePath()
+        cg.fillPath(using: .evenOdd)
+        move(-221, -160)
+        line(-167, -151)
+        line(-154, 158)
+        line(-225, 172)
+        cg.closePath()
+        cg.fillPath(using: .evenOdd)
+        move(-353, -59)
+        line(-318, -105)
+        curve(-243, -50, -192, -10)
+        line(-62, -127)
+        line(-23, -77)
+        curve(-84, -15, -187, 64)
+        curve(-293, -6, -353, -59)
+        cg.closePath()
+        cg.fillPath(using: .evenOdd)
+        move(-369, 74)
+        line(-307, 82)
+        line(-280, 280)
+        curve(-190, 304, -100, 277)
+        line(-80, 59)
+        line(-18, 65)
+        line(-34, 294)
+        curve(-36, 335, -62, 342)
+        curve(-207, 377, -309, 346)
+        curve(-344, 335, -346, 303)
+        cg.closePath()
+        cg.fillPath(using: .evenOdd)
+        move(-338, 144)
+        curve(-213, 143, -51, 124)
+        line(-48, 188)
+        curve(-250, 209, -328, 202)
+        cg.closePath()
+        cg.fillPath(using: .evenOdd)
+        move(53, -339)
+        curve(174, -349, 349, -352)
+        line(372, 8)
+        curve(255, 6, 114, 37)
+        line(129, 277)
+        curve(226, 292, 366, 265)
+        line(374, 337)
+        curve(237, 370, 55, 344)
+        line(39, -22)
+        curve(165, -51, 291, -61)
+        line(282, -279)
+        curve(179, -284, 59, -267)
+        cg.closePath()
+        cg.fillPath(using: .evenOdd)
+        cg.setFillColor(red)
+        move(340, 293); line(364, 304); line(373, 280); cg.closePath()
+        move(85, 136); line(121, 108); line(108, 145); cg.closePath()
+        move(-304, 333); line(-286, 349); line(-277, 361); line(-303, 364); cg.closePath()
+        move(-301, -342); line(-271, -339); line(-294, -315); cg.closePath()
+        move(-232, 66); line(-217, 99); line(-225, 102); cg.closePath()
+        cg.fillPath()
     }
-
-    static let light = MarkPalette(
-        background: rgb(0x2F6690),
-        frame: .white,
-        undeveloped: rgb(0xE9E3D6),
-        skyTop: rgb(0xFFE0B2),
-        skyBottom: rgb(0xF4A867),
-        sun: rgb(0xFFC65C),
-        backMountain: rgb(0x5AA98F),
-        frontMountain: rgb(0x2F7A68),
-        ink: rgb(0x2F6690))
-    static let dark = MarkPalette(
-        background: rgb(0x0E151C),
-        frame: rgb(0xE6EBF0),
-        undeveloped: rgb(0xD6D1C6),
-        skyTop: rgb(0xF6CF9A),
-        skyBottom: rgb(0xE48F52),
-        sun: rgb(0xF2B85B),
-        backMountain: rgb(0x4F9C86),
-        frontMountain: rgb(0x2D6457),
-        ink: rgb(0x2F6690))
 }
 
-/// 完整的拍立得。给定宽度，高度按比例；`developed` 是显影进度，`written` 是写字进度。
-struct BrandMark: View {
-    var width: CGFloat = 88
+struct BrandMark: View, Animatable {
+    var width: CGFloat
     var palette: MarkPalette = .light
-    var developed: Double = 1
-    var written: Double = 1
-    var tilted = true
-    var shadow = true
+    var progress: CGFloat = 1
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
 
     var body: some View {
-        ZStack {
-            MarkPart.frame
-                .fill(palette.frame)
-                .shadow(color: .black.opacity(shadow ? 0.22 : 0), radius: width * 0.1, y: width * 0.06)
-            ZStack {
-                LinearGradient(colors: [palette.skyTop, palette.skyBottom], startPoint: .top, endPoint: .bottom)
-                MarkPart.sun.fill(palette.sun)
-                MarkPart.backMountains.fill(palette.backMountain)
-                MarkPart.frontMountains.fill(palette.frontMountain)
-                // 显影：乳白一层慢慢褪掉（用视图的 opacity，才能做动画）。
-                Rectangle().fill(palette.undeveloped).opacity(1 - developed)
+        Canvas { context, size in
+            context.withCGContext { cg in
+                DiarySeal.draw(in: cg, size: size.width, palette: palette, progress: progress)
             }
-            .clipShape(MarkPart.photo)
-            MarkPart.strokes
-                .trim(from: 0, to: written)
-                .stroke(palette.ink, style: StrokeStyle(lineWidth: width * MarkGeometry.strokeWidth / MarkGeometry.frame.width,
-                                                        lineCap: .round))
         }
-        .frame(width: width, height: width * MarkGeometry.aspect)
-        .rotationEffect(tilted ? MarkGeometry.tilt : .zero)
+        .frame(width: width, height: width)
         .accessibilityHidden(true)
     }
 }

@@ -516,18 +516,18 @@
         }
       }
     },
-    "不复制照片": {
+    "落笔": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No copies"
+            "value": "Write"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "写真をコピーしない"
+            "value": "書きとめる"
           }
         }
       }
@@ -548,18 +548,18 @@
         }
       }
     },
-    "两边都能写": {
+    "续写": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Write from either app"
+            "value": "Pick up the thread"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "どちらからでも書ける"
+            "value": "書きつづる"
           }
         }
       }
@@ -1248,18 +1248,18 @@
         }
       }
     },
-    "只在原照片上标注，微单拍的大文件也不会多占一份空间": {
+    "日记就写在原照片的「说明」里，无需另存一份。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notes go on the original photo, so large camera files never take up space twice"
+            "value": "Your words live in the original photo’s caption. No extra copy is made."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "元の写真に書き込むだけなので、カメラの大きなファイルでも容量を二重に使いません"
+            "value": "日記は元の写真のキャプションに。写真のコピーは作りません。"
           }
         }
       }
@@ -1440,18 +1440,18 @@
         }
       }
     },
-    "在照片 App 的说明栏写，也会出现在这里": {
+    "在「照片」里起个头，回到这里慢慢写。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captions written in the Photos app show up here too"
+            "value": "Start a thought in Photos and finish it here."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「写真」アプリのキャプション欄に書いた内容もここに表示されます"
+            "value": "「写真」に書き添えたひと言の続きを、ここで。"
           }
         }
       }
@@ -1944,18 +1944,18 @@
         }
       }
     },
-    "把日记写在\n照片的说明里": {
+    "照片里有光\n字里有那天的风": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep your diary\nin photo captions"
+            "value": "Light in the frame,\na breeze in the words"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "日記を\n写真のキャプションに"
+            "value": "写真に光を\n言葉にあの日の風を"
           }
         }
       }
@@ -2344,18 +2344,18 @@
         }
       }
     },
-    "日记经 iCloud 同步，在照片 App 里可见、可搜索": {
+    "日记随 iCloud 照片同步。在「照片」里搜几个字，就能找回那一天。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entries sync via iCloud and are visible and searchable in Photos"
+            "value": "With iCloud Photos on, your entries travel with your photos. Search in Photos to revisit a day."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "日記は iCloud で同期され、「写真」アプリでも表示・検索できます"
+            "value": "iCloud写真を使うと、日記も写真と一緒に同期されます。「写真」で言葉を検索すれば、あの日がよみがえります。"
           }
         }
       }
@@ -4337,18 +4337,18 @@
         }
       }
     },
-    "随照片同步": {
+    "重读": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Syncs with your photos"
+            "value": "Read again"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "写真と一緒に同期"
+            "value": "読み返す"
           }
         }
       }

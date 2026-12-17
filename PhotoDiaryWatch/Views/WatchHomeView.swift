@@ -80,7 +80,7 @@ struct WatchHomeView: View {
 
     private var waiting: some View {
         VStack(spacing: 10) {
-            BrandMark(width: 56, palette: .dark, developed: 0.35, written: 0)
+            BrandMark(width: 70, palette: .dark)
                 .padding(.bottom, 6)
             Text("等待 iPhone")
                 .font(.headline)
