@@ -76,9 +76,8 @@ nonisolated enum Reminder {
     static func photos(on day: DayStamp) -> [Photo] {
         // 不去取：没授权时取照片会让系统自己弹出授权框。
         guard PhotoAccess.canRead else { return [] }
-        let calendar = Calendar.diary
-        let start = calendar.startOfDay(for: day.date)
-        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        let range = DayPhotos.range(of: day)
+        let (start, end) = (range.lowerBound, range.upperBound)
         let options = PHFetchOptions()
         options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@ AND (mediaType == %d OR mediaType == %d)",
                                         start as NSDate, end as NSDate, PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)

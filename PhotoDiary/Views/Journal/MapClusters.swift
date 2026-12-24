@@ -47,7 +47,7 @@ nonisolated struct MapCluster: Identifiable, Sendable {
 }
 
 nonisolated enum MapClustering {
-    /// 一个点大约占的屏幕宽度（照片 46pt 加白边和间隔）。
+    /// 一个点大约占的屏幕宽度（照片 46pt 加纸边和间隔）。
     static let cellPoints: CGFloat = 64
     /// 放大时最小看到这么大一片（米）。
     static let minZoomMeters: Double = 400
@@ -112,6 +112,14 @@ nonisolated enum MapClustering {
         let width = max(bounds.size.width * 1.2, minSide)
         let height = max(bounds.size.height * 1.2, minSide)
         return bounds.insetBy(dx: -(width - bounds.size.width) / 2, dy: -(height - bounds.size.height) / 2)
+    }
+
+    /// “在地图上看”某一篇：以它为中心、一公里见方。没有位置时返回 nil。
+    static func focusRect(_ entry: DiaryEntry) -> MKMapRect? {
+        guard let coordinate = entry.coordinate, CLLocationCoordinate2DIsValid(coordinate) else { return nil }
+        let center = MKMapPoint(coordinate)
+        let side = MKMapPointsPerMeterAtLatitude(coordinate.latitude) * minZoomMeters * 2.5
+        return MKMapRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
     }
 
     /// 地图缩到最小时，整个世界大约这么宽（pt）：屏幕比它窄，一屏就只看得到世界的一部分。

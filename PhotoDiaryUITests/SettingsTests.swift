@@ -135,7 +135,8 @@ final class SettingsTests: DiaryUITestCase {
         let isSunday = sundayFirst.component(.weekday, from: today) == 1
         let probe = isSunday ? sundayFirst.date(byAdding: .day, value: 1, to: today)!
                              : sundayFirst.dateInterval(of: .weekOfYear, for: today)!.start
-        let probeDay = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", shortDate(probe))).firstMatch
+        // 本周那一排的格子以日期开头；“给 12月20日 的照片写日记”这类按钮里也有日期，不算。
+        let probeDay = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", shortDate(probe))).firstMatch
 
         openTab("回顾")
         XCTAssertTrue(app.staticTexts["回顾"].waitForExistence(timeout: 10))

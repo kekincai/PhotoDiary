@@ -12,4 +12,12 @@ nonisolated enum SealPlaces {
     static func todaySegment(in segments: [DiarySegment], today: DayStamp) -> Int? {
         segments.lastIndex { $0.date == today }
     }
+
+    /// 列表里这一篇的日期、日历里这一格要不要盖上今天的印：今天拍的照片，写过了。
+    ///
+    /// 印代替的是日期里的数字，所以只看拍摄日是今天的：今天给三年前的照片追加，那一行还是三年前的日期，不能换成今天。
+    /// 今天拍的照片有说明，只能是今天写的，不用再看写作日期行。
+    static func sealsDate(of entry: DiaryEntry, today: DayStamp) -> Bool {
+        entry.day == today
+    }
 }

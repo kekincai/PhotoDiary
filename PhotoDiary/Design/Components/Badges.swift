@@ -22,6 +22,36 @@ struct ParagraphBadge: View {
     }
 }
 
+/// 写过的照片、写过的今天：一枚朱红的小日，像邮戳。白边让它压在红色照片上也看得出。
+struct WrittenSun: View {
+    var size: CGFloat = 14
+
+    var body: some View {
+        Circle()
+            .fill(Color.sun)
+            .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// 一格、一个点里有几篇：纸色的小圆，墨色的数字。篇数多到两位时横着长成胶囊。
+struct CountDot: View {
+    let count: Int
+
+    var body: some View {
+        Text("\(count)")
+            .font(.caption2.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
+            // 压在照片角上，最多长到盖住一小块；篇数已经在朗读文字里。
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 16, minHeight: 16)
+            .background(Color.paperCard, in: .capsule)
+            .accessibilityHidden(true)
+    }
+}
+
 /// 视频、实况照片角标，和照片 App 的一样：白色符号加一点投影。
 struct MediaBadge: View {
     let kind: MediaKind

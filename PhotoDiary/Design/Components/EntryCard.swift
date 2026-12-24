@@ -123,8 +123,14 @@ struct EntryCard: View {
 
 /// 照片日记里的一行：左侧星期与日期，中间首句标题、预览、地点与标签，右侧缩略图。
 struct EntryRow: View {
+    /// 左栏写什么。整页都是同一天时写日期没有信息，写时间。
+    enum Side { case date, time }
+
     let entry: DiaryEntry
     var showsSeparator = true
+    var side: Side = .date
+    /// 给了就从缩略图放大进详情。
+    var namespace: Namespace.ID? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// 行按钮按下时的底色：暖亚麻，不用冷灰的 systemGray6。
@@ -136,17 +142,28 @@ struct EntryRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.Spacing.m))
             : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.Spacing.m))
         layout {
-            VStack(spacing: 1) {
-                Text(DiaryDates.weekday(entry.displayDate))
-                    .font(.caption2.weight(.semibold))
+            switch side {
+            case .date:
+                VStack(spacing: 1) {
+                    Text(DiaryDates.weekday(entry.displayDate))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.meta)
+                    Text("\(entry.day.day)")
+                        .font(.diary(23, bold: true, relativeTo: .title3))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.ink)
+                }
+                .frame(minWidth: 36)
+                .padding(.top, 2)
+            case .time:
+                // 没有拍摄时间的照片，左栏空着，正文还是对齐的。
+                Text(DiaryDates.time(of: entry) ?? "")
+                    .font(.footnote.weight(.medium).monospacedDigit()).fontDesign(.rounded)
                     .foregroundStyle(Color.meta)
-                Text("\(entry.day.day)")
-                    .font(.diary(23, bold: true, relativeTo: .title3))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.ink)
+                    .fixedSize()
+                    .frame(minWidth: 40, alignment: .leading)
+                    .padding(.top, 3)
             }
-            .frame(minWidth: 36)
-            .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: Metrics.Spacing.xs) {
                 if !entry.title.isEmpty {
@@ -183,7 +200,7 @@ struct EntryRow: View {
         .padding(.vertical, Metrics.Spacing.l)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(entry.spokenSummary)
+        .accessibilityLabel(side == .time ? Spoken.sentences([DiaryDates.time(of: entry) ?? "", entry.spokenSummary]) : entry.spokenSummary)
     }
 
     /// 标签在列表里和地点一样用灰色，主题色留给正文和编辑器。
@@ -199,7 +216,7 @@ struct EntryRow: View {
         let side = Metrics.rowThumb
         return AssetImage(id: entry.id, pointSize: CGSize(width: side, height: side))
             .frame(width: side, height: side)
-            .editorialPhotoFrame(cornerRadius: Metrics.Radius.tile)
+            .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo)
             .overlay(alignment: .bottomTrailing) {
                 if entry.segments.count > 1 {
                     ParagraphBadge(count: entry.segments.count).padding(Metrics.Spacing.xs)
@@ -208,5 +225,6 @@ struct EntryRow: View {
             .overlay(alignment: .topTrailing) {
                 MediaBadge(kind: entry.mediaKind).padding(6)
             }
+            .zoomSource(entry.id, in: namespace, cornerRadius: Metrics.Radius.photo)
     }
 }

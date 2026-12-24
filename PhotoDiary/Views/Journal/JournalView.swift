@@ -42,6 +42,12 @@ struct JournalView: View {
     /// 日历刊头的高度，和星期行是不是已经吸顶（刊头整个滚出去了）。
     @State private var mastheadHeight: CGFloat = 0
     @State private var weekdaysPinned = false
+    /// 列表顶上再往下拉 = 写今天。
+    @State private var pull = PullToWrite()
+    /// 照片视图滚动时浮出的月份。
+    @State private var mediaMonth = MediaMonth()
+    @Environment(\.isWide) private var wide
+    @Environment(\.assistiveTechnology) private var assistive
 
     var body: some View {
         Group {
@@ -94,7 +100,7 @@ struct JournalView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 if mode == .calendar {
-                    TitleBlock(subtitle: subtitle)
+                    TitleBlock(subtitle: subtitle, wrote: store.writtenThisMonth > 0)
                         .id(Self.topID)
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { mastheadHeight = $0 }
                     Section {
@@ -118,6 +124,16 @@ struct JournalView: View {
                 }
             }
             .padding(.bottom, Metrics.bottomBarInset)
+            .overlay(alignment: .top) { if pullsToWrite { PullPen(pull: pull) } }
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geo in
+            max(0, -(geo.contentOffset.y + geo.contentInsets.top))
+        } action: { _, distance in
+            pull.pulled(distance)
+        }
+        .onScrollPhaseChange { old, new, context in
+            let offset = context.geometry.contentOffset.y + context.geometry.contentInsets.top
+            if pull.phaseChanged(from: old, to: new, offset: offset), pullsToWrite { router.showAddFromPhotos = true }
         }
         .scrollIndicators(.hidden)
         .background(Color.canvas.ignoresSafeArea())
@@ -137,6 +153,10 @@ struct JournalView: View {
             withAnimation(.move) { proxy.scrollTo(Self.topID, anchor: .top) }
         }
         }
+    }
+
+    private var pullsToWrite: Bool {
+        PullToWrite.isAvailable(mode: mode, wide: wide, reduceMotion: reduceMotion, assistive: assistive.isRunning)
     }
 
     // MARK: 照片网格：铺到屏幕顶部，标题压在照片上
@@ -160,6 +180,19 @@ struct JournalView: View {
             }
             .scrollIndicators(.hidden)
             .collapsesTabBarOnScroll()
+            .onScrollPhaseChange { _, phase in mediaMonth.phaseChanged(to: phase) }
+            // 月份看胶囊旁边那一行（导航栏下面）。换行才报一次，不随每一帧重算。
+            .onScrollGeometryChange(for: Int?.self) { geo in
+                MediaGridRows.firstIndex(at: geo.contentOffset.y + viewport.safeAreaInsets.top + 25,
+                                         width: geo.containerSize.width, wide: wide, count: store.diaries.count)
+            } action: { _, index in
+                if let index, store.diaries.indices.contains(index) { mediaMonth.look(at: store.diaries[index].day) }
+            }
+            .overlay(alignment: .topTrailing) {
+                MediaMonthPill(state: mediaMonth)
+                    .padding(.top, viewport.safeAreaInsets.top + 8)
+                    .padding(.trailing, Metrics.page)
+            }
             .ignoresSafeArea(edges: .top)
             .onChange(of: router.scrollToTopRequests[.journal]) {
                 withAnimation(.move) { proxy.scrollTo(Self.topID, anchor: .top) }
@@ -199,19 +232,26 @@ struct JournalView: View {
     }
 }
 
-/// 刊头：一行小字（主题色圆点 + 副标题）压在衬线大标题上，下面一条细线；照片网格里是白字压在照片上。
+/// 刊头：一行小字（小日 + 副标题）压在大标题上，下面一条细线；照片网格里是白字压在照片上。
+/// 本月写过，小日是朱红的；没写过是一个空心圈。
 private struct TitleBlock: View {
     let subtitle: String
     var onPhoto = false
-    @Environment(\.brand) private var brand
+    var wrote = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 7) {
-                Circle()
-                    .fill(onPhoto ? Color.white.opacity(0.85) : brand)
-                    .frame(width: 5, height: 5)
-                    .accessibilityHidden(true)
+                Group {
+                    if onPhoto {
+                        Circle().fill(Color.white.opacity(0.85)).frame(width: 5, height: 5)
+                    } else if wrote {
+                        Circle().fill(Color.sun).frame(width: 6, height: 6)
+                    } else {
+                        Circle().strokeBorder(Color.ink.opacity(0.3), lineWidth: 1).frame(width: 6, height: 6)
+                    }
+                }
+                .accessibilityHidden(true)
                 Text(subtitle)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(onPhoto ? Color.white.opacity(0.9) : Color.meta)
@@ -243,6 +283,10 @@ struct LimitedAccessBanner: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image("glyph.album")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(Color.ink)
+                .accessibilityHidden(true)
             Text("只显示了你允许访问的照片")
                 .font(.footnote)
                 .foregroundStyle(Color.meta)

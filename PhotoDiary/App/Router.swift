@@ -78,7 +78,13 @@ final class Router {
         let id = UUID()
     }
 
-    var showAddFromPhotos = false
+    var showAddFromPhotos = false {
+        didSet { if !showAddFromPhotos { addFromPhotosDay = nil } }
+    }
+    /// “从照片添加”打开后停在哪一天的照片上（日历里点空日子、某一天页的“从照片写”）；关掉就清空。
+    private(set) var addFromPhotosDay: DayStamp?
+    /// 日记的地图要居中到哪一篇（长按菜单的“在地图上看”）。根视图看到它就换到地图视图，地图接过去后清空。
+    var mapFocus: String?
     /// 长按底栏按钮弹出的浮层（“日记”：四种视图；“+”：最近没写的照片、拍照）。只在 iPhone 的浮动标签栏上有。
     let quickMenu = QuickMenu()
     /// “从照片添加”打开后直接进拍照或系统相册（快捷写法里点的），用过就清掉。
@@ -142,6 +148,19 @@ final class Router {
         case .review: reviewPath.append(route)
         case .search: searchPath.append(route)
         }
+    }
+
+    /// 打开“从照片添加”，停在这一天的照片上。
+    func addFromPhotos(on day: DayStamp) {
+        addFromPhotosDay = day
+        showAddFromPhotos = true
+    }
+
+    /// 在地图上看这一篇：回到日记的根页面，换成地图视图，居中到它。
+    func showOnMap(_ id: String) {
+        tab = .journal
+        journalPath = []
+        mapFocus = id
     }
 
     /// 写完新日记后：回到日记列表并打开这篇。

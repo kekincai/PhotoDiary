@@ -1,3 +1,4 @@
+import SealKit
 import SwiftUI
 
 /// 日记列表里的一个月：年月和篇数，第一篇是开篇（照片按原比例铺满宽度，下面日期、第一句和后来写的那段），
@@ -13,9 +14,16 @@ struct MonthSpread: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // 月和月之间是一排齿孔：从这里撕下一页。
+            if !isFirst {
+                PerforationLines(columns: 1, rows: 2)
+                    .frame(height: 4)
+                    .padding(.horizontal, Metrics.text)
+                    .padding(.vertical, 18)
+            }
             MonthTitle(date: month.start, count: month.entries.count)
                 .padding(.horizontal, Metrics.text)
-                .padding(.top, isFirst ? 12 : 44)
+                .padding(.top, isFirst ? 12 : 0)
                 .padding(.bottom, 16)
             if let lead = month.entries.first {
                 link(lead) { OpeningEntry(entry: lead, layout: layout, namespace: namespace) }
@@ -75,23 +83,36 @@ struct SpreadLayout: Equatable {
     static let thumb: CGFloat = 80
 }
 
-/// 2023年10月　　　　　3 篇
+/// 10月 2023　　　　　3 篇
 private struct MonthTitle: View {
     let date: Date
     let count: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(DiaryDates.yearMonth(date))
-                .font(.diary(28, bold: true, relativeTo: .title))
-                .foregroundStyle(Color.ink)
-            Spacer(minLength: 0)
+        // 辅助功能大字号时一行放不下：篇数换到下一行。
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(DiaryDates.monthName(date))
+                    .font(.diary(28, bold: true, relativeTo: .title))
+                    .foregroundStyle(Color.ink)
+                Text(DiaryDates.year(date))
+                    .font(.subheadline.weight(.medium).monospacedDigit()).fontDesign(.rounded)
+                    .foregroundStyle(Color.meta)
+                    .fixedSize()
+            }
+            if !stacked { Spacer(minLength: 0) }
             Text("\(count) 篇")
                 .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.meta)
                 .fixedSize()
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "\(DiaryDates.yearMonth(date))，\(count) 篇", bundle: .app, locale: .app))
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -130,7 +151,7 @@ private struct OpeningEntry: View {
     }
 
     private var words: some View {
-        ExcerptText(entry: entry, meta: EntryMeta.line(entry))
+        ExcerptText(entry: entry, meta: EntryMeta.line(entry), sealsToday: true)
     }
 }
 
@@ -139,14 +160,18 @@ private struct OpeningEntry: View {
 struct ExcerptText: View {
     let entry: DiaryEntry
     let meta: String
+    /// 今天写的那一篇，日期行里“日”的数字换成日期印（列表用；回顾里是往年的，不会有）。
+    var sealsToday = false
 
     var body: some View {
         let excerpt = DiaryExcerpt(entry)
         return VStack(alignment: .leading, spacing: 0) {
-            Text(meta)
-                .font(.footnote)
-                .foregroundStyle(Color.meta)
-                .lineLimit(2)
+            Group {
+                if sealsToday { EntryMetaLine(entry: entry) } else { Text(meta) }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.meta)
+            .lineLimit(2)
             if !excerpt.title.isEmpty {
                 ExcerptTitle(excerpt: excerpt, size: 22, relativeTo: .title2)
                     .lineSpacing(6)
@@ -214,15 +239,15 @@ struct EntryLine: View {
         let side = SpreadLayout.thumb
         return AssetImage(id: entry.id, pointSize: CGSize(width: side, height: side))
             .frame(width: side, height: side)
-            .editorialPhotoFrame(cornerRadius: Metrics.Radius.thumb)
+            .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo)
             .overlay(alignment: .topTrailing) { MediaBadge(kind: entry.mediaKind).padding(5) }
-            .zoomSource(entry.id, in: namespace, cornerRadius: Metrics.Radius.thumb)
+            .zoomSource(entry.id, in: namespace, cornerRadius: Metrics.Radius.photo)
     }
 
     private var words: some View {
         let excerpt = DiaryExcerpt(entry)
         return VStack(alignment: .leading, spacing: 4) {
-            Text(EntryMeta.line(entry))
+            EntryMetaLine(entry: entry)
                 .font(.footnote)
                 .foregroundStyle(Color.meta)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
@@ -268,6 +293,37 @@ enum EntryMeta {
     static func line(_ entry: DiaryEntry) -> String {
         [DiaryDates.dayOfMonth(entry.displayDate), entry.placeName].compactMap { $0 }.joined(separator: " · ")
     }
+
+    /// 今天写的那一篇：把这一行从“日”的数字处拆开，中间放日期印；别的日子是 nil。
+    /// 数字和星期谁在前由系统的语言数据决定：“25 周五 · Höfn” → “” [25] “周五 · Höfn”；“Fri 25 · Höfn” → “Fri” [25] “· Höfn”。
+    static func sealed(_ entry: DiaryEntry, today: DayStamp) -> (before: String, day: String, after: String)? {
+        guard SealPlaces.sealsDate(of: entry, today: today) else { return nil }
+        let line = line(entry), day = String(entry.day.day)
+        guard let number = line.range(of: day) else { return nil }
+        return (line[..<number.lowerBound].trimmingCharacters(in: .whitespaces), day,
+                line[number.upperBound...].trimmingCharacters(in: .whitespaces))
+    }
+}
+
+/// 列表里一篇的日期地点。今天写的那一篇，数字本身是一枚日期印：一眼看得出今天写了。
+private struct EntryMetaLine: View {
+    let entry: DiaryEntry
+    @ScaledMetric(relativeTo: .footnote) private var seal: CGFloat = 18
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        if let parts = EntryMeta.sealed(entry, today: .today) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                if !parts.before.isEmpty { Text(parts.before).fixedSize() }
+                DateSeal(parts.day, width: seal, style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
+                    // 印里的数字和两边的字在同一条线上：印心对着数字的半高。
+                    .alignmentGuide(.firstTextBaseline) { $0.height * 0.755 }
+                if !parts.after.isEmpty { Text(parts.after) }
+            }
+        } else {
+            Text(EntryMeta.line(entry))
+        }
+    }
 }
 
 /// 第一次读取照片库时的占位：和开篇、余篇一样的形状，读到的日记会直接替换掉占位。
@@ -287,7 +343,7 @@ struct SpreadPlaceholder: View {
             .padding(.top, 14)
             ForEach(0..<2, id: \.self) { _ in
                 HStack(alignment: .top, spacing: Metrics.Spacing.l) {
-                    RoundedRectangle(cornerRadius: Metrics.Radius.thumb, style: .continuous)
+                    RoundedRectangle(cornerRadius: Metrics.Radius.photo, style: .continuous)
                         .frame(width: SpreadLayout.thumb, height: SpreadLayout.thumb)
                     VStack(alignment: .leading, spacing: 8) {
                         Capsule().frame(width: 90, height: 11)

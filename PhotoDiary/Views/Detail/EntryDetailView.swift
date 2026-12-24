@@ -20,7 +20,8 @@ struct EntryDetailView: View {
     @State private var adoptedTags = 0
     @Environment(\.dismiss) private var dismiss
     @State private var showViewer = false
-    @State private var confirmDelete = false
+    /// 点了几次“删除照片…”（见 PhotoDeletion）。
+    @State private var askDelete = 0
     @State private var errorMessage: String?
     @State private var pastPhoto = false
     @Namespace private var viewerNamespace
@@ -72,18 +73,13 @@ struct EntryDetailView: View {
                     // 导航栏上的图标和系统的返回按钮一样用墨色：主题色留给“追加感想”。
                     .tint(Color.ink)
                     Menu {
-                        Button("删除照片…", menuGlyph: "trash", role: .destructive) { confirmDelete = true }
+                        Button("删除照片…", menuGlyph: "trash", role: .destructive) { askDelete += 1 }
                     } label: {
                         GlyphIcon("更多选项", "more")
                     }
                     .tint(Color.ink)
                     // 确认挂在“更多”上：从按钮长出来，不在屏幕中间凭空弹出。
-                    .confirmationDialog("删除这张照片？", isPresented: $confirmDelete, titleVisibility: .visible) {
-                        Button("删除照片和日记", role: .destructive) { delete() }
-                        Button("取消", role: .cancel) {}
-                    } message: {
-                        Text("日记写在这张照片的说明里，删除照片后日记也会一起删除。照片会移到“最近删除”。")
-                    }
+                    .modifier(PhotoDeletion(id: id, ask: askDelete, onDeleted: { dismiss() }, onFailure: { errorMessage = $0 }))
                 }
             }
         }
@@ -413,19 +409,6 @@ struct EntryDetailView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .background(alignment: .bottom) {
             BottomFade(height: 130).ignoresSafeArea(edges: .bottom)
-        }
-    }
-
-    private func delete() {
-        Task {
-            do {
-                try await store.delete(id: id)
-                dismiss()
-                router.warn()
-            } catch {
-                // 用户在系统确认里取消也会走到这里，不提示。
-                if !error.isUserCancellation { errorMessage = error.localizedDescription }
-            }
         }
     }
 }

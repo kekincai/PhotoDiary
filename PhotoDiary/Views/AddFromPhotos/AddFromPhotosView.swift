@@ -72,6 +72,19 @@ struct AddFromPhotosView: View {
         }
     }
 
+    /// 打开就停在这一天的照片上（日历里点空日子、某一天页的“从照片写”）：直接给照片墙，滚到那天。
+    private let day: DayStamp?
+    /// 那天的第一张，照片墙滚到它。
+    @State private var dayTarget: String?
+
+    init(day: DayStamp? = nil) {
+        self.day = day
+        guard day != nil else { return }
+        _detent = State(initialValue: .large)
+        _returnDetent = State(initialValue: .large)
+        _expanded = State(initialValue: true)
+    }
+
     nonisolated static let limit = 6000
     private static let halfDetent = PresentationDetent.height(430)
     private static let stripHeight: CGFloat = 152
@@ -127,6 +140,15 @@ struct AddFromPhotosView: View {
                 // 展开：回到上次看到的地方；第一次展开对齐横条最左边那张。
                 guard let target = gridAnchor ?? stripAnchor else { return }
                 Task { proxy.scrollTo("grid:\(target)", anchor: .top) }
+            }
+            .onChange(of: dayTarget) { _, target in
+                guard let target, let section = sections.first(where: { $0.items.contains(target) }) else { return }
+                Task {
+                    // 照片墙是懒加载的：先到那一组，里面的格子排出来了再对到那一张。
+                    proxy.scrollTo(section.title, anchor: .top)
+                    try? await Task.sleep(for: .milliseconds(60))
+                    proxy.scrollTo("grid:\(target)", anchor: .top)
+                }
             }
             .onChange(of: filter) {
                 // 主动换筛选：两档都回到这一组的开头。
@@ -205,8 +227,13 @@ struct AddFromPhotosView: View {
         .sensoryFeedback(.selection, trigger: tileTaps)
         .sensoryFeedback(.error, trigger: failure) { _, new in new != nil }
         .task {
-            await reload()
+            let day = day
+            await reload(including: day)
             loaded = true
+            if let day {
+                let range = DayPhotos.range(of: day)
+                dayTarget = filteredPhotos.first { $0.date.map(range.contains) ?? false }?.id
+            }
         }
         .onChange(of: filter) { rebuildSections() }
         .onChange(of: store.diaries.count) { rebuildSections() }
@@ -332,13 +359,7 @@ struct AddFromPhotosView: View {
     }
 
     /// 写过的照片盖一枚小日，和日历一致。
-    private var diaryBadge: some View {
-        Circle()
-            .fill(Color.sun)
-            .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
-            .frame(width: 14, height: 14)
-            .accessibilityHidden(true)
-    }
+    private var diaryBadge: some View { WrittenSun() }
 
     // MARK: 快捷入口：拍照 · 相册 · 展开 / 收起
 
@@ -495,9 +516,14 @@ struct AddFromPhotosView: View {
 
     // MARK: 读照片（后台）
 
-    private func reload() async {
+    /// `day`：照片多到最近的 6000 张够不着那天时，把那天的补在后面。
+    private func reload(including day: DayStamp? = nil) async {
         let fetched = await Task.detached(priority: .userInitiated) {
-            Self.fetchRecentPhotos(limit: Self.limit)
+            var photos = Self.fetchPhotos(limit: Self.limit)
+            if let day, photos.count >= Self.limit, let last = photos.last?.date, last >= DayPhotos.range(of: day).upperBound {
+                photos += Self.fetchPhotos(limit: Self.limit, on: day)
+            }
+            return photos
         }.value
         photos = fetched
         dates = Dictionary(fetched.compactMap { p in p.date.map { (p.id, $0) } }, uniquingKeysWith: { a, _ in a })
@@ -505,8 +531,13 @@ struct AddFromPhotosView: View {
         AssetImages.shared.warm(ids: Array(fetched.prefix(60).map(\.id)))
     }
 
-    nonisolated private static func fetchRecentPhotos(limit: Int) -> [PhotoItem] {
+    /// 最近的照片，给了 `day` 就只取那一天的。新的在前。
+    nonisolated private static func fetchPhotos(limit: Int, on day: DayStamp? = nil) -> [PhotoItem] {
         let options = PHFetchOptions()
+        if let day {
+            let range = DayPhotos.range(of: day)
+            options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", range.lowerBound as NSDate, range.upperBound as NSDate)
+        }
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.includeAssetSourceTypes = LibraryScanner.sourceTypes
         options.fetchLimit = limit

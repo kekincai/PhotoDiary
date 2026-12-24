@@ -6,14 +6,16 @@ extension DateFormatter {
     private static var localizedCache: [String: DateFormatter] = [:]
 
     /// 按界面语言排列的格式（模板，如 "MMMd"）。
-    static func localized(_ template: String) -> DateFormatter {
-        if let f = localizedCache[template] { return f }
+    /// `timeZone` 不传就跟系统走。
+    static func localized(_ template: String, timeZone: TimeZone? = nil) -> DateFormatter {
+        let key = timeZone.map { "\(template)|\($0.identifier)" } ?? template
+        if let f = localizedCache[key] { return f }
         let f = DateFormatter()
         f.locale = DiaryDates.locale
         f.calendar = .diary
-        f.timeZone = .autoupdatingCurrent
+        f.timeZone = timeZone ?? .autoupdatingCurrent
         f.setLocalizedDateFormatFromTemplate(template)
-        localizedCache[template] = f
+        localizedCache[key] = f
         return f
     }
 
@@ -55,12 +57,20 @@ enum DiaryDates {
         locale.language.languageCode == .english ? format("LLLL", date) : format("MMM", date)
     }
     static func yearMonth(_ date: Date) -> String { format("yMMMM", date) }
+    /// 照片视图滚动时的月份：12月 2026 / December 2026（月在前，和月份标题一样）
+    static func monthAndYear(_ date: Date) -> String { "\(monthName(date)) \(year(date))" }
     /// 只写数字：2026
     static func year(_ date: Date) -> String { String(Calendar.diary.component(.year, from: date)) }
     /// 拍摄时间，读给 VoiceOver：10月30日 19:20
     static func dayAndTime(_ date: Date) -> String { format("MMMdjmm", date) }
     /// 14:24 / 2:24 PM
     static func time(_ date: Date) -> String { format("jmm", date) }
+    /// 一篇日记的时间：照片是几点拍的，按拍摄地当地时间（和照片日期一样）。没有拍摄时间就没有。
+    static func time(of entry: DiaryEntry) -> String? {
+        entry.creationDate.map {
+            DateFormatter.localized("jmm", timeZone: entry.timeZoneID.flatMap(TimeZone.init(identifier:))).string(from: $0)
+        }
+    }
     /// 多久以前：3 分钟前 / 3 minutes ago（按界面语言，不跟系统语言）。
     static func relative(_ date: Date, to now: Date = .now) -> String {
         let f = RelativeDateTimeFormatter()

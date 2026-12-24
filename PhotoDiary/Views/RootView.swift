@@ -120,8 +120,10 @@ private struct MainTabs: View {
         .animation(.snappy, value: router.tab == .journal)
         .animation(.move, value: router.tabBarCollapsed)
         .sensoryFeedback(.warning, trigger: router.warnings)
+        // 长按菜单的“在地图上看”：换到地图视图，地图自己接着居中。
+        .onChange(of: router.mapFocus) { _, id in if id != nil { mode = .map } }
         .sheet(isPresented: $router.showAddFromPhotos) {
-            AddFromPhotosView()
+            AddFromPhotosView(day: router.addFromPhotosDay)
         }
         .sheet(item: $router.editor) { request in
             EditorSheet(request: request)
@@ -187,7 +189,8 @@ private struct FloatingTabBar: View {
     @Namespace private var selection
     @Namespace private var glass
     @Namespace private var modePill
-
+    /// 点了几次“+”，配触感用（从别处打开“从照片添加”的，触感在那边）。
+    @State private var plusTaps = 0
 
     var body: some View {
         GlassEffectContainer(spacing: 10) {
@@ -229,6 +232,7 @@ private struct FloatingTabBar: View {
 
                 Button {
                     guard !router.quickMenu.swallowsTap else { return }
+                    plusTaps += 1
                     router.showAddFromPhotos = true
                 } label: {
                     Image("glyph.plus")
@@ -245,7 +249,7 @@ private struct FloatingTabBar: View {
                 .quickMenuTrigger(.add, menu: router.quickMenu, accessibilityName: "最近照片")
                 .accessibilityLabel("从照片写日记")
                 .largeContent(String(localized: "从照片写日记", bundle: .app, locale: .app), image: "glyph.plus")
-                .sensoryFeedback(.impact(weight: .light), trigger: router.showAddFromPhotos) { _, new in new }
+                .sensoryFeedback(.impact(weight: .light), trigger: plusTaps)
             }
         }
         .padding(.horizontal, Metrics.page)

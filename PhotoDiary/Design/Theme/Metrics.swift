@@ -27,6 +27,8 @@ enum Metrics {
     // MARK: 圆角
 
     enum Radius {
+        /// 照片自己：几乎是直角。照片是内容，不是卡片。
+        static let photo: CGFloat = 3
         /// 日历格子、小缩略图。
         static let thumb: CGFloat = 8
         /// 行里的 80pt 缩略图。
