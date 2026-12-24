@@ -239,11 +239,11 @@ struct EntryDetailView: View {
         .padding(.top, 20)
     }
 
-    /// 今天写的那一段落定了：一枚小印骑在这一段的日期行末尾（见 RidingSeal）。
+    /// 今天写的那一段落定了：一枚小印跟在这一段的日期行后面（见 RidingSeal）。
     private var todaySeal: AnyView {
         // 通知还没被接过去的那一帧也先藏着，免得闪一下再盖。
         let waiting = sealWaiting || router.stampOnArrival == id || router.appendLanding?.assetID == id
-        return AnyView(SealMark(width: 30, style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
+        return AnyView(SealMark(width: RidingSeal.width, style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
             .scaleEffect(waiting && !reduceMotion ? 1.25 : 1)
             .opacity(waiting ? 0 : 1))
     }
@@ -417,29 +417,19 @@ struct EntryDetailView: View {
     }
 }
 
-/// 骑年盖月：印压在日期那行字的末尾，左边三成盖住最后一个字，其余在字的右边。不占行高、不挤别的内容。
-/// 浅色纸：印叠在字上、正片叠底，被盖住的字透过朱砂是一笔深红，和真的盖在字上一样；
-/// 深色纸：正片叠底会把印压黑，改成字画在印泥上面。
+/// 落定的印：一轮小太阳跟在日期那行字的后面，隔一个字距，不压字。不占行高、不挤别的内容。
 private struct RidingSeal: ViewModifier {
     let seal: AnyView?
-    static let width: CGFloat = 30
-    @Environment(\.colorScheme) private var colorScheme
+    static let width: CGFloat = 24
 
     func body(content: Content) -> some View {
-        if colorScheme == .dark {
-            content.background(alignment: .trailing) { placed }
-        } else {
-            content.overlay(alignment: .trailing) { placed.blendMode(.multiply) }
-        }
-    }
-
-    @ViewBuilder private var placed: some View {
-        if let seal {
-            seal
-                .frame(width: Self.width, height: Self.width)
-                .offset(x: Self.width * 0.7)
-                // 叠在字上时不挡选字。
-                .allowsHitTesting(false)
+        content.overlay(alignment: .trailing) {
+            if let seal {
+                seal
+                    .frame(width: Self.width, height: Self.width)
+                    .offset(x: Self.width + 7)
+                    .allowsHitTesting(false)
+            }
         }
     }
 }

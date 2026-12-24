@@ -10,8 +10,6 @@ final class DiaryFonts {
 
     static let regularName = "STSongti-SC-Regular"
     static let boldName = "STSongti-SC-Bold"
-    /// 印面用的最粗一档（`SealInk.faceFont`）。
-    static let blackName = "STSongti-SC-Black"
 
     private(set) var songtiReady: Bool = DiaryFonts.isInstalled(DiaryFonts.regularName)
 
@@ -20,7 +18,7 @@ final class DiaryFonts {
     }
 
     func prepare() {
-        let missing = [Self.regularName, Self.boldName, Self.blackName].filter { !Self.isInstalled($0) }
+        let missing = [Self.regularName, Self.boldName].filter { !Self.isInstalled($0) }
         guard !missing.isEmpty else { return }
         Self.download(missing)
     }
@@ -34,8 +32,6 @@ final class DiaryFonts {
             if state == .didFinish {
                 Task { @MainActor in
                     DiaryFonts.shared.songtiReady = DiaryFonts.isInstalled(DiaryFonts.regularName)
-                    // 宋体到之前画的文字印面用的是回退字体，换一代重画。
-                    if DiaryFonts.isInstalled(DiaryFonts.blackName) { SealMark.fontsDidChange() }
                 }
             }
             return true

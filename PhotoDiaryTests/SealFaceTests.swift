@@ -1,7 +1,6 @@
 import SealKit
 import Testing
 import CoreGraphics
-import CoreText
 import Foundation
 @testable import PhotoDiary
 
@@ -100,7 +99,7 @@ nonisolated struct SealFaceTests {
     // MARK: - 印蜕
 
     @Test func sameFaceSameBytesDifferentFaceDifferentBytes() throws {
-        let style = SealInk.Style(seed: 20261218, face: SealFace(text: "小满"))
+        let style = SealInk.Style(face: SealFace(text: "小满"))
         let a = try SealInkTests.pixels(try #require(SealInk.impression(pixels: 160, style: style)))
         let b = try SealInkTests.pixels(try #require(SealInk.impression(pixels: 160, style: style)))
         #expect(a == b)
@@ -111,12 +110,12 @@ nonisolated struct SealFaceTests {
         #expect(a != (try SealInkTests.pixels(try #require(SealInk.impression(pixels: 160, style: other)))))
     }
 
-    /// scale 取大：印面算成不到 28 pt，不做针孔，透明的只有字口和印外。
+    /// 按单色画：字口是挖空的，看不透明度就知道哪里是字、哪里是底。
     private func render(_ face: SealFace, side: Int = 240) throws -> [UInt8] {
-        try SealInkTests.pixels(try #require(SealInk.impression(pixels: side, style: .init(pressure: 1, face: face), scale: 10)))
+        try SealInkTests.pixels(try #require(SealInk.impression(pixels: side, style: .init(tone: .tinted, face: face))))
     }
 
-    /// “一”是一道横，压在格子正中附近；各家字体横的粗细、位置（明朝体右端还有个三角）不一样，
+    /// “一”是一道横，压在格子正中附近；各家字体横的粗细、位置不一样，
     /// 所以在中间一条里逐行找：最空的一行（白文）或最满的一行（朱文）就是那道横。
     private func rowCoverages(_ bytes: [UInt8]) -> [Double] {
         stride(from: 0.30, to: 0.70, by: 0.01).map {
@@ -154,30 +153,18 @@ nonisolated struct SealFaceTests {
         }
     }
 
-    // MARK: - 字体
+    // MARK: - 颜色
 
-    /// 宋体是按需下载的：没到之前用系统衬线最粗一档，出得了图，也不是宋体。
-    @Test func fallbackFontStillDrawsTheFace() throws {
-        print("SEAL-FONT STSongti-SC-Black installed: \(SealInk.hasSongtiBlack)")
-        let fallback = SealInk.serifFallback(size: 40)
-        #expect(CTFontCopyPostScriptName(fallback) as String != SealInk.songtiBlack)
-        SealInk.ignoresSongtiForTesting = true
-        defer { SealInk.ignoresSongtiForTesting = false }
-        #expect(CTFontCopyPostScriptName(SealInk.faceFont(size: 40)) as String != SealInk.songtiBlack)
-        let bytes = try render(SealFace(text: "一"))
-        #expect((rowCoverages(bytes).min() ?? 1) < 0.2, "回退字体也刻得出字")
-        #expect(SealInkTests.coverage(bytes, side: 240, u: 0.40...0.60, v: 0.20...0.30) > 0.8)
-    }
+    /// 白文在界面上是红底白字，朱文是红框红字、里面透出底下的纸。
+    @Test func facesAreVermilionAndWhiteOnScreen() throws {
+        let white = try SealInkTests.pixels(try #require(SealInk.impression(pixels: 240, style: .init(face: SealFace(text: "一")))))
+        #expect(SealInkTests.red(white, side: 240, u: 0.40...0.60, v: 0.20...0.30) > 0.95)
+        #expect(SealInkTests.white(white, side: 240, u: 0.30...0.70, v: 0.30...0.70) > 0.05)
 
-    /// 字体到了换一代：文字印面的缓存键变了（重画），原印、日期印不变。
-    @Test func fontGenerationChangesTextFaceKeysOnly() {
-        let text = SealInkCache.Request(pixels: 100, style: .init(face: SealFace(text: "晴")), scale: 3)
-        let original = SealInkCache.Request(pixels: 100, style: .init(), scale: 3)
-        let date = SealInkCache.Request(pixels: 100, style: .init(face: SealFace(text: "晴")), scale: 3, text: "18")
-        _ = SealInkCache.shared.fontsDidChange()
-        #expect(SealInkCache.Request(pixels: 100, style: .init(face: SealFace(text: "晴")), scale: 3) != text)
-        #expect(SealInkCache.Request(pixels: 100, style: .init(), scale: 3) == original)
-        #expect(SealInkCache.Request(pixels: 100, style: .init(face: SealFace(text: "晴")), scale: 3, text: "18") == date)
+        let red = try SealInkTests.pixels(try #require(SealInk.impression(pixels: 240, style: .init(face: SealFace(text: "一", cut: .red)))))
+        #expect(SealInkTests.white(red, side: 240, u: 0.0...1.0, v: 0.0...1.0) == 0)
+        #expect(SealInkTests.coverage(red, side: 240, u: 0.40...0.60, v: 0.15...0.25) < 0.05, "框里是透明的")
+        #expect(SealInkTests.red(red, side: 240, u: 0.40...0.60, v: 0.01...0.05) > 0.8, "外框")
     }
 
     // MARK: - 存取

@@ -1,13 +1,13 @@
 import CoreGraphics
 import Foundation
 
-/// 印面：石头上刻的东西，可以在设置里换。印泥、盖法、位置都不跟着变，见 docs/seal-design.md“印蜕怎么画”的“印面”。
+/// 印面：印上的字，可以在设置里换。颜色、位置都不跟着变，见 docs/seal-design.md“印面可以换”。
 public nonisolated struct SealFace: Hashable, Codable, Sendable {
     /// 白文：红底白字；朱文：白底红字带边框。
     public enum Cut: String, Codable, Sendable { case white, red }
     public enum Shape: String, Codable, Sendable { case square, round }
 
-    /// nil 是原印：手绘的“記”（`DiarySeal` 的矢量，只有白文方印）。
+    /// nil 是原印：篆书“本”的圆印（`DiarySeal` 的矢量）。
     public var text: String?
     public var cut: Cut
     public var shape: Shape
@@ -121,6 +121,6 @@ public nonisolated struct SealFace: Hashable, Codable, Sendable {
 
     /// 朱文的外框线宽（占印面边长）。
     public static let frameWidth: CGFloat = 0.07
-    /// 方印的圆角（占印面边长），和日期印一样。
-    public static let corner: CGFloat = 0.08
+    /// 方印的圆角（占印面边长），原印、文字印、日期印都用它。
+    public static let corner: CGFloat = 0.14
 }

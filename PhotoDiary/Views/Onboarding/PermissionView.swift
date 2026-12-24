@@ -24,9 +24,7 @@ struct PermissionView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.canvas.ignoresSafeArea())
         .opacity(appeared ? 1 : 0)
-        // 印蜕 84 pt 在后台生成：先画好再淡入，不让印比字晚一拍冒出来。
         .task {
-            await SealMark.prepare(width: Self.sealWidth, scale: displayScale, style: sealStyle, face: sealFace)
             withAnimation(.easeOut(duration: 0.35)) { appeared = true }
         }
     }
@@ -91,7 +89,7 @@ struct PermissionView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// 标题上方直接盖在页面上的一枚印蜕，不垫图标那样的底板。
+    /// 标题上方直接画在页面上的一枚印，不垫图标那样的底板。
     private var icon: some View {
         SealMark(width: Self.sealWidth, style: sealStyle)
     }

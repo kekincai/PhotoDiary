@@ -81,7 +81,7 @@ struct FirstScanView: View {
         return nil
     }
 
-    /// 印蜕随读取进度从上到下显出来，直接印在卡片上（透明底，深色模式用深色纸的配色）。
+    /// 印随读取进度从上到下显出来，直接画在卡片上（透明底）。
     private var progressCard: some View {
         let fraction = progress.map { Double($0.done) / Double(max($0.total, 1)) } ?? 0
         return HStack(alignment: .top, spacing: Metrics.Spacing.l) {

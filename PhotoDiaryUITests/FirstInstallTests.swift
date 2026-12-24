@@ -33,21 +33,11 @@ final class FirstInstallTests: XCTestCase {
         }
         // 回到“照片权限还没问过”（notDetermined），和全新安装一样。
         app.resetAuthorizationStatus(for: .photos)
-        // 不带 -uiTesting：按真实的第一次打开走（放开屏故事、等盖章）。
-        app.launchArguments = language + ["-launch.seal.storySeen", "NO"]
+        // 不带 -uiTesting：按真实的第一次打开走（开屏盖着，自己离开）。
+        app.launchArguments = language
         app.launch()
 
-        let entry = app.buttons["launch-enter"]
-        XCTAssertTrue(entry.waitForExistence(timeout: 30), "第一次打开没有等盖章")
-        // 开屏故事已经放了几秒：启动路径上要是碰了照片库，授权框这时早就弹出来了。
-        XCTAssertFalse(springboard.alerts.firstMatch.exists,
-                       "还没盖章就弹出了系统弹框：\(springboard.alerts.firstMatch.label)")
-
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: entry)
-        XCTAssertEqual(XCTWaiter().wait(for: [hittable], timeout: 10), .completed, "石头的位置点不到")
-        entry.press(forDuration: 0.6)
-
-        XCTAssertTrue(permissionButton.waitForExistence(timeout: 20), "盖章后没有进到权限页")
+        XCTAssertTrue(permissionButton.waitForExistence(timeout: 30), "开屏之后没有进到权限页")
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: permissionButton)
         XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 10), .completed, "权限页的按钮点不到")
         XCTAssertFalse(springboard.alerts.firstMatch.exists,
@@ -69,7 +59,7 @@ final class FirstInstallTests: XCTestCase {
     @MainActor private func restorePhotoAccess() {
         guard let app, !journalTab.exists else { return }
         if app.state != .runningForeground {
-            app.launchArguments = language + ["-launch.seal.storySeen", "YES"]
+            app.launchArguments = language
             app.launch()
         }
         let alert = springboard.alerts.firstMatch

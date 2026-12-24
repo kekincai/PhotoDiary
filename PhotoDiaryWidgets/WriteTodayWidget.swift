@@ -51,13 +51,9 @@ struct WriteTodayView: View {
         ZStack {
             AccessoryWidgetBackground()
             if entry.wrote {
-                // 今天落定了：今天的日期印。锁屏上系统只按明度着色，用单色图标那套配色（白，留厚薄和刻掉的数字），
-                // 全彩时才是朱砂。30 pt 在当场生成的阈值以内，小组件只渲染一次也画得出来。
-                let today = DayStamp(entry.date)
-                let stamp = SealPlaces.stamp(for: today)
-                DateSeal("\(today.day)", width: 30,
-                         style: stamp.style(tone: renderingMode == .fullColor ? .light : .tinted),
-                         rotation: .degrees(stamp.degrees))
+                // 今天落定了：今天的日期印。锁屏上系统只按明度着色，用单色那套（一块实底，数字镂空），全彩时才是朱红。
+                DateSeal("\(DayStamp(entry.date).day)", width: 30,
+                         style: SealInk.Style(tone: renderingMode == .fullColor ? .light : .tinted))
             } else {
                 Image(systemName: "square.and.pencil")
                     .font(.title2.weight(.medium))

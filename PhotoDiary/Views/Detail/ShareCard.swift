@@ -23,31 +23,19 @@ enum SharePaper {
         }
     }
 
-    /// 右下角的落款：日期（一年回顾是年份），一枚印骑在它末尾，代替 App 名。
-    /// 印的左边三成压住最后一个字，叠在字上、正片叠底：被盖住的字透过朱砂是一笔深红。浅色纸配色。
+    /// 右下角的落款：日期（一年回顾是年份），后面跟一枚印，代替 App 名。浅色纸配色。
     struct Signature: View {
-        static let width: CGFloat = 26
+        static let width: CGFloat = 22
         let text: String
 
         var body: some View {
-            Text(text)
-                .font(.footnote.weight(.semibold).monospacedDigit())
-                .foregroundStyle(Color.meta)
-                .overlay(alignment: .trailing) {
-                    SealMark(width: Self.width)
-                        .offset(x: Self.width * 0.7)
-                        .blendMode(.multiply)
-                }
-                // 印露在字右边的七成留在相纸里。
-                .padding(.trailing, Self.width * 0.7)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-
-        /// 导出前先把印画好放进缓存。`ImageRenderer` 是同步渲染的，等不到后台生成；
-        /// 26 pt 本来就在当场生成的阈值以内，这里是保险：阈值以后变了，导出的图里也照样有印。
-        /// `face` 是设置里的印面：导出时 `ImageRenderer` 不在 App 的环境里，要显式传（内容上也 `.environment(\.sealFace, face)`）。
-        static func prepare(scale: CGFloat, face: SealFace) async {
-            await SealMark.prepare(width: width, scale: scale, face: face)
+            HStack(spacing: 7) {
+                Text(text)
+                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(Color.meta)
+                SealMark(width: Self.width)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }
@@ -143,7 +131,6 @@ nonisolated struct SharedDiary: Transferable, Sendable {
         }
         guard let photo else { throw CocoaError(.fileReadUnknown) }
         let face = SealPreference.current
-        await SharePaper.Signature.prepare(scale: SharePaper.scale, face: face)
         let renderer = ImageRenderer(content: ShareCard(entry: entry, photo: photo)
             .environment(\.brand, brand)
             .environment(\.sealFace, face))

@@ -14,7 +14,7 @@ enum LimitedLibrary {
 
     /// 选择器关掉时的回调。系统在后台队列上调它：必须是 @Sendable，不能带主线程隔离。
     static func pickerFinished(store: DiaryStore) -> @Sendable ([String]) -> Void {
-        nonisolated(unsafe) let store = store
+        let store = store
         return { added in
             guard !added.isEmpty else { return }
             Task { @MainActor in store.rebuildIndex() }

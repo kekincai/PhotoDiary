@@ -195,11 +195,9 @@ private struct WeekSection: View {
                             .foregroundStyle(isToday ? Color.ink : Color.meta)
                         Group {
                             if item.wrote {
-                                // 写了的那天落定了：数字本身刻成一枚日期印，集章。
-                                let stamp = SealPlaces.stamp(for: item.day)
+                                // 写了的那天落定了：数字本身做成一枚日期印。
                                 DateSeal("\(item.day.day)", width: circle,
-                                         style: stamp.style(tone: colorScheme == .dark ? .dark : .light),
-                                         rotation: .degrees(stamp.degrees))
+                                         style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
                             } else {
                                 Text("\(item.day.day)")
                                     .font(.callout.weight(isToday ? .semibold : .regular).monospacedDigit())

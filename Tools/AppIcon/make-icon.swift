@@ -5,8 +5,8 @@ import ImageIO
 import SealKit
 import UniformTypeIdentifiers
 
-/// 从仓库根目录执行 Tools/AppIcon/generate.sh，与 App 一起编译同一份图形（印面、印蜕、印石）。
-/// `generate.sh --preview <目录>` 另外输出样张，改动印章以后先看样张。
+/// 从仓库根目录执行 Tools/AppIcon/generate.sh，与 App 一起编译同一份图形（SealKit 的印）。
+/// `generate.sh --preview <目录>` 另外输出样张，改动图标、印章以后先看样张。
 @main
 enum IconGenerator {
     static func main() throws {
@@ -21,18 +21,12 @@ enum IconGenerator {
             }
             guard suffix != "-tinted" else { continue }
             for scale in 2...3 {
-                let path = "\(assets)/LaunchSeal.imageset/home\(suffix)@\(scale)x.png"
+                let path = "\(assets)/LaunchMark.imageset/seal\(suffix)@\(scale)x.png"
                 try png(launchSeal(scale: CGFloat(scale), dark: palette == .dark)).write(to: URL(filePath: path))
-                // 首页动起来以后的和纸：App 里不画两千多根线，直接用这张（和启动图里那一层同一张位图）。
-                let paper = "\(assets)/LaunchPaper.imageset/paper\(suffix)@\(scale)x.png"
-                try png(Washi.image(scale: CGFloat(scale), dark: palette == .dark)!).write(to: URL(filePath: paper))
             }
         }
-        try Data(launchContents.utf8).write(to: URL(filePath: "\(assets)/LaunchSeal.imageset/Contents.json"))
-        try Data(launchContents.replacingOccurrences(of: "home", with: "paper").utf8)
-            .write(to: URL(filePath: "\(assets)/LaunchPaper.imageset/Contents.json"))
+        try Data(launchContents.utf8).write(to: URL(filePath: "\(assets)/LaunchMark.imageset/Contents.json"))
         let shortcut = "\(assets)/ShortcutSeal.imageset"
-        try FileManager.default.createDirectory(atPath: shortcut, withIntermediateDirectories: true)
         for scale in 2...3 {
             try png(shortcutSeal(scale: CGFloat(scale))).write(to: URL(filePath: "\(shortcut)/seal@\(scale)x.png"))
         }
@@ -45,90 +39,441 @@ enum IconGenerator {
 
     // MARK: - 图标
 
-    /// 纸上的一枚印蜕：印面占宽度的 74%，居中，转 −2°。纸色带一点点纸纹。
+    /// 邮票的配色。
+    struct Stamp {
+        var paper: UInt32, paperEdge: UInt32, hole: UInt32, line: UInt32
+        var sky: [(CGFloat, UInt32)], haze: UInt32
+        var peak: (top: UInt32, bottom: UInt32), snow: UInt32, snowShade: UInt32
+        var ridges: [UInt32], water: (top: UInt32, bottom: UInt32), glint: UInt32, ink: UInt32
+
+        static let day = Stamp(paper: 0xFDFBF6, paperEdge: 0xF1ECE2, hole: 0xCFC9BD, line: 0x1F4A73,
+                               sky: [(0, 0x245A8E), (0.45, 0x5C9CCB), (0.78, 0xF3D3AE), (1, 0xF8E3C6)], haze: 0xFFFFFF,
+                               peak: (0x2C5F90, 0x5A8FBD), snow: 0xFFFFFF, snowShade: 0xD7E6F3,
+                               ridges: [0x4E86B4, 0x2F6895, 0x1C4870], water: (0x3D79A8, 0x1F4F7A), glint: 0xF8E3C6, ink: 0xFFFFFF)
+        static let night = Stamp(paper: 0x2B2B2E, paperEdge: 0x222225, hole: 0x000000, line: 0x8FB4D6,
+                                 sky: [(0, 0x0B1A2E), (0.5, 0x163553), (0.82, 0x3A5F86), (1, 0x587FA6)], haze: 0xBFD6EA,
+                                 peak: (0x10263D, 0x234664), snow: 0xDCE8F2, snowShade: 0x9FB8CF,
+                                 ridges: [0x1C3B58, 0x122B43, 0x0A1B2C], water: (0x163553, 0x0B1A2E), glint: 0x9DBAD6, ink: 0xDCE8F2)
+    }
+
+    /// 整个图标是一枚邮票：四边齿孔，白边里一圈细线，画里是清晨的富士山——天从深蓝退到暖色，几道霞，雪顶，三重远山，湖面的光。
+    /// 太阳是那枚刻着“本”的圆印，盖在山肩上方。左下角是面值“365”：一年的每一天。
+    /// 桌面图标由系统裁圆角，四角的齿孔被裁掉一些是正常的。单色图标是深色那张去色。
     static func icon(size: Int, palette: MarkPalette) -> CGImage {
         let cg = context(size, size, opaque: true)
-        let paper: UInt32 = palette == .tinted ? 0x000000 : palette.paper
-        if palette == .tinted {
-            cg.setFillColor(CGColor(gray: 0, alpha: 1))
-            cg.fill(CGRect(x: 0, y: 0, width: size, height: size))
-        } else {
-            paperTexture(cg, width: size, height: size, color: paper, seed: 7)
+        let S = CGFloat(size), c = palette == .light ? Stamp.day : Stamp.night
+        func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor { MarkPalette.rgb(hex).copy(alpha: alpha)! }
+        func gradient(_ stops: [(CGFloat, UInt32)], from: CGPoint, to: CGPoint) {
+            let g = CGGradient(colorsSpace: MarkPalette.space, colors: stops.map { color($0.1) } as CFArray, locations: stops.map(\.0))!
+            cg.drawLinearGradient(g, start: from, end: to, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
-        let face = CGFloat(size) * 0.74
-        // 浅色按得稍轻一点留些飞白；深色、单色按实，小尺寸下干净。
-        let style = SealInk.Style(pressure: palette == .light ? 0.95 : 1.0, tone: palette.inkTone)
-        if let ink = SealInk.impression(pixels: Int((face / SealInk.faceFraction).rounded()), style: style) {
-            put(ink, faceCenter: CGPoint(x: CGFloat(size) / 2, y: CGFloat(size) / 2), face: face, rotation: -2, in: cg)
+
+        // 纸：中间亮、四边略暗一点。
+        fill(cg, CGRect(x: 0, y: 0, width: S, height: S), c.paper)
+        let vignette = CGGradient(colorsSpace: MarkPalette.space, colors: [color(c.paper, 0), color(c.paperEdge)] as CFArray, locations: [0.55, 1])!
+        cg.drawRadialGradient(vignette, startCenter: CGPoint(x: S / 2, y: S / 2), startRadius: 0,
+                              endCenter: CGPoint(x: S / 2, y: S / 2), endRadius: S * 0.74, options: [])
+        // 齿孔：圆心在图标的边上，每边 11 个；孔沿上一道浅影，像纸有厚度。
+        let radius = S * 0.027
+        for i in 0..<11 {
+            let t = S * (0.5 + CGFloat(i - 5) * 0.078)
+            for center in [CGPoint(x: t, y: 0), CGPoint(x: t, y: S), CGPoint(x: 0, y: t), CGPoint(x: S, y: t)] {
+                cg.setFillColor(color(c.paperEdge))
+                cg.fillEllipse(in: CGRect(x: center.x - radius * 1.22, y: center.y - radius * 1.22, width: radius * 2.44, height: radius * 2.44))
+                cg.setFillColor(color(c.hole))
+                cg.fillEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+            }
         }
-        // 每个通道按离纸色的差取到 4 的倍数：纸色不变，肉眼看不出，PNG 小三成。
-        if let data = cg.data?.bindMemory(to: UInt8.self, capacity: cg.bytesPerRow * size) {
-            let base = [Int((paper >> 16) & 255), Int((paper >> 8) & 255), Int(paper & 255)]
+
+        // 画框：外面一道细线，隔一条纸，里面是画。
+        let frame = CGRect(x: S * 0.098, y: S * 0.098, width: S * 0.804, height: S * 0.804)
+        cg.addPath(CGPath(roundedRect: frame, cornerWidth: S * 0.022, cornerHeight: S * 0.022, transform: nil))
+        cg.setStrokeColor(color(c.line))
+        cg.setLineWidth(S * 0.006)
+        cg.strokePath()
+        let window = frame.insetBy(dx: S * 0.022, dy: S * 0.022)
+        func X(_ x: CGFloat) -> CGFloat { window.minX + x * window.width }
+        func Y(_ y: CGFloat) -> CGFloat { window.minY + y * window.height }
+        cg.saveGState()
+        cg.addPath(CGPath(roundedRect: window, cornerWidth: S * 0.012, cornerHeight: S * 0.012, transform: nil))
+        cg.clip()
+
+        // 天。
+        gradient(c.sky, from: CGPoint(x: 0, y: window.minY), to: CGPoint(x: 0, y: Y(0.74)))
+        // 霞：几道两头圆的横带，越靠下越长越淡。
+        for (x, y, w, h, alpha) in [(0.36, 0.120, 0.26, 0.018, 0.16), (-0.08, 0.250, 0.44, 0.024, 0.20), (0.66, 0.345, 0.46, 0.022, 0.24),
+                                    (-0.06, 0.470, 0.30, 0.020, 0.30), (0.78, 0.535, 0.34, 0.018, 0.34)] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] {
+            let band = CGRect(x: X(x), y: Y(y), width: w * window.width, height: h * window.height)
+            cg.addPath(CGPath(roundedRect: band, cornerWidth: band.height / 2, cornerHeight: band.height / 2, transform: nil))
+            cg.setFillColor(color(c.haze, alpha))
+            cg.fillPath()
+        }
+        // 三只飞鸟。
+        cg.setStrokeColor(color(c.ink, 0.85))
+        cg.setLineWidth(S * 0.005)
+        cg.setLineCap(.round)
+        cg.setLineJoin(.round)
+        for (x, y, w) in [(0.20, 0.150, 0.034), (0.265, 0.118, 0.026), (0.150, 0.105, 0.022)] as [(CGFloat, CGFloat, CGFloat)] {
+            cg.move(to: CGPoint(x: X(x - w), y: Y(y - w * 0.35)))
+            cg.addQuadCurve(to: CGPoint(x: X(x), y: Y(y)), control: CGPoint(x: X(x - w * 0.4), y: Y(y - w * 0.75)))
+            cg.addQuadCurve(to: CGPoint(x: X(x + w), y: Y(y - w * 0.35)), control: CGPoint(x: X(x + w * 0.4), y: Y(y - w * 0.75)))
+            cg.strokePath()
+        }
+
+        // 富士山：顶上一小段平，两肩往下越走越缓。
+        func mountain() -> CGPath {
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: X(-0.08), y: Y(0.78)))
+            path.addCurve(to: CGPoint(x: X(0.445), y: Y(0.345)), control1: CGPoint(x: X(0.20), y: Y(0.72)), control2: CGPoint(x: X(0.36), y: Y(0.46)))
+            path.addQuadCurve(to: CGPoint(x: X(0.472), y: Y(0.332)), control: CGPoint(x: X(0.456), y: Y(0.326)))
+            path.addQuadCurve(to: CGPoint(x: X(0.510), y: Y(0.342)), control: CGPoint(x: X(0.492), y: Y(0.344)))
+            path.addQuadCurve(to: CGPoint(x: X(0.548), y: Y(0.330)), control: CGPoint(x: X(0.530), y: Y(0.340)))
+            path.addQuadCurve(to: CGPoint(x: X(0.575), y: Y(0.345)), control: CGPoint(x: X(0.565), y: Y(0.326)))
+            path.addCurve(to: CGPoint(x: X(1.10), y: Y(0.78)), control1: CGPoint(x: X(0.66), y: Y(0.46)), control2: CGPoint(x: X(0.82), y: Y(0.72)))
+            path.closeSubpath()
+            return path
+        }
+        cg.saveGState()
+        cg.addPath(mountain())
+        cg.clip()
+        gradient([(0, c.peak.top), (1, c.peak.bottom)], from: CGPoint(x: 0, y: Y(0.33)), to: CGPoint(x: 0, y: Y(0.78)))
+        // 背光的一面：从山顶往右下，整面暗一层。
+        cg.move(to: CGPoint(x: X(0.528), y: Y(0.30)))
+        cg.addCurve(to: CGPoint(x: X(0.60), y: Y(0.80)), control1: CGPoint(x: X(0.56), y: Y(0.50)), control2: CGPoint(x: X(0.52), y: Y(0.66)))
+        cg.addLine(to: CGPoint(x: X(1.12), y: Y(0.80)))
+        cg.addLine(to: CGPoint(x: X(1.12), y: Y(0.30)))
+        cg.closePath()
+        cg.setFillColor(color(c.ridges[2], 0.22))
+        cg.fillPath()
+        // 山肋：从雪线往下散开的沟，受光面的亮、背光面的暗。
+        let ribs: [(CGFloat, CGFloat, CGFloat, CGFloat, Bool)] = [
+            (0.385, 0.470, 0.225, 0.700, true), (0.418, 0.490, 0.300, 0.720, true), (0.450, 0.500, 0.380, 0.730, true),
+            (0.478, 0.505, 0.452, 0.700, true), (0.545, 0.500, 0.585, 0.720, false), (0.580, 0.490, 0.670, 0.725, false),
+            (0.615, 0.480, 0.760, 0.715, false), (0.648, 0.462, 0.850, 0.705, false),
+        ]
+        for (x0, y0, x1, y1, lit) in ribs {
+            cg.move(to: CGPoint(x: X(x0), y: Y(y0)))
+            cg.addQuadCurve(to: CGPoint(x: X(x1), y: Y(y1)), control: CGPoint(x: X(x0 + (x1 - x0) * 0.35), y: Y(y0 + (y1 - y0) * 0.62)))
+            cg.setStrokeColor(lit ? color(c.snow, 0.20) : color(c.ridges[2], 0.30))
+            cg.setLineWidth(S * 0.0042)
+            cg.strokePath()
+        }
+        // 残雪：雪线下面几道细的雪沟，顺着山肋往下淌。
+        for (x0, y0, x1, y1) in [(0.397, 0.468, 0.372, 0.535), (0.455, 0.488, 0.447, 0.575), (0.515, 0.510, 0.518, 0.610),
+                                 (0.574, 0.488, 0.590, 0.568), (0.640, 0.458, 0.672, 0.528), (0.345, 0.452, 0.318, 0.500)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+            cg.move(to: CGPoint(x: X(x0), y: Y(y0)))
+            cg.addLine(to: CGPoint(x: X(x1), y: Y(y1)))
+            cg.setStrokeColor(color(x0 > 0.528 ? c.snowShade : c.snow, 0.85))
+            cg.setLineWidth(S * 0.0048)
+            cg.strokePath()
+        }
+        // 山脚的树海：一条深色的带子，上沿起伏。
+        let forest = CGMutablePath()
+        forest.move(to: CGPoint(x: X(-0.1), y: Y(0.80)))
+        forest.addLine(to: CGPoint(x: X(-0.1), y: Y(0.712)))
+        for i in 0...22 {
+            let x = -0.1 + CGFloat(i) * 0.055
+            forest.addQuadCurve(to: CGPoint(x: X(x + 0.055), y: Y(0.712 + (i % 3 == 0 ? 0.006 : -0.002))),
+                                control: CGPoint(x: X(x + 0.0275), y: Y(0.694 + CGFloat(i % 2) * 0.008)))
+        }
+        forest.addLine(to: CGPoint(x: X(1.12), y: Y(0.80)))
+        forest.closeSubpath()
+        cg.addPath(forest)
+        cg.setFillColor(color(c.ridges[1], 0.55))
+        cg.fillPath()
+        // 雪顶：下沿是几道长短不一的尖，右半边在背光里。
+        let snow = CGMutablePath()
+        snow.move(to: CGPoint(x: X(0.30), y: Y(0.30)))
+        snow.addLine(to: CGPoint(x: X(0.70), y: Y(0.30)))
+        for (x, y) in [(0.700, 0.475), (0.650, 0.430), (0.628, 0.500), (0.588, 0.440), (0.560, 0.520), (0.528, 0.452), (0.502, 0.540),
+                       (0.470, 0.455), (0.440, 0.512), (0.410, 0.440), (0.380, 0.495), (0.350, 0.435), (0.300, 0.480)] as [(CGFloat, CGFloat)] {
+            snow.addLine(to: CGPoint(x: X(x), y: Y(y)))
+        }
+        snow.closeSubpath()
+        cg.addPath(snow)
+        cg.setFillColor(color(c.snow))
+        cg.fillPath()
+        cg.saveGState()
+        cg.addPath(snow)
+        cg.clip()
+        cg.setFillColor(color(c.snowShade))
+        cg.fill(CGRect(x: X(0.528), y: Y(0.30), width: window.width * 0.3, height: window.height * 0.3))
+        cg.restoreGState()
+        // 登山道：之字形往上，越高越细。
+        let trail: [(CGFloat, CGFloat)] = [(0.330, 0.700), (0.455, 0.655), (0.375, 0.615), (0.475, 0.580), (0.410, 0.548), (0.488, 0.522)]
+        for i in 1..<trail.count {
+            cg.move(to: CGPoint(x: X(trail[i - 1].0), y: Y(trail[i - 1].1)))
+            cg.addLine(to: CGPoint(x: X(trail[i].0), y: Y(trail[i].1)))
+            cg.setStrokeColor(color(c.glint, 0.95))
+            cg.setLineWidth(S * (0.0075 - CGFloat(i) * 0.0007))
+            cg.strokePath()
+        }
+        cg.restoreGState()
+
+        // 山腰的云：平底，上面几团鼓起来；底下压一道淡影。左边一朵大的挂在山肩上，右边一朵小的，都在半山以上。
+        func cloud(x: CGFloat, base: CGFloat, width: CGFloat, puffs: [(CGFloat, CGFloat)]) {
+            let w = width * window.width, left = X(x), bottom = Y(base)
+            let height = w * 0.16
+            func shape(_ dy: CGFloat) -> CGPath {
+                let path = CGMutablePath()
+                path.addPath(CGPath(roundedRect: CGRect(x: left, y: bottom - height + dy, width: w, height: height),
+                                    cornerWidth: height / 2, cornerHeight: height / 2, transform: nil))
+                for (at, radius) in puffs {
+                    let r = radius * w
+                    path.addEllipse(in: CGRect(x: left + at * w - r, y: bottom - height * 0.55 - r + dy, width: r * 2, height: r * 2))
+                }
+                return path
+            }
+            cg.saveGState()
+            cg.clip(to: CGRect(x: left - w, y: bottom - w, width: w * 3, height: w + S * 0.008))
+            cg.addPath(shape(S * 0.008))
+            cg.setFillColor(color(c.snowShade, 0.9))
+            cg.fillPath(using: .winding)
+            cg.restoreGState()
+            cg.saveGState()
+            cg.clip(to: CGRect(x: left - w, y: bottom - w, width: w * 3, height: w))
+            cg.addPath(shape(0))
+            cg.setFillColor(color(c.snow))
+            cg.fillPath(using: .winding)
+            cg.restoreGState()
+        }
+        cloud(x: 0.170, base: 0.555, width: 0.240, puffs: [(0.20, 0.10), (0.40, 0.17), (0.62, 0.13), (0.80, 0.085)])
+        cloud(x: 0.640, base: 0.535, width: 0.175, puffs: [(0.24, 0.10), (0.48, 0.16), (0.72, 0.11)])
+
+        // 三重远山，近的深。
+        func ridge(_ points: [(CGFloat, CGFloat)], _ hex: UInt32) {
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: X(-0.02), y: Y(1.02)))
+            path.addLine(to: CGPoint(x: X(-0.02), y: Y(points[0].1)))
+            var previous = CGPoint(x: X(-0.02), y: Y(points[0].1))
+            for point in points {
+                let next = CGPoint(x: X(point.0), y: Y(point.1))
+                let mid = (previous.x + next.x) / 2
+                path.addCurve(to: next, control1: CGPoint(x: mid, y: previous.y), control2: CGPoint(x: mid, y: next.y))
+                previous = next
+            }
+            path.addLine(to: CGPoint(x: X(1.02), y: Y(1.02)))
+            path.closeSubpath()
+            cg.addPath(path)
+            cg.setFillColor(color(hex))
+            cg.fillPath()
+        }
+        ridge([(0.10, 0.690), (0.26, 0.735), (0.44, 0.700), (0.62, 0.745), (0.80, 0.705), (1.02, 0.730)], c.ridges[0])
+        ridge([(0.08, 0.770), (0.24, 0.735), (0.42, 0.785), (0.60, 0.750), (0.82, 0.790), (1.02, 0.760)], c.ridges[1])
+        // 湖：水平的光一道道。
+        let lake = CGRect(x: window.minX, y: Y(0.805), width: window.width, height: window.height * 0.2)
+        cg.saveGState()
+        cg.clip(to: lake)
+        gradient([(0, c.water.top), (1, c.water.bottom)], from: CGPoint(x: 0, y: lake.minY), to: CGPoint(x: 0, y: lake.maxY))
+        cg.setStrokeColor(color(c.glint, 0.75))
+        cg.setLineWidth(S * 0.0055)
+        for (x, y, w) in [(0.40, 0.832, 0.11), (0.72, 0.836, 0.13), (0.43, 0.866, 0.07), (0.74, 0.872, 0.08), (0.46, 0.925, 0.06),
+                          (0.71, 0.918, 0.07), (0.50, 0.968, 0.20)] as [(CGFloat, CGFloat, CGFloat)] {
+            cg.move(to: CGPoint(x: X(x), y: Y(y)))
+            cg.addLine(to: CGPoint(x: X(x + w), y: Y(y)))
+        }
+        cg.strokePath()
+        cg.restoreGState()
+        // 白色的鸟居：立在湖水里，正对着富士山。水面上一圈涟漪，水下是断断续续的倒影。两根柱子略往里收，上面笠木两头翘起，下面一道贯，中间一块额束。
+        do {
+            let cx = X(0.610), ground = Y(0.905), h = window.height * 0.165, w = h * 0.86
+            let white = color(c.snow), shade = color(c.snowShade)
+            func bar(_ y: CGFloat, half: CGFloat, thickness: CGFloat, _ fill: CGColor) {
+                cg.setFillColor(fill)
+                cg.fill(CGRect(x: cx - half, y: ground - y - thickness, width: half * 2, height: thickness))
+            }
+            // 倒影：两根柱子在水里的影子，一截一截的，越往下越短越淡。
+            for side in [CGFloat(-1), 1] {
+                for (i, (dy, length)) in [(CGFloat(0.06), CGFloat(0.070)), (0.16, 0.050), (0.25, 0.032)].enumerated() {
+                    cg.setFillColor(color(c.snow, 0.42 - CGFloat(i) * 0.10))
+                    cg.fill(CGRect(x: cx + side * w * 0.36 - w * 0.042, y: ground + h * dy, width: w * 0.084, height: h * length))
+                }
+            }
+            // 涟漪。
+            cg.setStrokeColor(color(c.snow, 0.55))
+            cg.setLineWidth(S * 0.0045)
+            for side in [CGFloat(-1), 1] {
+                cg.move(to: CGPoint(x: cx + side * w * 0.36 - w * 0.16, y: ground + h * 0.025))
+                cg.addLine(to: CGPoint(x: cx + side * w * 0.36 + w * 0.16, y: ground + h * 0.025))
+            }
+            cg.strokePath()
+            // 柱子：下宽上窄，往里斜。
+            for side in [CGFloat(-1), 1] {
+                cg.move(to: CGPoint(x: cx + side * w * 0.400, y: ground))
+                cg.addLine(to: CGPoint(x: cx + side * w * 0.320, y: ground))
+                cg.addLine(to: CGPoint(x: cx + side * w * 0.275, y: ground - h * 0.86))
+                cg.addLine(to: CGPoint(x: cx + side * w * 0.335, y: ground - h * 0.86))
+                cg.closePath()
+                cg.setFillColor(side < 0 ? white : shade)
+                cg.fillPath()
+            }
+            // 贯：穿过两根柱子，两头伸出去一点。
+            bar(h * 0.585, half: w * 0.47, thickness: h * 0.062, white)
+            // 额束。
+            cg.setFillColor(white)
+            cg.fill(CGRect(x: cx - w * 0.035, y: ground - h * 0.80, width: w * 0.07, height: h * 0.16))
+            // 岛木。
+            bar(h * 0.790, half: w * 0.50, thickness: h * 0.060, shade)
+            // 笠木：上沿两头翘起。
+            let top = CGMutablePath()
+            top.move(to: CGPoint(x: cx - w * 0.60, y: ground - h * 1.000))
+            top.addQuadCurve(to: CGPoint(x: cx + w * 0.60, y: ground - h * 1.000), control: CGPoint(x: cx, y: ground - h * 0.905))
+            top.addLine(to: CGPoint(x: cx + w * 0.565, y: ground - h * 0.905))
+            top.addQuadCurve(to: CGPoint(x: cx - w * 0.565, y: ground - h * 0.905), control: CGPoint(x: cx, y: ground - h * 0.835))
+            top.closeSubpath()
+            cg.addPath(top)
+            cg.setFillColor(white)
+            cg.fillPath()
+        }
+        // 右岸。
+        let shore = CGMutablePath()
+        shore.move(to: CGPoint(x: X(1.02), y: Y(1.02)))
+        shore.addLine(to: CGPoint(x: X(1.02), y: Y(0.815)))
+        shore.addCurve(to: CGPoint(x: X(0.74), y: Y(1.02)), control1: CGPoint(x: X(0.90), y: Y(0.83)), control2: CGPoint(x: X(0.80), y: Y(0.92)))
+        shore.closeSubpath()
+        cg.addPath(shore)
+        cg.setFillColor(color(c.ridges[2]))
+        cg.fillPath()
+        // 近处的山坡：从左下往右上爬，到坡顶落进湖里。一对情侣牵着手往上走，朝着富士山。
+        func slope(_ x: CGFloat) -> CGFloat { 0.935 - (x + 0.02) * 0.36 }
+        let hill = CGMutablePath()
+        hill.move(to: CGPoint(x: X(-0.02), y: Y(1.02)))
+        hill.addLine(to: CGPoint(x: X(-0.02), y: Y(slope(-0.02))))
+        hill.addLine(to: CGPoint(x: X(0.30), y: Y(slope(0.30))))
+        hill.addCurve(to: CGPoint(x: X(0.47), y: Y(1.02)), control1: CGPoint(x: X(0.39), y: Y(slope(0.30) - 0.03)), control2: CGPoint(x: X(0.42), y: Y(0.90)))
+        hill.closeSubpath()
+        cg.addPath(hill)
+        cg.setFillColor(color(c.ridges[2]))
+        cg.fillPath()
+        // 坡上的小路。
+        cg.move(to: CGPoint(x: X(-0.02), y: Y(slope(-0.02) + 0.012)))
+        cg.addLine(to: CGPoint(x: X(0.31), y: Y(slope(0.31) + 0.012)))
+        cg.setStrokeColor(color(c.ridges[1], 0.9))
+        cg.setLineWidth(S * 0.006)
+        cg.strokePath()
+
+        /// 一个往右上走的人。`foot` 是两脚之间的地面，`h` 是身高（像素）。返回前后两只手的位置。
+        func hiker(foot: CGPoint, h: CGFloat, jacket: UInt32, pack: UInt32, hat: UInt32, pole: Bool, ponytail: Bool,
+                   frontHand: CGPoint? = nil, backHand: CGPoint? = nil) {
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: foot.x + x * h, y: foot.y + y * h) }
+            func limb(_ from: CGPoint, _ to: CGPoint, _ width: CGFloat, _ hex: UInt32) {
+                cg.move(to: from)
+                cg.addLine(to: to)
+                cg.setStrokeColor(color(hex))
+                cg.setLineWidth(width * h)
+                cg.strokePath()
+            }
+            let hip = at(0.02, -0.44), shoulder = at(0.09, -0.74)
+            let front = frontHand ?? at(0.27, -0.53), back = backHand ?? at(-0.16, -0.47)
+            // 登山杖在身后那只手里，先画，被身体挡住一截。
+            if pole { limb(at(0.31, -0.60), at(0.36, -0.06), 0.022, 0xF4EDE0) }
+            // 腿：前腿抬在坡上，后腿蹬直。
+            limb(hip, at(-0.15, 0.03), 0.095, 0x16263A)
+            limb(hip, at(0.13, -0.20), 0.095, 0x16263A)
+            limb(at(0.13, -0.20), at(0.19, -0.07), 0.090, 0x16263A)
+            // 背包。
+            cg.addPath(CGPath(roundedRect: CGRect(x: foot.x - 0.13 * h, y: foot.y - 0.80 * h, width: 0.19 * h, height: 0.30 * h),
+                              cornerWidth: 0.06 * h, cornerHeight: 0.06 * h, transform: nil))
+            cg.setFillColor(color(pack))
+            cg.fillPath()
+            // 身子、两只胳膊。
+            limb(hip, shoulder, 0.19, jacket)
+            limb(shoulder, back, 0.075, jacket)
+            limb(shoulder, front, 0.075, jacket)
+            // 头、帽子。
+            let head = at(0.13, -0.90)
+            cg.setFillColor(color(0xF1C9A5))
+            cg.fillEllipse(in: CGRect(x: head.x - 0.082 * h, y: head.y - 0.082 * h, width: 0.164 * h, height: 0.164 * h))
+            cg.saveGState()
+            cg.clip(to: CGRect(x: head.x - 0.2 * h, y: head.y - 0.2 * h, width: 0.4 * h, height: 0.185 * h))
+            cg.setFillColor(color(hat))
+            cg.fillEllipse(in: CGRect(x: head.x - 0.095 * h, y: head.y - 0.095 * h, width: 0.19 * h, height: 0.19 * h))
+            cg.restoreGState()
+            limb(at(0.06, -0.915), at(0.25, -0.915), 0.03, hat)
+            if ponytail { limb(at(0.05, -0.90), at(-0.03, -0.80), 0.05, 0x3A2A22) }
+        }
+        let tall = window.height * 0.150, small = window.height * 0.136
+        let footBehind = CGPoint(x: X(0.118), y: Y(slope(0.118))), footAhead = CGPoint(x: X(0.222), y: Y(slope(0.222)))
+        // 牵着的手：前面的人往后伸，后面的人往前伸，握在两人中间。
+        let hands = CGPoint(x: (footBehind.x + footAhead.x) / 2 + small * 0.05, y: (footBehind.y + footAhead.y) / 2 - small * 0.56)
+        hiker(foot: footBehind, h: small, jacket: 0xF2B84B, pack: 0x2E7D6B, hat: 0xFFFFFF, pole: false, ponytail: true, frontHand: hands)
+        hiker(foot: footAhead, h: tall, jacket: 0xD9402E, pack: 0x24415F, hat: 0x24415F, pole: true, ponytail: false, backHand: hands)
+        cg.setFillColor(color(0xF1C9A5))
+        cg.fillEllipse(in: CGRect(x: hands.x - tall * 0.042, y: hands.y - tall * 0.042, width: tall * 0.084, height: tall * 0.084))
+        // 面值。
+        number("365", at: CGPoint(x: X(0.815), y: Y(0.955)), size: S * 0.058, color: color(c.ink), in: cg)
+        cg.restoreGState()
+
+        // 太阳：右上角的一枚印。和画里别的东西一样平涂：一块朱红，白色的字和联珠，背光的半边压暗一层。
+        let diameter = S * 0.185
+        let sun = CGRect(x: X(0.845) - diameter / 2, y: Y(0.155) - diameter / 2, width: diameter, height: diameter)
+        cg.saveGState()
+        cg.translateBy(x: sun.minX, y: sun.minY)
+        DiarySeal.draw(in: cg, size: diameter, ink: color((palette == .light ? MarkPalette.light : .dark).vermilion), paper: color(0xFFFFFF))
+        cg.restoreGState()
+        cg.saveGState()
+        cg.addEllipse(in: sun)
+        cg.clip()
+        cg.setFillColor(color(0x8E1C10, 0.16))
+        cg.fill(CGRect(x: sun.midX, y: sun.minY, width: diameter, height: diameter))
+        cg.restoreGState()
+
+        // 单色：系统只按亮度着色。
+        if palette == .tinted, let data = cg.data?.bindMemory(to: UInt8.self, capacity: cg.bytesPerRow * size) {
             for y in 0..<size {
                 for x in 0..<size {
-                    for k in 0..<3 {
-                        let o = y * cg.bytesPerRow + x * 4 + k
-                        let d = Int(data[o]) - base[k]
-                        let q = base[k] + (d >= 0 ? (d + 2) / 4 : -((-d + 2) / 4)) * 4
-                        data[o] = UInt8(max(0, min(255, q)))
-                    }
+                    let o = y * cg.bytesPerRow + x * 4
+                    let luma = 0.299 * Double(data[o]) + 0.587 * Double(data[o + 1]) + 0.114 * Double(data[o + 2])
+                    let v = UInt8(max(0, min(255, luma * 1.25)))
+                    data[o] = v; data[o + 1] = v; data[o + 2] = v
                 }
             }
         }
         return cg.makeImage()!
     }
 
-    /// 系统启动屏：每天启动首页的第一帧。和纸、盖好的“記”印（默认印面）、刚抬起的石头（lift 1），透明底（纸色由启动屏的底色给）。
-    /// 图和纸面一样大（`Washi.size`），以屏幕中心居中；“石头 + 印”整组的中心对屏幕中心，印落在中心下方 `homeOffset`。
-    /// 纸面和印用 App 里同一份位图（同样的像素数、种子），App 第一帧直接显示这张图，动起来再换成分开画的。
+    /// 面值的数字：系统圆体粗体，左下角对在 `point`。
+    static func number(_ text: String, at point: CGPoint, size: CGFloat, color: CGColor, in cg: CGContext) {
+        let base = CTFontCreateUIFontForLanguage(.system, size, nil)!
+        let traits: [CFString: Any] = [kCTFontWeightTrait: 0.4, "NSCTFontUIFontDesignTrait" as CFString: "NSCTFontUIFontDesignRounded"]
+        let font = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateCopyWithAttributes(CTFontCopyFontDescriptor(base),
+                                                  [kCTFontTraitsAttribute: traits] as CFDictionary), size, nil)
+        let attributes = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: color] as CFDictionary
+        let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes)!)
+        cg.saveGState()
+        cg.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        cg.textPosition = point
+        CTLineDraw(line, cg)
+        cg.restoreGState()
+    }
+
+    /// 系统启动屏：正中一枚印，透明底（纸色由启动屏的底色给）。App 的开屏第一帧在同一个位置画同一枚印。
     /// iOS 27 没有 @1x 的设备，只出 @2x、@3x。
     static func launchSeal(scale: CGFloat, dark: Bool) -> CGImage {
-        let size = Washi.size, side = DiarySeal.launchSize
-        let cg = context(Int((size.width * scale).rounded()), Int((size.height * scale).rounded()), opaque: false)
-        if let washi = Washi.image(scale: scale, dark: dark) {
-            put(washi, in: CGRect(x: 0, y: 0, width: size.width * scale, height: size.height * scale), cg)
-        }
-        cg.scaleBy(x: scale, y: scale)
-        let mark = CGPoint(x: size.width / 2, y: size.height / 2 + SealStone.homeOffset(side: side))
-        // 和 SealMark 一样：印面外留白的整块按 ceil(外框 × 倍率) 个像素画，再摆进外框。
-        let pixels = Int((side / SealInk.faceFraction * scale).rounded(.up))
-        if let ink = SealInk.impression(pixels: pixels, style: .init(tone: dark ? .dark : .light), scale: scale) {
-            put(ink, faceCenter: mark, face: side, in: cg)
-        }
-        cg.translateBy(x: mark.x - side / 2, y: mark.y - side / 2)
-        SealStone.draw(in: cg, side: side, lift: 1, dark: dark)
-        return cg.makeImage()!
+        let pixels = Int((DiarySeal.launchSize * scale).rounded(.up))
+        return SealInk.impression(pixels: pixels, style: .init(tone: dark ? .dark : .light))!
     }
 
     static let launchContents = """
     {
       "images" : [
-        { "filename" : "home@2x.png", "idiom" : "universal", "scale" : "2x" },
-        { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "home-dark@2x.png", "idiom" : "universal", "scale" : "2x" },
-        { "filename" : "home@3x.png", "idiom" : "universal", "scale" : "3x" },
-        { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "home-dark@3x.png", "idiom" : "universal", "scale" : "3x" }
+        { "filename" : "seal@2x.png", "idiom" : "universal", "scale" : "2x" },
+        { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "seal-dark@2x.png", "idiom" : "universal", "scale" : "2x" },
+        { "filename" : "seal@3x.png", "idiom" : "universal", "scale" : "3x" },
+        { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "seal-dark@3x.png", "idiom" : "universal", "scale" : "3x" }
       ],
       "info" : { "author" : "xcode", "version" : 1 }
     }
 
     """
 
-    /// 桌面长按图标的快捷操作“写日记”：35×35 pt 的画布，平涂的“記”印约 28 pt，字口镂空；纯黑加 alpha，系统按模板着色。
+    /// 桌面长按图标的快捷操作“写日记”：35×35 pt 的画布，印约 28 pt，字和圈镂空；纯黑加 alpha，系统按模板着色。
     static func shortcutSeal(scale: CGFloat) -> CGImage {
-        let canvas = Int((35 * scale).rounded()), face = 28 * scale
-        // 先画灰度遮罩（沾墨 1、字口 0），再变成黑色的 alpha：DiarySeal 的字口是用纸色盖上去的，直接画会是实心黑块。
-        let mask = CGContext(data: nil, width: canvas, height: canvas, bitsPerComponent: 8, bytesPerRow: canvas,
-                             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
-        mask.translateBy(x: 0, y: CGFloat(canvas))
-        mask.scaleBy(x: 1, y: -1)
-        let inset = (CGFloat(canvas) - face) / 2
-        mask.translateBy(x: inset, y: inset)
-        DiarySeal.draw(in: mask, size: face, ink: CGColor(gray: 1, alpha: 1), paper: CGColor(gray: 0, alpha: 1))
+        let canvas = Int((35 * scale).rounded()), face = Int((28 * scale).rounded())
         let cg = context(canvas, canvas, opaque: false)
-        let gray = mask.data!.bindMemory(to: UInt8.self, capacity: canvas * canvas)
-        let rgba = cg.data!.bindMemory(to: UInt8.self, capacity: cg.bytesPerRow * canvas)
-        for y in 0..<canvas {
-            for x in 0..<canvas { rgba[y * cg.bytesPerRow + x * 4 + 3] = gray[y * canvas + x] }
+        if let seal = SealInk.impression(pixels: face, style: .init(tone: .tinted)) {
+            let inset = CGFloat(canvas - face) / 2
+            put(seal, in: CGRect(x: inset, y: inset, width: CGFloat(face), height: CGFloat(face)), cg)
         }
         return cg.makeImage()!
     }
@@ -158,29 +503,6 @@ enum IconGenerator {
         return cg
     }
 
-    static func paperTexture(_ cg: CGContext, width: Int, height: Int, color: UInt32, seed: UInt32) {
-        let n = max(width, height)
-        var grain = [Float](repeating: 0, count: n * n)
-        // 只要粗一点的纤维和大片的深浅：细到几个像素的随机纹 PNG 压不动，一张图要 1 MB 以上。
-        SealInk.addNoise(&grain, n: n, cell: 9, cellY: 5, seed: seed, amplitude: 0.35)
-        SealInk.addNoise(&grain, n: n, cell: 24, cellY: 10, seed: seed &+ 1, amplitude: 0.45)
-        SealInk.addNoise(&grain, n: n, cell: 90, seed: seed &+ 2, amplitude: 0.20)
-        grain = SealInk.blur(grain, n: n, sigma: 2)
-        let base = SealInk.rgb(color)
-        let data = cg.data!.bindMemory(to: UInt8.self, capacity: cg.bytesPerRow * height)
-        for y in 0..<height {
-            for x in 0..<width {
-                // 亮度 ±1.5%
-                let c = base * (1 + (grain[y * n + x] - 0.5) * 0.06)
-                let o = y * cg.bytesPerRow + x * 4
-                data[o] = UInt8(max(0, min(255, c.x * 255)))
-                data[o + 1] = UInt8(max(0, min(255, c.y * 255)))
-                data[o + 2] = UInt8(max(0, min(255, c.z * 255)))
-                data[o + 3] = 255
-            }
-        }
-    }
-
     static func fill(_ cg: CGContext, _ rect: CGRect, _ hex: UInt32) {
         cg.setFillColor(MarkPalette.rgb(hex))
         cg.fill(rect)
@@ -193,16 +515,6 @@ enum IconGenerator {
         cg.translateBy(x: rect.minX, y: rect.maxY)
         cg.scaleBy(x: 1, y: -1)
         cg.draw(image, in: CGRect(origin: .zero, size: rect.size))
-        cg.restoreGState()
-    }
-
-    /// 让印蜕的印面中心落在 `faceCenter`，印面边长 `face`。
-    static func put(_ ink: CGImage, faceCenter c: CGPoint, face: CGFloat, rotation degrees: CGFloat = 0, in cg: CGContext) {
-        let outer = face / SealInk.faceFraction
-        cg.saveGState()
-        cg.translateBy(x: c.x, y: c.y)
-        cg.rotate(by: degrees * .pi / 180)
-        put(ink, in: CGRect(x: -outer / 2, y: -outer / 2, width: outer, height: outer), cg)
         cg.restoreGState()
     }
 
@@ -229,232 +541,72 @@ enum IconGenerator {
 
 /// 样张：给人眼看的，不进工程。
 enum Preview {
-    static let lightPaper: UInt32 = 0xFFFCF6
-    static let darkPaper: UInt32 = 0x10111D
-
     static func write(to dir: URL) throws {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        func save(_ image: CGImage, _ name: String) throws {
-            try IconGenerator.png(image).write(to: dir.appending(path: name))
-            print("样张 \(dir.appending(path: name).path)")
-        }
-        try save(single(tone: .light), "ink-1024-light.png")
-        try save(single(tone: .dark), "ink-1024-dark.png")
-        try save(sizes(), "ink-sizes.png")
-        try save(faces(), "faces.png")
-        try save(pressures(), "ink-pressure.png")
-        try save(stones(), "stone.png")
-        try save(homes(), "home.png")
-        try save(icons(), "icons.png")
-        timing()
+        try IconGenerator.png(icons()).write(to: dir.appending(path: "icons.png"))
+        try IconGenerator.png(seals()).write(to: dir.appending(path: "seals.png"))
     }
 
-    /// 1024 px 的印蜕，旁边是平涂的印面直出，方便对比。
-    static func single(tone: SealInk.Tone) -> CGImage {
-        let dark = tone == .dark
-        let w = 2 * 1100, h = 1160
-        let cg = IconGenerator.context(w, h, opaque: true)
-        IconGenerator.paperTexture(cg, width: w, height: h, color: dark ? darkPaper : lightPaper, seed: 3)
-        let ink = SealInk.impression(pixels: 1024, style: .init(tone: tone))!
-        IconGenerator.put(ink, in: CGRect(x: 38, y: 38, width: 1024, height: 1024), cg)
-        let face = 1024 * SealInk.faceFraction
-        cg.saveGState()
-        cg.translateBy(x: 1100 + 38 + 1024 * SealInk.margin, y: 38 + 1024 * SealInk.margin)
-        DiarySeal.draw(in: cg, size: face, palette: dark ? .dark : .light)
-        cg.restoreGState()
-        let gray: CGFloat = dark ? 0.6 : 0.45
-        IconGenerator.label("SealInk.impression 1024 px  pressure 0.85  seed 199609", at: CGPoint(x: 40, y: 1120), gray: gray, in: cg)
-        IconGenerator.label("DiarySeal.draw（旧的平涂印面）", at: CGPoint(x: 1140, y: 1120), gray: gray, in: cg)
-        return cg.makeImage()!
-    }
-
-    /// 同一枚印蜕在各尺寸（印面像素，按 1x 算是否做针孔），浅、深两行；
-    /// 下面是日期印 44 / 34 / 26 / 20 pt 的“8”“18”“31”，按 @3x 生成、以 @2x 大小摆出来，浅、深两行。
-    static func sizes() -> CGImage {
-        let faces: [CGFloat] = [120, 84, 60, 40, 30, 22]
-        let w = 1400, row = 200, dateRow = 130
-        let h = row * 2 + dateRow * 2 + 40
-        let cg = IconGenerator.context(w, h, opaque: true)
-        IconGenerator.fill(cg, CGRect(x: 0, y: 0, width: w, height: h), lightPaper)
-        IconGenerator.fill(cg, CGRect(x: 0, y: row, width: w, height: row), darkPaper)
-        IconGenerator.fill(cg, CGRect(x: 0, y: 2 * row + dateRow, width: w, height: dateRow), darkPaper)
-        for (r, tone) in [SealInk.Tone.light, .dark].enumerated() {
-            var x: CGFloat = 30
-            for face in faces {
-                let pixels = Int((face / SealInk.faceFraction).rounded())
-                let ink = SealInk.impression(pixels: pixels, style: .init(tone: tone))!
-                let y = CGFloat(r * row) + 20
-                IconGenerator.put(ink, in: CGRect(x: x, y: y + (140 - CGFloat(pixels)) / 2, width: CGFloat(pixels), height: CGFloat(pixels)), cg)
-                IconGenerator.label("\(Int(face))", at: CGPoint(x: x, y: y + 165), size: 16, gray: r == 0 ? 0.45 : 0.6, in: cg)
-                x += max(CGFloat(pixels), 60) + 40
-            }
-            // 4 倍放大的 40 和 22，看颗粒。
-            for face: CGFloat in [40, 22] {
-                let pixels = Int((face / SealInk.faceFraction).rounded())
-                let ink = SealInk.impression(pixels: pixels, style: .init(tone: tone))!
-                let y = CGFloat(r * row) + 10
-                let side = min(CGFloat(pixels * 4), 180)
-                IconGenerator.put(ink, in: CGRect(x: x, y: y, width: side, height: side), cg, smooth: false)
-                IconGenerator.label("\(Int(face))×4", at: CGPoint(x: x, y: y + 190), size: 14, gray: r == 0 ? 0.45 : 0.6, in: cg)
-                x += side + 30
-            }
-        }
-        for (r, tone) in [SealInk.Tone.light, .dark].enumerated() {
-            var x: CGFloat = 30
-            let top = CGFloat(2 * row + r * dateRow)
-            for face: CGFloat in [44, 34, 26, 20] {
-                for (i, text) in ["8", "18", "31"].enumerated() {
-                    let pixels = Int((face * 3 / SealInk.faceFraction).rounded())
-                    let style = SealInk.Style(seed: UInt32(i + 1) &* 7919, tone: tone)
-                    let ink = SealInk.dateStamp(pixels: pixels, text: text, style: style, scale: 3)!
-                    let side = CGFloat(pixels) * 2 / 3
-                    IconGenerator.put(ink, in: CGRect(x: x, y: top + 10 + (100 - side) / 2, width: side, height: side), cg)
-                    x += side + 8
-                }
-                IconGenerator.label("\(Int(face)) pt", at: CGPoint(x: x - 60, y: top + CGFloat(dateRow) - 10), size: 14, gray: r == 0 ? 0.45 : 0.6, in: cg)
-                x += 36
-            }
-        }
-        IconGenerator.label("日期印 @3x 生成、按 @2x 摆", at: CGPoint(x: 30, y: CGFloat(h) - 12), size: 14, in: cg)
-        return cg.makeImage()!
-    }
-
-    /// 印面：四个预设和几枚自己的字（含横排的 KC、ABC、2026），各 120 / 56 / 26 pt（@2x 生成、按 @2x 摆），左边浅纸、右边深纸。每行两枚。
-    static func faces() -> CGImage {
-        var faces = SealFace.presets
-        for text in ["晴", "小满", "林深处", "一期一会", "KC", "ABC", "2026"] {
-            for cut in [SealFace.Cut.white, .red] {
-                faces.append(SealFace(text: text, cut: cut))
-                if text.count <= 2 { faces.append(SealFace(text: text, cut: cut, shape: .round)) }
-            }
-        }
-        let points: [CGFloat] = [120, 56, 26]
-        let scale: CGFloat = 2
-        let sides = points.map { Int(($0 * scale / SealInk.faceFraction).rounded()) }
-        let half = sides.reduce(0, +) + 3 * 14 + 10      // 一种纸
-        let cellW = 2 * half + 40, rowH = sides[0] + 44
-        let perRow = 2
-        let rows = (faces.count + perRow - 1) / perRow
-        let w = cellW * perRow, h = rows * rowH
-        let cg = IconGenerator.context(w, h, opaque: true)
-        for column in 0..<perRow {
-            IconGenerator.fill(cg, CGRect(x: column * cellW, y: 0, width: half + 20, height: h), lightPaper)
-            IconGenerator.fill(cg, CGRect(x: column * cellW + half + 20, y: 0, width: cellW - half - 20, height: h), darkPaper)
-        }
-        for (index, face) in faces.enumerated() {
-            let ox = CGFloat((index % perRow) * cellW), oy = CGFloat((index / perRow) * rowH)
-            for (p, tone) in [SealInk.Tone.light, .dark].enumerated() {
-                var x = ox + 10 + CGFloat(p * (half + 20))
-                for side in sides {
-                    let ink = SealInk.impression(pixels: side, style: .init(seed: UInt32(index + 1) &* 104729, tone: tone, face: face), scale: scale)!
-                    IconGenerator.put(ink, in: CGRect(x: x, y: oy + 8 + CGFloat(sides[0] - side) / 2, width: CGFloat(side), height: CGFloat(side)), cg)
-                    x += CGFloat(side) + 14
-                }
-            }
-            let name = face.isOriginal ? "原印" : "\(face.text!) \(face.cut == .white ? "白文" : "朱文") \(face.shape == .round ? "圆" : "方")"
-            IconGenerator.label(name, at: CGPoint(x: ox + 14, y: oy + CGFloat(rowH) - 12), size: 16, in: cg)
-        }
-        return cg.makeImage()!
-    }
-
-    /// 压力 0.55 / 0.7 / 0.85 / 1.0（开屏用的范围），第二行同一压力不同种子和 0.5。
-    static func pressures() -> CGImage {
-        let cell = 560
-        let w = cell * 4, h = cell * 2
-        let cg = IconGenerator.context(w, h, opaque: true)
-        IconGenerator.paperTexture(cg, width: w, height: h, color: lightPaper, seed: 5)
-        for (i, p) in [0.55, 0.7, 0.85, 1.0].enumerated() {
-            let ink = SealInk.impression(pixels: 512, style: .init(pressure: p))!
-            IconGenerator.put(ink, in: CGRect(x: i * cell + 24, y: 10, width: 512, height: 512), cg)
-            IconGenerator.label("pressure \(p)", at: CGPoint(x: i * cell + 30, y: 545), size: 18, in: cg)
-        }
-        for (i, seed) in [UInt32(199609), 42, 20261218].enumerated() {
-            let ink = SealInk.impression(pixels: 512, style: .init(seed: seed))!
-            IconGenerator.put(ink, in: CGRect(x: i * cell + 24, y: cell + 10, width: 512, height: 512), cg)
-            IconGenerator.label("seed \(seed)  pressure 0.85", at: CGPoint(x: i * cell + 30, y: cell + 545), size: 18, in: cg)
-        }
-        // 开屏用不到的下限，看它是不是还认得出字。
-        let soft = SealInk.impression(pixels: 512, style: .init(pressure: 0.5))!
-        IconGenerator.put(soft, in: CGRect(x: 3 * cell + 24, y: cell + 10, width: 512, height: 512), cg)
-        IconGenerator.label("pressure 0.5", at: CGPoint(x: 3 * cell + 30, y: cell + 545), size: 18, in: cg)
-        return cg.makeImage()!
-    }
-
-    /// 印石大样（印面 256 px）：按着（lift 0）、抬到一半、首页上的 lift 1，底下都有它盖好的印蜕（按着时被完整盖住）；
-    /// 最后一格是首页（启动图）的样子，缩到 0.75 倍。浅纸、深纸各一行。
-    static func stones() -> CGImage {
-        let side: CGFloat = 256
-        let canvas = SealStone.canvas(side: side)
-        let cellW = Int(canvas.width) + 20, cellH = Int(canvas.height) + 20
-        let homeScale: CGFloat = 0.75
-        let homeW = Int(Washi.size.width * 3 * homeScale / 2) + 20       // @3x 的启动图缩一半再乘 0.75
-        let w = cellW * 3 + homeW, h = cellH * 2
-        let cg = IconGenerator.context(w, h, opaque: true)
-        IconGenerator.fill(cg, CGRect(x: 0, y: 0, width: w, height: cellH), lightPaper)
-        IconGenerator.fill(cg, CGRect(x: 0, y: cellH, width: w, height: cellH), darkPaper)
-        for (r, dark) in [false, true].enumerated() {
-            let ink = SealInk.impression(pixels: Int(side / SealInk.faceFraction), style: .init(tone: dark ? .dark : .light))!
-            for (i, lift) in [CGFloat(0), 0.5, 1].enumerated() {
-                let origin = CGPoint(x: CGFloat(i * cellW) + 10 - canvas.minX, y: CGFloat(r * cellH) + 10 - canvas.minY)
-                IconGenerator.put(ink, faceCenter: CGPoint(x: origin.x + side / 2, y: origin.y + side / 2), face: side, rotation: 0, in: cg)
-                cg.saveGState()
-                cg.translateBy(x: origin.x, y: origin.y)
-                SealStone.draw(in: cg, side: side, lift: lift, dark: dark)
-                cg.restoreGState()
-                IconGenerator.label("lift \(lift)", at: CGPoint(x: CGFloat(i * cellW) + 20, y: CGFloat((r + 1) * cellH) - 16),
-                                    size: 16, gray: dark ? 0.6 : 0.45, in: cg)
-            }
-            // 首页（启动图本身，@3x），铺在纸色上。
-            let home = IconGenerator.launchSeal(scale: 3, dark: dark)
-            let hw = CGFloat(home.width) * homeScale / 2, hh = CGFloat(home.height) * homeScale / 2
-            let rect = CGRect(x: CGFloat(3 * cellW) + 10, y: CGFloat(r * cellH) + (CGFloat(cellH) - hh) / 2, width: hw, height: hh)
-            IconGenerator.put(home, in: rect, cg)
-            IconGenerator.label("启动图", at: CGPoint(x: CGFloat(3 * cellW) + 20, y: CGFloat((r + 1) * cellH) - 16),
-                                size: 16, gray: dark ? 0.6 : 0.45, in: cg)
-        }
-        return cg.makeImage()!
-    }
-
-    /// 启动图（每天启动首页的第一帧）原大 @2x，铺在启动屏的纸色上：浅、深并排。
-    static func homes() -> CGImage {
-        let size = Washi.size, scale: CGFloat = 2
-        let cellW = Int(size.width * scale), cellH = Int(size.height * scale)
-        let cg = IconGenerator.context(cellW * 2, cellH, opaque: true)
-        for (i, dark) in [false, true].enumerated() {
-            let rect = CGRect(x: i * cellW, y: 0, width: cellW, height: cellH)
-            IconGenerator.fill(cg, rect, dark ? darkPaper : lightPaper)
-            IconGenerator.put(IconGenerator.launchSeal(scale: scale, dark: dark), in: rect, cg)
-        }
-        return cg.makeImage()!
-    }
-
-    /// 三个图标并排（512），各附缩到 120 和 60 并套上 iOS 圆角的样子。
+    /// 三种图标（浅、深、单色），各带 120、60、40 px 的小样；用连续曲率的圆角裁一下，接近桌面上的样子。
     static func icons() -> CGImage {
-        let w = 3 * 740, h = 600
-        let cg = IconGenerator.context(w, h, opaque: true)
-        IconGenerator.fill(cg, CGRect(x: 0, y: 0, width: w, height: h), 0xE9E6E1)
+        let cg = IconGenerator.context(1500, 560, opaque: true)
+        IconGenerator.fill(cg, CGRect(x: 0, y: 0, width: 1500, height: 560), 0x8E9AA8)
         for (i, palette) in [MarkPalette.light, .dark, .tinted].enumerated() {
-            let icon = IconGenerator.icon(size: 1024, palette: palette)
-            let x = CGFloat(i * 740) + 20
-            IconGenerator.put(icon, in: CGRect(x: x, y: 20, width: 512, height: 512), cg)
-            for (j, size) in [CGFloat(120), 60].enumerated() {
-                let rect = CGRect(x: x + 532, y: 20 + CGFloat(j) * 150, width: size, height: size)
+            let image = IconGenerator.icon(size: 1024, palette: palette)
+            var x = 40 + CGFloat(i) * 490
+            for (side, y) in [(CGFloat(360), CGFloat(40)), (120, 420), (60, 420), (40, 420)] {
+                let rect = CGRect(x: side == 360 ? x : x, y: y, width: side, height: side)
                 cg.saveGState()
-                cg.addPath(CGPath(roundedRect: rect, cornerWidth: size * 0.2237, cornerHeight: size * 0.2237, transform: nil))
+                cg.addPath(squircle(rect))
                 cg.clip()
-                IconGenerator.put(icon, in: rect, cg)
+                IconGenerator.put(image, in: rect, cg)
                 cg.restoreGState()
+                if side != 360 { x += side + 20 }
             }
-            IconGenerator.label(["light", "dark", "tinted"][i], at: CGPoint(x: x, y: 570), size: 18, in: cg)
         }
         return cg.makeImage()!
     }
 
-    static func timing() {
-        for pixels in [96, 256, 512, 1024] {
-            let start = Date()
-            _ = SealInk.impression(pixels: pixels, style: .init(), scale: 3)
-            print("印蜕 \(pixels) px：\(Int(Date().timeIntervalSince(start) * 1000)) ms（macOS -O）")
+    /// App 里的印：原印、四个预设印面、日期印，浅色纸和深色纸，从 96 到 20 pt（@3x）。
+    static func seals() -> CGImage {
+        let cg = IconGenerator.context(1500, 1080, opaque: true)
+        for (row, tone) in [SealInk.Tone.light, .dark].enumerated() {
+            let top = CGFloat(row) * 540
+            IconGenerator.fill(cg, CGRect(x: 0, y: top, width: 1500, height: 540), row == 0 ? 0xFFFCF6 : 0x10111D)
+            var x: CGFloat = 40
+            for points in [CGFloat(96), 64, 30, 22] {
+                let pixels = Int(points * 3)
+                if let image = SealInk.impression(pixels: pixels, style: .init(tone: tone)) {
+                    IconGenerator.put(image, in: CGRect(x: x, y: top + 40, width: CGFloat(pixels), height: CGFloat(pixels)), cg)
+                }
+                x += CGFloat(pixels) + 30
+            }
+            x = 40
+            for face in SealFace.presets.dropFirst() + [SealFace(text: "KC"), SealFace(text: "照片日記", cut: .red)] {
+                if let image = SealInk.impression(pixels: 150, style: .init(tone: tone, face: face)) {
+                    IconGenerator.put(image, in: CGRect(x: x, y: top + 360, width: 150, height: 150), cg)
+                }
+                x += 180
+            }
+            for text in ["7", "24"] {
+                if let image = SealInk.dateStamp(pixels: 102, text: text, style: .init(tone: tone)) {
+                    IconGenerator.put(image, in: CGRect(x: x, y: top + 384, width: 102, height: 102), cg)
+                }
+                x += 130
+            }
         }
+        return cg.makeImage()!
+    }
+
+    static func squircle(_ rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        for i in 0...240 {
+            let t = Double(i) / 240 * 2 * .pi, c = cos(t), s = sin(t)
+            let x = pow(abs(c), 0.4) * (c < 0 ? -1 : 1), y = pow(abs(s), 0.4) * (s < 0 ? -1 : 1)
+            let point = CGPoint(x: rect.midX + CGFloat(x) * rect.width / 2, y: rect.midY + CGFloat(y) * rect.height / 2)
+            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
     }
 }

@@ -5,14 +5,14 @@ struct RootView: View {
     @Environment(DiaryStore.self) private var store
     /// 只在冷启动时出现一次；切换语言重建界面时不再出现。
     @State private var splash = !LaunchSplash.finished
-    /// 开屏整屏盖着的时候底下不挂界面（第一次：盖章前；每天：石头抬走前）。
+    /// 开屏整屏盖着的时候底下不挂界面，印按下去那一拍才挂。
     @State private var covered = !LaunchSplash.finished && LaunchSplash.coversAtStart
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     var body: some View {
         ZStack {
-            // 开屏盖着时不挂载底层界面：首次盖章前旁白和键盘都只能操作印章；每天启动时日记界面第一次画要占主线程半秒，
-            // 挂早了石头那一拍就卡住，等石头抬走再挂，正好落在只剩印的停顿里。索引照常在后台加载。
+            // 开屏盖着时不挂载底层界面：日记界面第一次画要占主线程半秒，挂早了开屏那一下就卡住，
+            // 等印按下去再挂，正好落在那一拍的停顿里。索引照常在后台加载。
             if !covered {
                 Group {
                     if store.canRead {
@@ -33,7 +33,7 @@ struct RootView: View {
                 }
             }
         }
-        // 全 App 的“記”印用设置里选的印面（设置 → 印章），改了立刻换。
+        // 全 App 的印用设置里选的印面（设置 → 印章），改了立刻换。
         .sealFaceFromSettings()
     }
 }

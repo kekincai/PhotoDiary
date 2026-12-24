@@ -3,7 +3,7 @@ import Testing
 import SwiftUI
 @testable import PhotoDiary
 
-/// App 里的印章落在哪：详情页“今天写的”那一段、“这周”每天的日期印、分享图的落款。
+/// App 里的印章落在哪：详情页“今天写的”那一段、分享图的落款。
 @MainActor
 struct SealPlacesTests {
     let today = DayStamp(year: 2026, month: 12, day: 18)!
@@ -50,27 +50,9 @@ struct SealPlacesTests {
         #expect(SealPlaces.todaySegment(in: segments(caption), today: today) == 0)
     }
 
-    // MARK: 这周的日期印
-
-    @Test func weekStampIsStableAndVariesByDay() {
-        #expect(SealPlaces.stamp(for: today) == SealPlaces.stamp(for: DayStamp(year: 2026, month: 12, day: 18)!))
-        var day = DayStamp(year: 2026, month: 12, day: 14)!
-        var looks: [SealPlaces.Stamp] = []
-        for _ in 0..<7 {
-            looks.append(SealPlaces.stamp(for: day))
-            day = DayStamp(Calendar.diary.date(byAdding: .day, value: 1, to: day.date)!)
-        }
-        #expect(Set(looks.map(\.seed)).count == 7, "一周七天的种子各不相同")
-        #expect(Set(looks.map(\.degrees)).count >= 4, "角度略有不同")
-        for look in looks {
-            #expect((-6...6).contains(look.degrees))
-            #expect((0.8...0.95).contains(look.pressure))
-        }
-    }
-
     // MARK: 分享图的落款
 
-    /// 分享图用 `ImageRenderer` 同步导出：右下角落款的印必须真的画进图里（不是等后台生成的空白）。
+    /// 分享图用 `ImageRenderer` 同步导出：右下角落款的印必须真的画进图里。
     @Test func shareCardExportContainsTheSeal() async throws {
         let entry = DiaryEntry(id: "seal-share", caption: "晚霞烧了半边天。\n— 2026.12.18", keywords: [],
                                creationDate: today.date, latitude: nil, longitude: nil, mediaKind: .photo,
@@ -79,13 +61,12 @@ struct SealPlacesTests {
             UIColor.systemTeal.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
         }
-        await SharePaper.Signature.prepare(scale: SharePaper.scale, face: .original)
         let renderer = ImageRenderer(content: ShareCard(entry: entry, photo: photo))
         renderer.scale = SharePaper.scale
         renderer.proposedSize = ProposedViewSize(width: SharePaper.width, height: nil)
         let image = try #require(renderer.cgImage)
         let s = SharePaper.scale, side = SharePaper.Signature.width, margin = SharePaper.margin
-        // 落款的印骑在日期末尾、右边贴着相纸的边距，上下比日期那一行略出一点。
+        // 落款的印跟在日期后面、右边贴着相纸的边距。
         let corner = CGRect(x: (SharePaper.width - margin - side) * s, y: CGFloat(image.height) - (margin + side + 4) * s,
                             width: side * s, height: (side + 8) * s)
         #expect(try Self.vermilionShare(image, in: corner) > 0.25, "分享图右下角没有印")

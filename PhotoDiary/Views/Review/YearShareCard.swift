@@ -83,7 +83,6 @@ nonisolated struct SharedYear: Transferable, Sendable {
             }
         }
         let face = SealPreference.current
-        await SharePaper.Signature.prepare(scale: SharePaper.scale, face: face)
         let renderer = ImageRenderer(content: card.frame(width: SharePaper.width)
             .environment(\.brand, brand)
             .environment(\.sealFace, face))

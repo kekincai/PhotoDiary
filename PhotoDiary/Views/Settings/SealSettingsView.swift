@@ -2,7 +2,7 @@ import SealKit
 import SwiftUI
 import UIKit
 
-/// 设置 → 印章：换印面（石头上刻的东西）。印泥、盖法、位置都不变，见 docs/seal-design.md“印章可以换”。
+/// 设置 → 印章：换印面（印上的字）。颜色、位置都不变，见 docs/seal-design.md“印面可以换”。
 /// 最上面一张纸上是当前的印，点它再盖一次；下面一排预设和“自己的字”。改了立刻存、立刻生效，没有“保存”。
 struct SealSettingsView: View {
     @Environment(\.sealFace) private var face
@@ -21,10 +21,6 @@ struct SealSettingsView: View {
     @State private var editing = false
     /// 键盘上方还剩多高（这一页可见的高度）。
     @State private var visibleHeight: CGFloat = 0
-    /// “自己的字”那一格的印已经画好了（印面和配色）：画好之前保持虚线框，不空着。
-    @State private var tileReady: TileKey?
-    /// 最上面那枚：每盖一次换一个种子。
-    @State private var seed: UInt32 = SealInk.Style().seed
     @State private var lifted = false
     @State private var landed = 0
 
@@ -92,31 +88,19 @@ struct SealSettingsView: View {
             guard !Task.isCancelled else { return }
             carve()
         }
-        // “自己的字”那一格：先在后台画好，再从虚线框换成印。
-        .task(id: TileKey(face: face, tone: tone)) {
-            guard faceIsCustom else { return }
-            let key = TileKey(face: face, tone: tone)
-            await SealMark.prepare(width: Self.presetSide, scale: displayScale, style: SealInk.Style(tone: tone, face: face))
-            guard !Task.isCancelled else { return }
-            tileReady = key
-        }
     }
 
     private enum Anchor: Hashable { case paper }
 
-    private struct TileKey: Hashable {
-        let face: SealFace
-        let tone: SealInk.Tone
-    }
 
     // MARK: 当前的印
 
-    /// 点它再盖一次：换个种子，先在后台画好，再从 1.25 倍、透明落到 1 倍（同详情页落印），落定中等触感。
+    /// 点它再盖一次：从 1.25 倍、透明落到 1 倍（同详情页落印），落定中等触感。
     /// 打字时印缩小：按 120 pt 画好的图直接缩放，不重画，不会空一下。
     private var bigSeal: some View {
         let shrink = layout.sealSide / Self.bigSide
         return Button(action: restamp) {
-            SealMark(width: Self.bigSide, style: SealInk.Style(seed: seed, tone: tone))
+            SealMark(width: Self.bigSide, style: SealInk.Style(tone: tone))
                 .scaleEffect(lifted && !reduceMotion ? 1.25 : 1)
                 .opacity(lifted ? 0 : 1)
                 .frame(width: Self.bigSide * 1.2, height: Self.bigSide * 1.2)
@@ -131,13 +115,8 @@ struct SealSettingsView: View {
     }
 
     private func restamp() {
-        let next = UInt32.random(in: 1...UInt32.max)
-        let style = SealInk.Style(seed: next, tone: tone)
-        let scale = displayScale, current = face
         Task {
-            await SealMark.prepare(width: Self.bigSide, scale: scale, style: style, face: current)
             lifted = true
-            seed = next
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeIn(duration: 0.16)) {
                 lifted = false
             } completion: {
@@ -148,7 +127,7 @@ struct SealSettingsView: View {
 
     // MARK: 预设
 
-    /// 一排预设（56 pt 的印蜕），最后一格是“自己的字”。选中的那格下面一个主题色小圆点。
+    /// 一排预设（56 pt 的印），最后一格是“自己的字”。选中的那格下面一个主题色小圆点。
     /// 一行放得下就排开（间距 10–20 pt，左右留白相等），放不下（小屏、以后预设多了）才横向滚动。
     private var presets: some View {
         ViewThatFits(in: .horizontal) {
@@ -204,9 +183,9 @@ struct SealSettingsView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// “自己的字”：已经刻了（而且画好了）就是那枚印；还没刻、或者还在画，是一个空的印框加“+”。
+    /// “自己的字”：已经刻了就是那枚印；还没刻是一个空的印框加“+”。
     @ViewBuilder private var customTile: some View {
-        if faceIsCustom, tileReady == TileKey(face: face, tone: tone) {
+        if faceIsCustom {
             SealMark(width: Self.presetSide, style: SealInk.Style(tone: tone, face: face))
         } else {
             RoundedRectangle(cornerRadius: Self.presetSide * SealFace.corner, style: .continuous)

@@ -17,8 +17,8 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     DEVELOPMENT_TEAM: B82CAW4M9Y
 targets:
-  # 画印蜕的纯计算（逐像素：SealInk、印面 SealFace、“記”的矢量 Mark）。单独成静态库，Debug 也按 -O 编：
-  # 不开优化要慢四十倍（384 px 一枚 1.2 秒），用 Xcode 装 Debug 包的人开屏的印迟迟不出。别搬回 App 目标，见 docs/seal-design.md。
+  # 画印的纯计算（SealInk、印面 SealFace、篆书“本”的矢量 Mark）。单独成静态库，图标脚本和各个目标共用，Debug 也按 -O 编：
+  # 印在主线程上同步画。别搬回 App 目标，见 docs/seal-design.md。
   # 每个平台一个目标（SealKit_iOS、SealKit_watchOS），模块名都是 SealKit。静态库不嵌入、不签名。
   SealKit:
     type: library.static

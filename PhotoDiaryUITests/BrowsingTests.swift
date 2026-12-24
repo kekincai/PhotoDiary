@@ -295,53 +295,33 @@ final class BrowsingTests: DiaryUITestCase {
     }
 }
 
-/// 用真实开屏（不带 -uiTesting）：第一次打开放完故事，按住石头再松手才进入；任何地方按下都算；盖过以后冷启动不再要求盖章。
-final class LaunchSealTests: XCTestCase {
+/// 用真实开屏（不带 -uiTesting）：正中一枚印，日记读好了自己离开，不用人点；每次冷启动都一样。
+final class LaunchSplashTests: XCTestCase {
     private let language = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
 
     @MainActor private func destination(in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label IN %@", ["日记", "允许访问照片", "前往“设置”允许访问照片"])).firstMatch
     }
 
-    /// 第一次打开，等到可以盖章：故事放完、石头落到落印处。转场后的点击可能被吞，等到能点再点。
-    @MainActor private func launchFirstTime(_ app: XCUIApplication) -> XCUIElement {
-        app.launchArguments = language + ["-launch.seal.storySeen", "NO"]
-        app.launch()
-        let entry = app.buttons["launch-enter"]
-        XCTAssertTrue(entry.waitForExistence(timeout: 12), "第一次打开没有等盖章")
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: entry)
-        XCTAssertEqual(XCTWaiter().wait(for: [hittable], timeout: 5), .completed, "石头的位置点不到")
-        return entry
-    }
-
-    @MainActor func testPressAndReleaseTheSealOpensTheFirstLaunch() {
+    @MainActor func testSplashLeavesByItself() {
         let app = XCUIApplication()
-        let entry = launchFirstTime(app)
-        XCTAssertEqual(entry.label, "盖章，进入日记", "石头位置的按钮给旁白的标签")
-        XCTAssertTrue(app.staticTexts["按下盖章"].exists, "画下面没有“按下盖章”")
-        XCTAssertGreaterThanOrEqual(entry.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(entry.frame.height, 44)
-        XCTAssertFalse(destination(in: app).exists, "没盖章就挂上了底下的界面")
-
-        // 按住再松手：石头按在纸上，松手掀起，留下印，进入 App。
-        entry.press(forDuration: 0.6)
-        XCTAssertTrue(destination(in: app).waitForExistence(timeout: 12), "盖章后没有进入日记或权限页")
-        XCTAssertFalse(entry.exists)
-
-        // 盖过一次，再冷启动不再要求盖章。
-        app.terminate()
         app.launchArguments = language
         app.launch()
-        XCTAssertTrue(destination(in: app).waitForExistence(timeout: 12))
-        XCTAssertFalse(app.buttons["launch-enter"].exists)
+        XCTAssertTrue(destination(in: app).waitForExistence(timeout: 12), "开屏没有自己离开")
+        XCTAssertEqual(app.state, .runningForeground)
+
+        // 再冷启动一次，一样。
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(destination(in: app).waitForExistence(timeout: 12), "第二次打开开屏没有离开")
     }
 
-    @MainActor func testPressingAnywhereStamps() {
+    /// 开屏盖着的时候底下的界面点不到、旁白也读不到；离开以后才能用。
+    @MainActor func testSplashCoversTheAppWhileItStays() {
         let app = XCUIApplication()
-        let entry = launchFirstTime(app)
-        // 石头只是提示：在画上（离石头很远的地方）按一下也算盖章。
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).press(forDuration: 0.2)
-        XCTAssertTrue(destination(in: app).waitForExistence(timeout: 12), "在空白处按下没有盖章进入")
-        XCTAssertFalse(entry.exists)
+        app.launchArguments = language + ["-holdSplash"]
+        app.launch()
+        XCTAssertFalse(destination(in: app).waitForExistence(timeout: 2), "开屏还在，底下的界面就露出来了")
+        XCTAssertTrue(destination(in: app).waitForExistence(timeout: 15), "停够了时间开屏没有离开")
     }
 }
