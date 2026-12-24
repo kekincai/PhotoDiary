@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 搜索的“选择日期”：和日记的日历同一套样子（星期行吸顶、写过的日子铺照片、今天是主题色圆），
+/// 搜索的“选择日期”：星期行吸顶、写过的日子铺照片、今天是主题色圆；
 /// 点一天是起点，再点一天是终点，第三下重新开始。只列写过日记的月份和本月。
 struct DateRangeCalendar: View {
     /// 完成时交回起止日期（只选一天时两个相同）。
@@ -31,7 +31,7 @@ struct DateRangeCalendar: View {
                         }
                     } header: {
                         // 星期行一直贴在导航栏下面：纸色往上铺满，滚过去的日子不在导航栏里糊着透出来。
-                        WeekdayHeader()
+                        WeekdayHeader(columns: .plain)
                             .background { Color.canvas.padding(.top, -400) }
                     }
                 }
@@ -44,7 +44,6 @@ struct DateRangeCalendar: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消", glyph: "xmark") { dismiss() }
-                        .tint(Color.ink)
                 }
                 ToolbarItem(placement: .principal) {
                     Text(title)
@@ -54,7 +53,7 @@ struct DateRangeCalendar: View {
                         .animation(.snappy, value: title)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成", glyph: "checkmark") {
+                    Button("完成", glyph: "checkmark", color: start == nil ? Color(.tertiaryLabel) : .ink) {
                         guard let start else { return }
                         onDone(start, end ?? start)
                         dismiss()
@@ -85,7 +84,7 @@ struct DateRangeCalendar: View {
     }
 }
 
-/// 一个月的格子，尺寸、圆角、字号和日记的日历（MonthGrid）一致；选中的范围铺一层主题色。
+/// 一个月的格子。选中的范围只有一套画法：起止是主题色的实心圆，中间是主题色 0.15 的带子，空格子和照片上都一样。
 private struct RangeMonthGrid: View {
     let firstDay: Date
     let today: DayStamp
@@ -139,49 +138,102 @@ private struct RangeMonthGrid: View {
             .overlay {
                 if let first {
                     AssetImage(id: first.id)
-                        .overlay { if selected { brand.opacity(endpoint ? 0.45 : 0.3) } }
-                        // 左上角压一层暗，白色日期在亮天空上也看得清（和日记的日历一样）。
                         .overlay {
-                            LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .topLeading, endPoint: .center)
-                                .allowsHitTesting(false)
+                            // 左上角压一层暗，白色日期在亮天空上也看得清（和日记的日历一样）。
+                            if !selected {
+                                LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .topLeading, endPoint: .center)
+                                    .allowsHitTesting(false)
+                            }
                         }
-                } else if endpoint {
-                    brand
-                } else if selected {
-                    brand.opacity(0.15)
-                }
-            }
-            .clipShape(shape)
-            .overlay(alignment: first == nil ? .center : .topLeading) {
-                if first != nil {
-                    Text("\(day.day)")
-                        .font(.caption.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.55), radius: 4)
-                        .padding(.leading, 4)
-                        .padding(.top, 4)
-                } else if day == today && !selected {
-                    Text("\(day.day)")
-                        .font(.body.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(brand, in: .circle)
-                } else {
-                    Text("\(day.day)")
-                        .font(.body.weight(endpoint ? .semibold : .regular).monospacedDigit()).fontDesign(.rounded)
-                        .foregroundStyle(endpoint ? .white : (day > today ? Color(.tertiaryLabel) : Color.inkSecondary))
-                        .fixedSize()
+                        .clipShape(shape)
+                        .overlay { shape.strokeBorder(Color.photoRim, lineWidth: 0.5) }
                 }
             }
             .overlay {
-                if first != nil {
-                    if endpoint {
-                        shape.strokeBorder(brand, lineWidth: 2.5)
-                    } else {
-                        shape.strokeBorder(Color.photoRim, lineWidth: 0.5)
-                    }
+                if let band = RangeBand(day: day, start: start, end: end) {
+                    let ribbon = RangeBandShape(band: band)
+                    // 照片上先垫一层纸色：带子在照片上和空格子上是同一个颜色，墨色的数字也读得清。
+                    if first != nil { ribbon.fill(Color.canvas.opacity(0.75)) }
+                    ribbon.fill(brand.opacity(0.15))
                 }
             }
+            .overlay {
+                if endpoint { Circle().fill(brand).frame(width: RangeBand.height, height: RangeBand.height) }
+            }
+            .overlay(alignment: first == nil || selected ? .center : .topLeading) { number(day, onPhoto: first != nil) }
             .contentShape(shape)
+    }
+
+    @ViewBuilder private func number(_ day: DayStamp, onPhoto: Bool) -> some View {
+        let text = Text("\(day.day)")
+        if inRange(day) {
+            let endpoint = isEndpoint(day)
+            text.font(.body.weight(endpoint ? .semibold : .medium).monospacedDigit()).fontDesign(.rounded)
+                .foregroundStyle(endpoint ? .white : Color.ink)
+                .fixedSize()
+        } else if onPhoto {
+            text.font(.caption.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.55), radius: 4)
+                .padding(.leading, 4)
+                .padding(.top, 4)
+        } else if day == today {
+            text.font(.body.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(brand, in: .circle)
+        } else {
+            text.font(.body.monospacedDigit()).fontDesign(.rounded)
+                .foregroundStyle(day > today ? Color(.tertiaryLabel) : Color.inkSecondary)
+                .fixedSize()
+        }
+    }
+}
+
+/// 选中的范围在一天的格子里那一截带子：两头各伸到哪。同一行里一格接一格连成一条，换行、换月时收成圆头。
+nonisolated struct RangeBand: Equatable {
+    enum Reach {
+        /// 停在起点、终点的圆里。
+        case none
+        /// 到格子边上收成圆头。
+        case cap
+        /// 伸进格子之间的缝，和旁边那格接上。
+        case join
+    }
+
+    let leading: Reach
+    let trailing: Reach
+
+    static let height: CGFloat = 34
+
+    /// 不在范围里、只选了一天时没有带子。
+    init?(day: DayStamp, start: DayStamp?, end: DayStamp?, calendar: Calendar = .diary) {
+        guard let start, let end, start < end, day >= start, day <= end else { return nil }
+        let column = calendar.leadingBlanks(before: day.date)
+        let length = calendar.range(of: .day, in: .month, for: day.date)?.count ?? 31
+        let edge: Reach = day == start || day == end ? .none : .cap
+        leading = day > start && column > 0 && day.day > 1 ? .join : edge
+        trailing = day < end && column < 6 && day.day < length ? .join : edge
+    }
+}
+
+private nonisolated struct RangeBandShape: Shape {
+    let band: RangeBand
+
+    func path(in rect: CGRect) -> Path {
+        /// 格子之间的缝是 2，各伸一半。
+        let overlap: CGFloat = 1, round = RangeBand.height / 2
+        func reach(_ side: RangeBand.Reach, _ edge: CGFloat, outward: CGFloat) -> CGFloat {
+            switch side {
+            case .none: rect.midX
+            case .cap: edge
+            case .join: edge + outward * overlap
+            }
+        }
+        let left = reach(band.leading, rect.minX, outward: -1), right = reach(band.trailing, rect.maxX, outward: 1)
+        guard right > left else { return Path() }
+        let head = band.leading == .cap ? round : 0, tail = band.trailing == .cap ? round : 0
+        return UnevenRoundedRectangle(topLeadingRadius: head, bottomLeadingRadius: head, bottomTrailingRadius: tail, topTrailingRadius: tail)
+            .path(in: CGRect(x: left, y: rect.midY - round, width: right - left, height: RangeBand.height))
     }
 }

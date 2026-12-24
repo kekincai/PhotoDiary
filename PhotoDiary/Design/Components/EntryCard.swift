@@ -60,9 +60,8 @@ struct EntryCard: View {
 
     @ViewBuilder private var dateStamp: some View {
         let day = Text("\(entry.day.day)")
-            .font(.diary(26, bold: true, relativeTo: .title2))
+            .font(.numeral(26, weight: .semibold, relativeTo: .title2).monospacedDigit())
             .foregroundStyle(Color.ink)
-            .monospacedDigit()
         let weekday = Text(DiaryDates.weekday(entry.displayDate))
             .font(.caption2.weight(.semibold))
             .foregroundStyle(Color.meta)
@@ -114,10 +113,11 @@ struct EntryCard: View {
     }
 
     /// 10月30日 · 杉并区（星期在左栏）。标签页、地点页里几年的日记排在一起：不是今年的带上年份。
-    private var metaLine: String {
-        [DiaryDates.dated(entry.day), entry.placeName]
-            .compactMap { $0 }
-            .joined(separator: " · ")
+    /// 日期用圆体，地点还是系统字体。
+    private var metaLine: AttributedString {
+        var date = AttributedString(DiaryDates.dated(entry.day))
+        date.font = .system(.caption, design: .rounded, weight: .semibold).monospacedDigit()
+        return date + AttributedString(entry.placeName.map { " · \($0)" } ?? "")
     }
 }
 
@@ -149,8 +149,7 @@ struct EntryRow: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(Color.meta)
                     Text("\(entry.day.day)")
-                        .font(.diary(23, bold: true, relativeTo: .title3))
-                        .monospacedDigit()
+                        .font(.numeral(23, weight: .semibold, relativeTo: .title3).monospacedDigit())
                         .foregroundStyle(Color.ink)
                 }
                 .frame(minWidth: 36)

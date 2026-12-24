@@ -40,10 +40,20 @@ final class Host {
         return found
     }
 
+    /// 窗口里的导航栈。
+    var navigation: UINavigationController? {
+        func find(_ controller: UIViewController?) -> UINavigationController? {
+            guard let controller else { return nil }
+            return controller as? UINavigationController ?? controller.children.lazy.compactMap(find).first
+        }
+        return find(window.rootViewController)
+    }
+
     /// 安全区的正中：Duo 右边有侧栏，不等于屏幕正中。
     var safeMidX: CGFloat { window.safeAreaLayoutGuide.layoutFrame.midX }
 
-    func shot() -> Shot { Shot(window: window) }
+    /// `settled` 为假时截此刻屏幕上的样子（转场走到一半也照实截），不等界面更新完。
+    func shot(settled: Bool = true) -> Shot { Shot(window: window, settled: settled) }
 }
 
 @MainActor
@@ -59,12 +69,12 @@ struct Shot {
         host.close()
     }
 
-    init(window: UIWindow) {
+    init(window: UIWindow, settled: Bool = true) {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
         format.preferredRange = .standard
         let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: settled)
         }.cgImage!
         bytes = (try? SealInkTests.pixels(image)) ?? []
         width = image.width
@@ -107,5 +117,37 @@ struct Shot {
         var out = (r: 255, g: 255, b: 255)
         each(in: rect) { _, _, r, g, b in if r + g + b < out.r + out.g + out.b { out = (r, g, b) } }
         return out
+    }
+
+    /// 这一块里最亮和最暗的像素的对比度（WCAG 的算法，1 到 21）：图标和它的底分不分得开。
+    func contrast(in rect: CGRect) -> Double {
+        func linear(_ v: Int) -> Double {
+            let c = Double(v) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        var low = 1.0, high = 0.0
+        each(in: rect) { _, _, r, g, b in
+            let l = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+            low = min(low, l)
+            high = max(high, l)
+        }
+        return (high + 0.05) / (low + 0.05)
+    }
+
+    /// 一行行的字：每行里每一簇的水平中心。隔开 12 点以上的算两簇。
+    func textRows(in rect: CGRect) -> [[CGFloat]] {
+        let ink = pixels(in: rect) { r, g, b in r + g + b < 640 }
+        func runs(_ values: Set<Int>, gap: Int) -> [ClosedRange<Int>] {
+            var out: [ClosedRange<Int>] = []
+            for v in values.sorted() {
+                if let last = out.last, v - last.upperBound <= gap { out[out.count - 1] = last.lowerBound...v } else { out.append(v...v) }
+            }
+            return out
+        }
+        let points = ink.map { (x: $0 % width, y: $0 / width) }
+        return runs(Set(points.map(\.y)), gap: Int(2 * scale)).map { row in
+            runs(Set(points.filter { row.contains($0.y) }.map(\.x)), gap: Int(12 * scale))
+                .map { CGFloat($0.lowerBound + $0.upperBound + 1) / 2 / scale }
+        }
     }
 }

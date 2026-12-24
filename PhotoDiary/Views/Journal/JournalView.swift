@@ -227,7 +227,7 @@ struct JournalView: View {
         } label: {
             GlyphIcon("更多选项", "more")
         }
-        // 导航栏上的图标用墨色，不跟主题色（主题色留给“+”和选中的标签页）。
+        // 菜单里的图标跟着 tint 走：用墨色，不跟主题色（主题色留给“+”和选中的标签页）。
         .tint(Color.ink)
     }
 }

@@ -147,7 +147,7 @@ private struct Routes: ViewModifier {
             Group {
                 switch route {
                 case .entry(let id): EntryDetailView(id: id)
-                case .tag(let name): TagEntriesView(tag: name)
+                case .tag(let name, let zooms): TagEntriesView(tag: name, zooms: zooms)
                 case .tags: TagsView()
                 case .day(let day): DayEntriesView(day: day)
                 case .place(let name): PlaceEntriesView(place: name)
@@ -167,7 +167,7 @@ struct WideAddButton: ToolbarContent {
     var body: some ToolbarContent {
         if wide {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("从照片写日记", glyph: "plus") { router.showAddFromPhotos = true }
+                Button("从照片写日记", glyph: "plus", color: .white) { router.showAddFromPhotos = true }
                     .buttonStyle(.glassProminent)
                     .tint(brand)
             }

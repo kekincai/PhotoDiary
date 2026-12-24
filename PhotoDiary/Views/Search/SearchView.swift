@@ -16,6 +16,16 @@ struct SearchView: View {
             case .custom: String(localized: "选择日期", bundle: .app, locale: .app)
             }
         }
+
+        /// 时间块左上角的图标。
+        var glyph: String {
+            switch self {
+            case .any, .month: "calendar"
+            case .year: "review"
+            case .onThisDay: "onthisday"
+            case .custom: "calendar.plus"
+            }
+        }
     }
 
     @Environment(DiaryStore.self) private var store
@@ -32,8 +42,10 @@ struct SearchView: View {
     @State private var customFrom = Calendar.diary.date(byAdding: .month, value: -3, to: .now) ?? .now
     @State private var customTo = Date.now
     @State private var showCustom = false
+    /// 在日历里点了几次“完成”：改已有的范围时筛选的个数没变，触感靠它。
+    @State private var pickedRanges = 0
     /// 有筛选条件时往下拉：拉过这个距离松手就清掉所有条件。
-    /// 下拉了多少。放在单独的对象里、只有光圈读它：放在 @State 里的话每一帧都要重算整页（含全部搜索结果）。
+    /// 下拉了多少。放在单独的对象里、只有镜子读它：放在 @State 里的话每一帧都要重算整页（含全部搜索结果）。
     @State private var pull = PullAmount()
     @State private var armed = false
     @State private var phase: ScrollPhase = .idle
@@ -80,7 +92,7 @@ struct SearchView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .scrollDismissesKeyboard(.immediately)
-        // 有筛选条件时，往下拉到底再松手就清掉：一枚光圈随着下拉收拢，拉够了合上、变成主题色。
+        // 有筛选条件时，往下拉到底再松手就清掉：一面镜子里的富士随着下拉沉下去，拉够了镜面变成主题色。
         .onScrollGeometryChange(for: CGFloat.self) { geo in
             max(0, -(geo.contentOffset.y + geo.contentInsets.top))
         } action: { _, amount in
@@ -139,12 +151,13 @@ struct SearchView: View {
             guard !Task.isCancelled, text == trimmed else { return }
             withAnimation(.snappy) { intent = result }
         }
-        .sensoryFeedback(.selection, trigger: [tags.count, place == nil ? 0 : 1, range == .any ? 0 : 1])
+        .sensoryFeedback(.selection, trigger: [tags.count, place == nil ? 0 : 1, range == .any ? 0 : 1, pickedRanges])
         .sheet(isPresented: $showCustom) {
             DateRangeCalendar(initial: range == .custom ? (DayStamp(customFrom), DayStamp(customTo)) : nil) { from, to in
                 customFrom = from.date
                 customTo = to.date
                 range = .custom
+                pickedRanges += 1
             }
         }
     }
@@ -248,7 +261,7 @@ struct SearchView: View {
     }
 
     /// 时间范围也用照片表示，和地点卡片一样压白字。
-    /// “选择日期”同样是一块照片，标题前多一个日历符号。
+    /// 每块左上角一个小图标。
     private func timeTile(_ option: Range, count: Int, cover: String?) -> some View {
         let shape = RoundedRectangle(cornerRadius: Metrics.Radius.card, style: .continuous)
         return (cover == nil ? Color.paperCard : Color.tile)
@@ -261,23 +274,19 @@ struct SearchView: View {
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
-                        if option == .custom {
-                            Image("glyph.calendar").font(.subheadline.weight(.semibold))
-                        }
-                        Text(option.title)
-                            .font(.callout.weight(.semibold))
-                            .lineLimit(1)
-                    }
+                    Text(option.title)
+                        .font(.callout.weight(.semibold))
+                        .lineLimit(1)
                     if count > 0 {
                         Text("\(count) 篇")
-                            .font(.caption.weight(.medium))
+                            .font(.caption.weight(.medium).monospacedDigit()).fontDesign(.rounded)
                             .opacity(0.85)
                     }
                 }
                 .foregroundStyle(cover == nil ? Color.ink : .white)
                 .padding(12)
             }
+            .overlay(alignment: .topLeading) { TileGlyph(name: option.glyph, size: 16, onPhoto: cover != nil) }
             .clipShape(shape)
             .overlay {
                 shape.strokeBorder(cover == nil ? Color.rim : .white.opacity(0.16), lineWidth: 0.5)
@@ -324,13 +333,14 @@ struct SearchView: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     Text("\(item.count) 篇")
-                        .font(.caption.weight(.medium))
+                        .font(.caption.weight(.medium).monospacedDigit()).fontDesign(.rounded)
                         .opacity(0.85)
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
             }
+            .overlay(alignment: .topLeading) { TileGlyph(name: "place", size: 14, onPhoto: true) }
             .clipShape(.rect(cornerRadius: Metrics.Radius.card, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Metrics.Radius.card, style: .continuous)
@@ -442,14 +452,20 @@ struct SearchView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(tags, id: \.self) { tag in
-                    FilterToken(label: "#\(tag)#", spoken: Spoken.tag(tag)) { tags.removeAll { $0 == tag } }
+                    FilterToken(label: "#\(tag)#", spoken: Spoken.tag(tag)) {
+                        withAnimation(.snappy) { tags.removeAll { $0 == tag } }
+                    }
                 }
                 if let place {
-                    FilterToken(label: place, spoken: Spoken.place(place), symbol: "glyph.place") { self.place = nil }
+                    FilterToken(label: place, spoken: Spoken.place(place), symbol: "glyph.place") {
+                        withAnimation(.snappy) { self.place = nil }
+                    }
                 }
                 if range != .any {
                     FilterToken(label: range == .custom ? customRangeTitle : range.title, symbol: "glyph.calendar",
-                                edit: { focused = false; showCustom = true }) { range = .any }
+                                edit: { focused = false; showCustom = true }) {
+                        withAnimation(.snappy) { range = .any }
+                    }
                 } else {
                     Button { focused = false; showCustom = true } label: {
                         Image("glyph.calendar.plus")
@@ -553,7 +569,7 @@ struct SearchView: View {
                         // 清除只清空文字，键盘保留，方便接着输入（系统搜索框的做法）。
                         Button { query = "" } label: {
                             Image("glyph.xmark.circle.fill")
-                                .foregroundStyle(Color(.tertiaryLabel))
+                                .foregroundStyle(Color.meta)
                                 .frame(width: 44, height: 44)
                                 .contentShape(.rect)
                         }
@@ -591,7 +607,7 @@ struct SearchView: View {
             return
         }
         focused = false
-        withAnimation(.snappy) {
+        withAnimation(.move) {
             query = ""
             intent = nil
             tags = []
@@ -733,42 +749,26 @@ private struct IntentToken: View {
     }
 }
 
-/// 下拉了多少（见 SearchView.pull）。
-@Observable
-private final class PullAmount {
-    var value: CGFloat = 0
-}
-
-/// 跟着下拉移动的光圈；只有它读下拉的距离。
-private struct PullToClearIndicator: View {
-    let pull: PullAmount
-    let threshold: CGFloat
-    let armed: Bool
+/// 时间块、地点卡片左上角的小图标：照片上是白的，底下压一层暗，亮天空上也看得清。
+private struct TileGlyph: View {
+    let name: String
+    let size: CGFloat
+    let onPhoto: Bool
 
     var body: some View {
-        PullToClear(progress: pull.value / threshold, armed: armed)
-            .offset(y: pull.value / 2 - 20)
-    }
-}
-
-/// 下拉清除筛选的提示：一枚光圈随着下拉慢慢收拢，拉够了“咔哒”合上、变成主题色；松手筛选条件就清掉了。
-private struct PullToClear: View {
-    let progress: CGFloat
-    let armed: Bool
-    @Environment(\.brand) private var brand
-
-    var body: some View {
-        let p = Double(min(max(progress, 0), 1))
-        // 拉的时候最多收到八成，合上那一下留给 armed，才有“关上”的动作。
-        let closure = armed ? 1 : p * 0.8
-        ZStack {
-            Aperture(closure: closure, color: .tile, seam: Color.ink.opacity(0.16))
-            Aperture(closure: closure, color: brand, seam: .white.opacity(0.4))
-                .opacity(armed ? 1 : 0)
-        }
-        .frame(width: 40, height: 40)
-        .scaleEffect(armed ? 1.12 : 0.55 + 0.45 * p)
-        .opacity(p)
-        .animation(.snappy(duration: 0.35), value: armed)
+        Image("glyph.\(name)")
+            .font(.system(size: size, weight: .semibold))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(onPhoto ? Color.white : Color.ink)
+            .shadow(color: .black.opacity(onPhoto ? 0.55 : 0), radius: 4)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background {
+                if onPhoto {
+                    LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .topLeading, endPoint: .center)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

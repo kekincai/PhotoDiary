@@ -98,31 +98,28 @@ extension Image {
 struct GlyphIcon: View {
     let title: LocalizedStringKey
     let glyph: String
-    /// 不给就由系统按按钮的样子上色（墨色）。压在主题色实心按钮上要给白色：自己画的符号系统不会反白。
-    let color: Color?
+    /// 导航栏上的图标用墨色；压在主题色实心按钮上要给白色。`.tint` 对自己画的符号不起作用，系统也不会反白：
+    /// 不上色的话一直是纯黑，深色下看不见。
+    let color: Color
 
-    init(_ title: LocalizedStringKey, _ glyph: String, color: Color? = nil) {
+    init(_ title: LocalizedStringKey, _ glyph: String, color: Color = .ink) {
         self.title = title
         self.glyph = glyph
         self.color = color
     }
 
     var body: some View {
-        Group {
-            if let color {
-                Image.bridged(glyph, large: true).renderingMode(.template).foregroundStyle(color)
-            } else {
-                Image.bridged(glyph, large: true)
-            }
-        }
-        .accessibilityLabel(Text(title))
+        Image.bridged(glyph, large: true)
+            .renderingMode(.template)
+            .foregroundStyle(color)
+            .accessibilityLabel(Text(title))
     }
 }
 
 extension Button where Label == GlyphIcon {
     /// 工具栏上只显示图标的按钮。
-    init(_ title: LocalizedStringKey, glyph: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
-        self.init(role: role, action: action) { GlyphIcon(title, glyph) }
+    init(_ title: LocalizedStringKey, glyph: String, color: Color = .ink, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { GlyphIcon(title, glyph, color: color) }
     }
 }
 

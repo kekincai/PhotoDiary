@@ -13,7 +13,7 @@ enum AppTab: Hashable, CaseIterable {
         }
     }
 
-    /// 标签栏图标。选中时用实心变体（系统标签栏的惯例）。
+    /// 标签栏图标。选中时还是同一个图标，只换颜色。
     var symbol: String {
         switch self {
         case .journal: "glyph.journal"
@@ -25,7 +25,8 @@ enum AppTab: Hashable, CaseIterable {
 
 enum Route: Hashable {
     case entry(String)
-    case tag(String)
+    /// `zooms`：从标签页点封面进来，封面放大成详情；别处（详情页的标签、回顾）没有对应的封面，照常推入。
+    case tag(String, zooms: Bool = false)
     case tags
     case day(DayStamp)
     case place(String)

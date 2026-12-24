@@ -274,7 +274,6 @@ struct EditorView: View {
             Button("取消", glyph: "xmark") {
                 if isDirty { confirmDiscard = true } else { close(saved: false) }
             }
-            .tint(Color.ink)
             // 确认挂在按钮上：从 ✕ 长出来，不在屏幕中间凭空弹出。
             .confirmationDialog("放弃这次修改？", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("放弃", role: .destructive) { close(saved: false) }
@@ -297,7 +296,7 @@ struct EditorView: View {
                 if saving {
                     InkSpinner(.small, color: .white)
                 } else {
-                    GlyphIcon("完成", "checkmark", color: canSave ? .white : nil)
+                    GlyphIcon("完成", "checkmark", color: canSave ? .white : Color(.tertiaryLabel))
                 }
             }
             .buttonStyle(.glassProminent)

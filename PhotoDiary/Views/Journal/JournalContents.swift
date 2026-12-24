@@ -170,11 +170,27 @@ struct MonthHeading: View {
 
 // MARK: 日历
 
+/// 月历的七列怎么排：星期行和格子用同一套，才对得齐。
+struct MonthColumns {
+    let spacing: CGFloat
+    /// 七列左右各留多少。
+    let inset: CGFloat
+
+    /// 日记日历的整版邮票：版面的边距加纸边。
+    static let sheet = MonthColumns(spacing: 0, inset: Metrics.page + 3)
+    /// 选日期的素格子。
+    static let plain = MonthColumns(spacing: 2, inset: 4)
+
+    var grid: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: spacing), count: 7) }
+}
+
 /// 星期行：吸顶，下方一条细线，所有月份共用。
 struct WeekdayHeader: View {
+    var columns = MonthColumns.sheet
+
     var body: some View {
         let names = DiaryDates.weekdaySymbols
-        HStack(spacing: 0) {
+        HStack(spacing: columns.spacing) {
             ForEach(Array(names.enumerated()), id: \.offset) { i, name in
                 Text(name)
                     .font(.caption.weight(.medium))
@@ -182,8 +198,7 @@ struct WeekdayHeader: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        // 和下面整版邮票的七列对齐（版面的边距加纸边）。
-        .padding(.horizontal, Metrics.page + 3)
+        .padding(.horizontal, columns.inset)
         .padding(.vertical, 8)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background(Color.canvas)
@@ -245,8 +260,6 @@ struct MonthFrame<Cell: View>: View {
     @ViewBuilder let cell: (DayStamp) -> Cell
     @Environment(DiaryStore.self) private var store
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
-
     var body: some View {
         let cal = Calendar.diary
         let leading = cal.leadingBlanks(before: firstDay)
@@ -259,7 +272,7 @@ struct MonthFrame<Cell: View>: View {
             MonthHeading(date: firstDay, count: total == 0 ? nil : total)
                 .padding(.horizontal, Metrics.text)
             if sheet {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
+                LazyVGrid(columns: MonthColumns.sheet.grid, spacing: MonthColumns.sheet.spacing) {
                     ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
                     ForEach(days, id: \.self) { day in cell(day) }
                 }
@@ -281,13 +294,13 @@ struct MonthFrame<Cell: View>: View {
                 .shadow(color: Color.ink.opacity(0.08), radius: 6, y: 2)
                 .padding(.horizontal, Metrics.page - 4)
             } else {
-            LazyVGrid(columns: columns, spacing: 2) {
+            LazyVGrid(columns: MonthColumns.plain.grid, spacing: MonthColumns.plain.spacing) {
                 ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
                 ForEach(days, id: \.self) { day in cell(day) }
             }
             // 七列的格子不能变宽：日期字号封顶，读不清的靠 VoiceOver 和大字查看。
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, MonthColumns.plain.inset)
             }
         }
     }

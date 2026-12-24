@@ -11,11 +11,16 @@ struct TagsView: View {
     @State private var newName = ""
     /// 正在改名、合并：要改几张照片的说明。
     @State private var working: Int?
-    /// 改完几次，配触感用。
+    /// 改完几次，配触感和封面闪一下用。
     @State private var renamed = 0
+    /// 刚改成的名字，和正闪着描边的那张封面。
+    @State private var renamedTo: String?
+    @State private var flashing: String?
     @State private var errorMessage: String?
 
     @Environment(\.isWide) private var wide
+    @Environment(\.zoomNamespace) private var namespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var columns: [GridItem] {
         wide ? [GridItem(.adaptive(minimum: 200), spacing: 16)] : Array(repeating: GridItem(.flexible(), spacing: 16), count: 2)
     }
@@ -39,23 +44,28 @@ struct TagsView: View {
         .navigationSubtitle(subtitle)
         .toolbarTitleDisplayMode(.large)
         .toolbar {
+            if !store.tagCounts.isEmpty { LargeHeading(subtitle: Text(subtitle)) }
             ToolbarItem(placement: .topBarTrailing) {
                 if !store.tagCounts.isEmpty {
                     // 和设置、选日期的“完成”一样用图标；读屏照样读“选择”“完成”。
-                    Button(selecting ? "完成" : "选择", glyph: selecting ? "checkmark" : "check.circle") {
+                    // “选择”跟返回按钮一样是墨色；选择中的“完成”才用主题色。
+                    Button(selecting ? "完成" : "选择", glyph: selecting ? "checkmark" : "check.circle", color: selecting ? brand : .ink) {
                         withAnimation(.snappy) {
                             selecting.toggle()
                             selection.removeAll()
                         }
                     }
-                    // “选择”跟返回按钮一样是墨色；选择中的“完成”才用主题色。
-                    .tint(selecting ? brand : Color.ink)
                 }
             }
             if selecting {
                 ToolbarItem(placement: .bottomBar) {
-                    Button(selection.count > 1 ? "合并 \(selection.count) 个标签" : "改名") {
-                        startRename(selection)
+                    let merging = selection.count > 1
+                    // 工具栏里的 Label 只留图标（labelStyle 也不管用）：这两件事光看图标分不清，自己排图标和字。
+                    Button { startRename(selection) } label: {
+                        HStack(spacing: 6) {
+                            Image.bridged(merging ? "tag" : "pencil").renderingMode(.template).accessibilityHidden(true)
+                            Text(merging ? "合并 \(selection.count) 个标签" : "改名")
+                        }
                     }
                     .disabled(selection.isEmpty)
                 }
@@ -76,6 +86,13 @@ struct TagsView: View {
         }
         .sensoryFeedback(.success, trigger: renamed)
         .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
+        // 改好的那张封面闪一下，告诉眼睛它去了哪。
+        .task(id: renamed) {
+            guard renamed > 0, !reduceMotion else { return }
+            withAnimation(.snappy) { flashing = renamedTo }
+            try? await Task.sleep(for: TagCover.flash)
+            withAnimation(.snappy) { flashing = nil }
+        }
     }
 
     /// 浮在封面上：垫一层玻璃，压在照片上也看得清。
@@ -108,10 +125,11 @@ struct TagsView: View {
             } label: {
                 TagCover(name: tag.name, detail: detail)
                     .overlay(alignment: .topTrailing) {
+                        // 图标只有一层，两种颜色要自己垫：选中是主题色的圆，勾从底下的白里露出来；没选是白圈，圈里压一点暗。
                         Image(selected ? "glyph.check.circle.fill" : "glyph.circle")
                             .font(.system(size: 24, weight: .medium))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color.white, selected ? brand : Color.black.opacity(0.15))
+                            .foregroundStyle(selected ? brand : .white)
+                            .background { Circle().fill(selected ? .white : .black.opacity(0.15)).padding(4) }
                             .shadow(color: .black.opacity(0.25), radius: 2)
                             // 对齐前面那张照片的右上角（上面露出 5pt 的是后面那张衬纸）。
                             .padding(.top, 15)
@@ -123,8 +141,8 @@ struct TagsView: View {
             .accessibilityAddTraits(selected ? .isSelected : [])
             .sensoryFeedback(.selection, trigger: selected)
         } else {
-            NavigationLink(value: Route.tag(tag.name)) {
-                TagCover(name: tag.name, detail: detail)
+            NavigationLink(value: Route.tag(tag.name, zooms: true)) {
+                TagCover(name: tag.name, detail: detail, namespace: namespace, flashing: flashing == tag.name)
             }
             .buttonStyle(.press)
             .contextMenu {
@@ -165,6 +183,7 @@ struct TagsView: View {
                 try await store.renameTags(olds, to: name)
                 selecting = false
                 selection.removeAll()
+                renamedTo = name
                 renamed += 1
             } catch {
                 if !error.isUserCancellation { errorMessage = error.localizedDescription }
@@ -177,8 +196,16 @@ struct TagsView: View {
 struct TagCover: View {
     let name: String
     let detail: String
+    /// 给了就从照片放大进标签详情。
+    var namespace: Namespace.ID? = nil
+    /// 刚改完名：照片描一圈主题色。
+    var flashing = false
     @Environment(DiaryStore.self) private var store
     @Environment(\.brand) private var brand
+
+    /// 描边亮多久。
+    static let flash: Duration = .milliseconds(600)
+    static func zoomID(_ name: String) -> String { "tag:\(name)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -201,6 +228,12 @@ struct TagCover: View {
                         }
                     }
                     .editorialPhotoFrame(cornerRadius: Metrics.Radius.card, shadow: true)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Metrics.Radius.card, style: .continuous)
+                            .strokeBorder(brand, lineWidth: 3)
+                            .opacity(flashing ? 1 : 0)
+                    }
+                    .zoomSource(Self.zoomID(name), in: namespace, cornerRadius: Metrics.Radius.card)
             }
             .padding(.top, 5)
             .padding(.bottom, 6)
@@ -208,7 +241,7 @@ struct TagCover: View {
                 .font(.diary(16, bold: true, relativeTo: .subheadline))
                 .lineLimit(1)
             Text(detail)
-                .font(.footnote)
+                .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.meta)
                 .lineLimit(1)
         }
@@ -217,8 +250,10 @@ struct TagCover: View {
         .accessibilityLabel("\(Spoken.tag(name))，\(detail)")
     }
 
+    private var title: AttributedString { Self.title(name, brand: brand) }
+
     /// 两个 # 用主题色，标签名用墨色。
-    private var title: AttributedString {
+    static func title(_ name: String, brand: Color) -> AttributedString {
         var mark = AttributedString("#")
         mark.foregroundColor = brand
         var text = AttributedString(name)
@@ -230,7 +265,13 @@ struct TagCover: View {
 /// 某个标签下的日记：和首页一样的大照片卡片。
 struct TagEntriesView: View {
     let tag: String
+    /// 从标签页的封面放大进来的（见 Route.tag）。
+    var zooms = false
+    /// 正在返回上一页：先收起自己画的标题（见 LargeHeading）。
+    @State private var leaving = false
     @Environment(DiaryStore.self) private var store
+    @Environment(\.brand) private var brand
+    @Environment(\.zoomNamespace) private var namespace
 
     var body: some View {
         let entries = store.entries(tagged: tag)
@@ -246,6 +287,9 @@ struct TagEntriesView: View {
         .navigationTitle(Text(verbatim: "#\(tag)#"))
         .navigationSubtitle(Text("\(entries.count) 篇"))
         .toolbarTitleDisplayMode(.large)
+        .toolbar { LargeHeading(title: Text(TagCover.title(tag, brand: brand)), subtitle: Text("\(entries.count) 篇"), leaving: leaving) }
+        .background { PopObserver(leaving: $leaving) }
+        .zoomDestination(zooms ? TagCover.zoomID(tag) : nil, in: namespace)
     }
 }
 
@@ -268,6 +312,7 @@ struct PlaceEntriesView: View {
         .navigationTitle(place)
         .navigationSubtitle(Text("\(entries.count) 篇"))
         .toolbarTitleDisplayMode(.large)
+        .toolbar { LargeHeading(subtitle: Text("\(entries.count) 篇")) }
     }
 }
 
@@ -296,5 +341,61 @@ struct EntryCardGrid: View {
             }
         }
         .padding(.horizontal, Metrics.page)
+    }
+}
+
+/// 展开时大标题下面的篇数，数字用圆体。`title` 是标签详情那种两种颜色的大标题：系统的只能一种颜色，所以自己画。
+/// 往上滚收起后仍是系统的行内标题（`navigationTitle`、`navigationSubtitle` 照写）。
+private struct LargeHeading: ToolbarContent {
+    var title: Text? = nil
+    let subtitle: Text
+    /// 返回上一页时，系统会把自己画的标题留在上一页的导航栏里，跟那页的标题叠字半秒：一开始返回就让它先走。
+    var leaving = false
+
+    var body: some ToolbarContent {
+        if let title {
+            ToolbarItem(placement: .largeTitle) {
+                title
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // 自己画的标题系统按字高排，会顶到返回按钮：上面补上系统大标题的那段留白。
+                    .padding(.top, 16)
+                    .opacity(leaving ? 0 : 1)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
+        ToolbarItem(placement: .largeSubtitle) {
+            subtitle
+                .font(.footnote.weight(.medium).monospacedDigit()).fontDesign(.rounded)
+                .foregroundStyle(Color.meta)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// 这一页开始被弹出时 `leaving` 变 true，返回手势取消了再变回来。SwiftUI 的 onDisappear 要等转场走完才来。
+private struct PopObserver: UIViewControllerRepresentable {
+    @Binding var leaving: Bool
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.changed = { leaving = $0 } }
+
+    final class Controller: UIViewController {
+        var changed: (Bool) -> Void = { _ in }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            changed(false)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            var page: UIViewController = self
+            while let parent = page.parent, !(parent is UINavigationController) { page = parent }
+            // SwiftUI 的导航栈弹出时 isMovingFromParent 是假的；这时这一页已经不在栈里了。推入下一页、切走标签时还在。
+            if let stack = page.navigationController, !stack.viewControllers.contains(page) { changed(true) }
+        }
     }
 }

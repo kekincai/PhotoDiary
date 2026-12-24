@@ -165,7 +165,6 @@ struct AddFromPhotosView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭", glyph: "xmark") { dismiss() }
-                        .tint(Color.ink)
                 }
             }
             .navigationDestination(for: String.self) { id in

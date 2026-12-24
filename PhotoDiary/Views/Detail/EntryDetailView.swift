@@ -72,8 +72,6 @@ struct EntryDetailView: View {
                     Button("编辑", glyph: "edit") {
                         router.editor = EditorRequest(assetID: id, mode: .edit)
                     }
-                    // 导航栏上的图标和系统的返回按钮一样用墨色：主题色留给“追加感想”。
-                    .tint(Color.ink)
                     Menu {
                         Button("删除照片…", menuGlyph: "trash", role: .destructive) { askDelete += 1 }
                     } label: {
