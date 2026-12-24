@@ -235,6 +235,14 @@ nonisolated enum CaptionFormat {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// 写了多少字：一个看得见的字符算一个，中文、日文、拉丁字母、标点、表情都一样；
+    /// 空白、段尾的标签、写作时间行不算。
+    static func characterCount(in text: String) -> Int {
+        parse(text).segments.reduce(0) { sum, segment in
+            sum + strippingTrailingTags(segment.text).count { !$0.isWhitespace }
+        }
+    }
+
     /// 首句作标题：到第一个句号、问号、感叹号或换行为止（含标点）。
     static func splitTitle(_ text: String) -> (title: String, rest: String) {
         let terminators: Set<Character> = ["。", "？", "！", "?", "!", "\n"]

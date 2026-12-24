@@ -56,9 +56,11 @@ struct EntryDetailView: View {
             if let entry = store.entry(id) {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 1) {
-                        Text(DiaryDates.dayTitle(entry.displayDate)).font(.headline).foregroundStyle(Color.ink)
+                        Text(DiaryDates.dayTitle(entry.displayDate))
+                            .font(.headline.monospacedDigit()).fontDesign(.rounded)
+                            .foregroundStyle(Color.ink)
                         Text(DiaryDates.year(entry.displayDate))
-                            .font(.caption.weight(.medium))
+                            .font(.caption.weight(.medium).monospacedDigit()).fontDesign(.rounded)
                             .foregroundStyle(Color.meta)
                     }
                     .opacity(pastPhoto ? 1 : 0)
@@ -200,7 +202,7 @@ struct EntryDetailView: View {
         return VStack(alignment: .leading, spacing: 0) {
             // 第一段是今天写的、拍和写是同一天（不注明“写于”）：印盖在页头的日期上。
             Text(DiaryDates.fullWithWeekday(entry.displayDate))
-                .font(.footnote)
+                .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.meta)
                 .modifier(RidingSeal(seal: sealed == 0 && !Self.notesWrittenDay(segments[0], of: entry) ? todaySeal : nil))
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
@@ -208,6 +210,11 @@ struct EntryDetailView: View {
                     if index == 0 {
                         firstSegment(segment, of: entry, sealed: sealed == 0)
                     } else {
+                        // 后来又贴了一张：段前一小排齿孔，和月份之间撕开的那排是同一种。
+                        PerforationLines(columns: 1, rows: 2)
+                            .frame(width: 64, height: 4)
+                            .padding(.top, 26)
+                            .padding(.bottom, 12)
                         VStack(alignment: .leading, spacing: 10) {
                             if let day = segment.date {
                                 let gap = DiaryDates.gap(from: segments[index - 1].date, to: day)
@@ -220,7 +227,6 @@ struct EntryDetailView: View {
                                 .lineSpacing(11)
                                 .inkIn(index == freshSegment ? inkProgress : 1, lineHeight: 18.5 * 1.4 + 11)
                         }
-                        .padding(.top, 36)
                     }
                 }
                 // 印对旁白隐藏，不多一个要滑过的焦点；标识挂在今天写的这一段上（界面测试找 seal-today）。
@@ -390,13 +396,19 @@ struct EntryDetailView: View {
                 router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id),
                                               landsInDetail: true)
             } label: {
-                Label("追加感想", image: "glyph.append")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.leading, 16)
-                    .padding(.trailing, 24)
-                    .frame(minHeight: 52)
-                    .contentShape(.capsule)
+                // 短册是竖长的：比字大一档，加号才看得清，和字的分量也相称。
+                HStack(spacing: 7) {
+                    Image("glyph.append")
+                        .font(.title2.weight(.semibold))
+                        .accessibilityHidden(true)
+                    Text("追加感想")
+                        .font(.callout.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.leading, 16)
+                .padding(.trailing, 24)
+                .frame(minHeight: 52)
+                .contentShape(.capsule)
             }
             .buttonStyle(.press)
             .glassEffect(.regular.tint(brand).interactive(), in: .capsule)
@@ -497,8 +509,11 @@ private struct MediaHeader: View {
                     .overlay(alignment: .topLeading) {
                         Label("实况", image: "glyph.live")
                             .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .glassEffect(.regular, in: .capsule)
+                            // 压在照片上：字是白的，玻璃按深色画，亮的照片上也读得出。
+                            .environment(\.colorScheme, .dark)
                             .padding(12)
                     }
             case .photo:

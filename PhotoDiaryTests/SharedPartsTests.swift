@@ -50,16 +50,17 @@ struct SharedPartsTests {
             .navigationBarTitleDisplayMode(.inline)
         }
         let host = try await Host(page)
-        let bar = try #require(host.navigationBar)
-        let corner = CGRect(x: bar.maxX - 64, y: bar.minY, width: 64, height: bar.height)
+        // 按钮自己的位置：iPhone 在导航栏右边，Duo 在侧栏里。圆按钮取内接的一块，不把按钮外面的白底算进来。
+        let button = try #require(host.barButtons.first, "没有找到工具栏按钮")
+        let inside = CGRect(x: button.midX - 11, y: button.midY - 11, width: 22, height: 22)
         var frames: [Set<Int>] = []
         for _ in 0..<4 {
-            frames.append(host.shot().pixels(in: corner) { r, g, b in r > 200 && g > 200 && b > 200 })
+            frames.append(host.shot().pixels(in: inside) { r, g, b in r > 200 && g > 200 && b > 200 })
             try await Task.sleep(for: .milliseconds(170))
         }
         #expect(Set(frames).count > 1, "导航栏里的转圈没有动")
         #expect(frames.allSatisfy { $0.count > 200 }, "按钮里没有白色的转圈：\(frames.map(\.count))")
-        #expect(host.shot().pixels(in: corner) { r, _, b in b > r + 60 }.count > 2000, "按钮不是主题色的")
+        #expect(host.shot().pixels(in: inside) { r, _, b in b > r + 60 }.count > 1000, "按钮不是主题色的")
         host.close()
     }
 
@@ -100,8 +101,8 @@ struct SharedPartsTests {
         for (name, page) in [("隐藏的说明", AnyView(system)), ("日记", AnyView(journal)), ("某一天", AnyView(day)), ("选日期", AnyView(range))] {
             let host = try await Host(page.environment(store).environment(Router()).environment(Intelligence())
                 .environment(\.locale, AppLanguage.current.locale))
-            let bar = try #require(host.navigationBar, "\(name)：没有导航栏")
-            let darkest = host.shot().darkest(in: CGRect(x: bar.midX - 60, y: bar.minY, width: 120, height: bar.height))
+            let title = try #require(host.title, "\(name)：没有导航栏标题")
+            let darkest = host.shot().darkest(in: title)
             #expect(darkest.r < 90, "\(name)：标题没画出来 \(darkest)")
             #expect(darkest.b - darkest.r > 20, "\(name)：标题不是藏青 \(darkest)")
             host.close()
@@ -188,91 +189,5 @@ struct SharedPartsTests {
                 #expect(bundle.localizedString(forKey: key, value: "缺", table: nil) != "缺", "\(language)：\(key)")
             }
         }
-    }
-}
-
-// MARK: - 把画面排进真的窗口，数像素
-
-/// 一个铺满屏幕的窗口，固定浅色。
-@MainActor
-private final class Host {
-    let window: UIWindow
-
-    init(_ view: some View, settle: Duration = .milliseconds(900)) async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        window = UIWindow(windowScene: scene)
-        window.overrideUserInterfaceStyle = .light
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        try await Task.sleep(for: settle)
-    }
-
-    func close() { window.isHidden = true }
-
-    /// 导航栏在窗口里的位置。
-    var navigationBar: CGRect? {
-        func find(_ view: UIView) -> UIView? {
-            if view is UINavigationBar { return view }
-            for sub in view.subviews { if let found = find(sub) { return found } }
-            return nil
-        }
-        return find(window).map { $0.convert($0.bounds, to: window) }
-    }
-
-    func shot() -> Shot { Shot(window: window) }
-}
-
-@MainActor
-private struct Shot {
-    private let bytes: [UInt8]
-    private let width: Int
-    private let scale: CGFloat
-
-    /// `size` 见方，画在窗口左上角。
-    init(_ view: some View, size: CGFloat) async throws {
-        let host = try await Host(ZStack(alignment: .topLeading) { Color.white; view }.ignoresSafeArea())
-        self = host.shot()
-        host.close()
-    }
-
-    init(window: UIWindow) {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
-        format.preferredRange = .standard
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }.cgImage!
-        bytes = (try? SealInkTests.pixels(image)) ?? []
-        width = image.width
-        scale = 3
-    }
-
-    private func each(in rect: CGRect, _ body: (_ x: Int, _ y: Int, _ r: Int, _ g: Int, _ b: Int) -> Void) {
-        for y in Int(rect.minY * scale)..<Int(rect.maxY * scale) {
-            for x in Int(rect.minX * scale)..<Int(rect.maxX * scale) {
-                let i = (y * width + x) * 4
-                guard i >= 0, i + 2 < bytes.count else { continue }
-                body(x, y, Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]))
-            }
-        }
-    }
-
-    func pixels(in rect: CGRect, where match: (Int, Int, Int) -> Bool) -> Set<Int> {
-        var found: Set<Int> = []
-        each(in: rect) { x, y, r, g, b in if match(r, g, b) { found.insert(y * width + x) } }
-        return found
-    }
-
-    func centroid(in rect: CGRect, where match: (Int, Int, Int) -> Bool) -> CGPoint? {
-        let found = pixels(in: rect, where: match)
-        guard !found.isEmpty else { return nil }
-        let x = found.reduce(0) { $0 + $1 % width }, y = found.reduce(0) { $0 + $1 / width }
-        return CGPoint(x: (CGFloat(x) / CGFloat(found.count) + 0.5) / scale, y: (CGFloat(y) / CGFloat(found.count) + 0.5) / scale)
-    }
-
-    func darkest(in rect: CGRect) -> (r: Int, g: Int, b: Int) {
-        var out = (r: 255, g: 255, b: 255)
-        each(in: rect) { _, _, r, g, b in if r + g + b < out.r + out.g + out.b { out = (r, g, b) } }
-        return out
     }
 }

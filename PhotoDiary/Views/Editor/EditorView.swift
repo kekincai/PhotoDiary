@@ -155,7 +155,7 @@ struct EditorView: View {
                     HStack(alignment: .center, spacing: 14) {
                         AssetImage(id: assetID, pointSize: CGSize(width: Self.thumb, height: Self.thumb))
                             .frame(width: Self.thumb, height: Self.thumb)
-                            .editorialPhotoFrame(cornerRadius: 6)
+                            .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(referenceCaption)
                                 .font(.footnote)
@@ -196,7 +196,7 @@ struct EditorView: View {
                 AssetImage(id: assetID, allowNetwork: true, pointSize: CGSize(width: 680, height: 680 / ratio))
                     .aspectRatio(ratio, contentMode: .fit)
                     .frame(maxHeight: 320)
-                    .editorialPhotoFrame(cornerRadius: 6)
+                    .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.press)
@@ -256,11 +256,6 @@ struct EditorView: View {
             : String(localized: "写下当时的感受，用 #话题# 加标签", bundle: .app, locale: .app)
     }
 
-    /// SwiftUI 可能在渲染线程上解析动态颜色：闭包不能带主线程隔离。
-    private static let sharedWarningColor = Color(UIColor { @Sendable trait in
-        trait.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.8, blue: 0.5, alpha: 1) : UIColor(red: 0.42, green: 0.25, blue: 0, alpha: 1)
-    })
-
     private var sharedWarning: some View {
         Label {
             Text("这张照片在共享图库中，其他成员可能看到这段日记")
@@ -268,7 +263,7 @@ struct EditorView: View {
             Image("glyph.people")
         }
         .font(.footnote)
-        .foregroundStyle(Self.sharedWarningColor)
+        .foregroundStyle(Color.inkSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -287,15 +282,7 @@ struct EditorView: View {
             }
         }
         ToolbarItem(placement: .principal) {
-            VStack(spacing: 1) {
-                Text(DiaryDates.full(DayStamp(photoDate)))
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(Color.ink)
-                Text(subtitle)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.meta)
-            }
-            .accessibilityElement(children: .combine)
+            EditorTitle(day: DayStamp(photoDate), heading: heading)
         }
         ToolbarItem(placement: .confirmationAction) {
             Button {
@@ -310,7 +297,7 @@ struct EditorView: View {
                 if saving {
                     InkSpinner(.small, color: .white)
                 } else {
-                    GlyphIcon("完成", "checkmark")
+                    GlyphIcon("完成", "checkmark", color: canSave ? .white : nil)
                 }
             }
             .buttonStyle(.glassProminent)
@@ -325,28 +312,26 @@ struct EditorView: View {
         }
     }
 
-    private var subtitle: String {
-        switch mode {
-        case .new: entry == nil ? String(localized: "写日记", bundle: .app, locale: .app) : String(localized: "补写日记", bundle: .app, locale: .app)
-        case .append: String(localized: "追加感想", bundle: .app, locale: .app)
-        case .edit: String(localized: "编辑", bundle: .app, locale: .app)
-        }
+    private var heading: EditorHeading {
+        // 新写的一存好就有日记了：表单收起的那一下还是“写日记”，不跳成“补写日记”。
+        EditorHeading(mode: mode, hasEntry: entry != nil && !saving && !finished)
     }
 
-    // MARK: 键盘上方：玻璃胶囊工具栏（# 按钮、横向标签联想、收起键盘）
+    // MARK: 键盘上方：玻璃胶囊工具栏（# 按钮、横向标签联想、收起键盘、字数）
 
     private var accessory: some View {
         // 正在输入 #… 时联想已有标签；没在输入时放模型建议的标签（前面一枚 Apple Intelligence 标记）。
         let typing = controller.tagQuery != nil
         let suggestions = typing ? tagSuggestions : suggested
+        let count = Self.shownCount(for: controller.text)
         return HStack(spacing: 6) {
             Button {
                 controller.insertHash()
                 tagTaps += 1
             } label: {
-                Text(verbatim: "#")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(brand)
+                Image("glyph.hashtag")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.ink)
                     .frame(width: 40, height: 40)
                     .background(brand.soft(), in: .circle)
             }
@@ -395,6 +380,16 @@ struct EditorView: View {
                 .accessibilityLabel("收起键盘")
                 .largeContent(String(localized: "收起键盘", bundle: .app, locale: .app), image: "glyph.keyboard.down")
             }
+
+            if let count {
+                Text(verbatim: "\(count)")
+                    .font(.caption.monospacedDigit()).fontDesign(.rounded)
+                    .foregroundStyle(Color.meta)
+                    .fixedSize()
+                    .padding(.trailing, 12)
+                    .accessibilityLabel(Text("\(count) 个字"))
+                    .transition(.opacity)
+            }
         }
         .padding(.horizontal, 4)
         .frame(minHeight: 50)
@@ -403,6 +398,13 @@ struct EditorView: View {
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
         .animation(.snappy, value: suggestions)
+        .animation(.snappy, value: count == nil)
+    }
+
+    /// 工具条最右的字数：写到 30 字才出现，短短一两句不催人数字数。
+    static func shownCount(for text: String) -> Int? {
+        let count = CaptionFormat.characterCount(in: text)
+        return count >= 30 ? count : nil
     }
 
     private func chipLabel(_ tag: String) -> some View {
@@ -449,6 +451,72 @@ struct EditorView: View {
                 errorMessage = String(localized: "写入照片说明失败：\(error.localizedDescription)", bundle: .app, locale: .app)
             }
         }
+    }
+}
+
+/// 顶栏的副标题：这次是写、补写、追加还是编辑，前面一个小图标。
+enum EditorHeading: CaseIterable {
+    case new, backfill, append, edit
+
+    init(mode: DiaryStore.WriteMode, hasEntry: Bool) {
+        switch mode {
+        case .new: self = hasEntry ? .backfill : .new
+        case .append: self = .append
+        case .edit: self = .edit
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .new: String(localized: "写日记", bundle: .app, locale: .app)
+        case .backfill: String(localized: "补写日记", bundle: .app, locale: .app)
+        case .append: String(localized: "追加感想", bundle: .app, locale: .app)
+        case .edit: String(localized: "编辑", bundle: .app, locale: .app)
+        }
+    }
+
+    /// `glyph.` 后面的名字。
+    var glyph: String {
+        switch self {
+        case .new: "plus"
+        case .backfill: "calendar"
+        case .append: "append"
+        case .edit: "edit"
+        }
+    }
+}
+
+/// 顶栏正中：照片的日期，下面一行小图标加副标题。
+struct EditorTitle: View {
+    let day: DayStamp
+    let heading: EditorHeading
+    /// 图标 12 pt，跟着副标题的字一起缩放。
+    @ScaledMetric(relativeTo: .caption) private var glyphSize: CGFloat = 12
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(DiaryDates.full(day))
+                .font(.callout.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
+                .foregroundStyle(Color.ink)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                glyph
+                Text(heading.title)
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Color.meta)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 导航栏里只认按 UIImage 加载的符号（见 Image.bridged），`Image("glyph.xxx")` 是一块空白。
+    /// UIImage 不带基线，自己报给 HStack，图标才和字在一条线上。
+    private var glyph: some View {
+        let symbol = UIImage(named: "glyph.\(heading.glyph)")?
+            .withConfiguration(UIImage.SymbolConfiguration(pointSize: glyphSize, weight: .medium)) ?? UIImage()
+        return Image(uiImage: symbol)
+            .renderingMode(.template)
+            .alignmentGuide(.firstTextBaseline) { $0.height - (symbol.baselineOffsetFromBottom ?? 0) }
+            .accessibilityHidden(true)
     }
 }
 

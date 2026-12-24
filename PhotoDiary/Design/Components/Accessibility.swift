@@ -98,14 +98,24 @@ extension Image {
 struct GlyphIcon: View {
     let title: LocalizedStringKey
     let glyph: String
+    /// 不给就由系统按按钮的样子上色（墨色）。压在主题色实心按钮上要给白色：自己画的符号系统不会反白。
+    let color: Color?
 
-    init(_ title: LocalizedStringKey, _ glyph: String) {
+    init(_ title: LocalizedStringKey, _ glyph: String, color: Color? = nil) {
         self.title = title
         self.glyph = glyph
+        self.color = color
     }
 
     var body: some View {
-        Image.bridged(glyph, large: true).accessibilityLabel(Text(title))
+        Group {
+            if let color {
+                Image.bridged(glyph, large: true).renderingMode(.template).foregroundStyle(color)
+            } else {
+                Image.bridged(glyph, large: true)
+            }
+        }
+        .accessibilityLabel(Text(title))
     }
 }
 

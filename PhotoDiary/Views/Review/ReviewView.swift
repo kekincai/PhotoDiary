@@ -145,7 +145,7 @@ private struct OnThisDayPage: View {
             router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id))
         } label: {
             Image("glyph.append")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(brand)
                 .frame(width: 44, height: 44)
                 .background(brand.soft(), in: .circle)

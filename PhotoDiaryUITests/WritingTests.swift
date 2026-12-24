@@ -237,6 +237,27 @@ final class WritingTests: DiaryUITestCase {
         saveEditor()
     }
 
+    /// 键盘上方的“#”插入一个井号；字数写到 30 字才出现在最右，段尾的标签不算。
+    @MainActor func testHashButtonAndCharacterCount() {
+        openEntry("寺里的苔藓")
+        tap(app.buttons["追加感想"])
+        type(String(repeating: "雨", count: 29))
+        let count = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " 个字")).firstMatch
+        XCTAssertFalse(count.waitForExistence(timeout: 2), "不到 30 字就出现了字数")
+        editorText.typeText("天")
+        XCTAssertTrue(app.staticTexts["30 个字"].waitForExistence(timeout: 5), "写到 30 字没有出现字数")
+
+        tap(app.buttons["插入标签"], "键盘上方的 #")
+        XCTAssertTrue((editorText.value as? String)?.hasSuffix("天#") == true, "点 # 没有插入井号")
+        editorText.typeText("京都#")
+        XCTAssertTrue(app.staticTexts["30 个字"].waitForExistence(timeout: 5), "段尾的标签也算进了字数")
+        // 字数在收起键盘的右边。
+        XCTAssertGreaterThan(app.staticTexts["30 个字"].frame.minX, app.buttons["收起键盘"].frame.midX)
+        tap(app.buttons["取消"])
+        tap(app.buttons["放弃"])
+        XCTAssertTrue(editorText.waitForNonExistence(timeout: 10))
+    }
+
     /// 删除照片：先在 App 里确认，再由系统确认，日记一起消失。
     @MainActor func testDeletePhotoWithDiary() {
         let mark = marker("删除")
@@ -275,5 +296,23 @@ final class SaveFailureTests: DiaryUITestCase {
         tap(app.buttons["取消"])
         tap(app.buttons["放弃"])
         XCTAssertTrue(editorText.waitForNonExistence(timeout: 10))
+    }
+}
+
+/// 大图读不出来：说一声，点一下重试；关闭照样能用。
+final class PhotoLoadFailureTests: DiaryUITestCase {
+    override var extraLaunchArguments: [String] { ["-failFirstFullPhoto"] }
+
+    @MainActor func testFailedFullPhotoRetriesOnTap() {
+        openEntry("寺里的苔藓")
+        let header = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "照片")).firstMatch
+        tap(header, "详情页的照片")
+        let failure = app.buttons["没能读出这张照片"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 10), "读不出来没有说明")
+        XCTAssertTrue(app.buttons["关闭"].isHittable, "读不出来时关闭按钮点不到")
+        failure.tap()
+        XCTAssertTrue(failure.waitForNonExistence(timeout: 10), "点了没有重试")
+        tap(app.buttons["关闭"])
+        XCTAssertTrue(app.buttons["追加感想"].waitForExistence(timeout: 10), "关掉后没有回到详情页")
     }
 }

@@ -334,7 +334,7 @@ struct AddFromPhotosView: View {
                 .overlay(alignment: .topLeading) {
                     if let date = item.date {
                         stripDate(date)
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption2.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2.5)
@@ -346,7 +346,7 @@ struct AddFromPhotosView: View {
                 .overlay(alignment: .bottomLeading) {
                     if hasDiary { diaryBadge.padding(7) }
                 }
-                .editorialPhotoFrame(cornerRadius: 16, shadow: true)
+                .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo, shadow: true)
         }
         .buttonStyle(.press)
         .accessibilityLabel(cellLabel(item.id, hasDiary: hasDiary))
@@ -386,14 +386,14 @@ struct AddFromPhotosView: View {
         .padding(.bottom, 18)
     }
 
-    private func actionTile(_ title: String, image systemImage: String, action: @escaping () -> Void) -> some View {
+    private func actionTile(_ title: String, image: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemImage)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.ink)
-                    .frame(width: 32, height: 32)
-                    .background(Color.tile, in: .circle)
+                Image(image)
+                    .font(.system(size: 26, weight: .medium))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                    .frame(height: 32)
                     .accessibilityHidden(true)
                 Text(title)
                     .font(.footnote.weight(.semibold))
@@ -413,11 +413,11 @@ struct AddFromPhotosView: View {
         ForEach(sections, id: \.title) { section in
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(section.title)
-                    .font(.diary(20, bold: true, relativeTo: .title3))
+                    .font(.diary(17, bold: true, relativeTo: .headline))
                     .foregroundStyle(Color.ink)
-                if let detail = section.detail {
-                    Text(detail).font(.footnote).foregroundStyle(Color.meta)
-                }
+                Text("\(section.items.count) 张")
+                    .font(.footnote.monospacedDigit()).fontDesign(.rounded)
+                    .foregroundStyle(Color.meta)
             }
             .padding(.horizontal, Metrics.page)
             .padding(.top, 4)
@@ -444,7 +444,7 @@ struct AddFromPhotosView: View {
                 .overlay(alignment: .bottomLeading) {
                     if hasDiary { diaryBadge.padding(5) }
                 }
-                .editorialPhotoFrame(cornerRadius: 10, shadow: false)
+                .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo, shadow: false)
         }
         .buttonStyle(.press)
         .accessibilityLabel(cellLabel(id, hasDiary: hasDiary))
@@ -555,7 +555,6 @@ struct AddFromPhotosView: View {
 
     private struct Section {
         var title: String
-        var detail: String?
         var items: [String]
     }
 
@@ -575,26 +574,25 @@ struct AddFromPhotosView: View {
         var out: [Section] = []
         // 分组键先用数字，换组时才格式化标题，避免每张照片都跑一次日期格式化。
         var lastKey = -1
-        func add(_ key: Int, _ id: String, _ title: () -> (String, String?)) {
+        func add(_ key: Int, _ id: String, _ title: () -> String) {
             if key == lastKey { out[out.count - 1].items.append(id); return }
-            let (t, detail) = title()
-            out.append(Section(title: t, detail: detail, items: [id]))
+            out.append(Section(title: title(), items: [id]))
             lastKey = key
         }
         for photo in visible {
             guard let date = photo.date else {
-                add(1, photo.id) { (String(localized: "没有日期", bundle: .app, locale: .app), nil) }
+                add(1, photo.id) { String(localized: "没有日期", bundle: .app, locale: .app) }
                 continue
             }
-            if date >= startOfToday { add(2, photo.id) { (String(localized: "今天", bundle: .app, locale: .app), DiaryDates.short(DayStamp(now))) } }
-            else if date >= startOfYesterday { add(3, photo.id) { (String(localized: "昨天", bundle: .app, locale: .app), nil) } }
-            else if date >= startOfWeek { add(4, photo.id) { (String(localized: "本周早些时候", bundle: .app, locale: .app), nil) } }
-            else if date >= startOfMonth { add(5, photo.id) { (String(localized: "本月早些时候", bundle: .app, locale: .app), nil) } }
+            if date >= startOfToday { add(2, photo.id) { String(localized: "今天", bundle: .app, locale: .app) } }
+            else if date >= startOfYesterday { add(3, photo.id) { String(localized: "昨天", bundle: .app, locale: .app) } }
+            else if date >= startOfWeek { add(4, photo.id) { String(localized: "本周早些时候", bundle: .app, locale: .app) } }
+            else if date >= startOfMonth { add(5, photo.id) { String(localized: "本月早些时候", bundle: .app, locale: .app) } }
             else {
                 let c = cal.dateComponents([.year, .month], from: date)
                 let year = c.year ?? 0
                 add(100 + year * 12 + (c.month ?? 0), photo.id) {
-                    (year == thisYear ? DiaryDates.monthName(date) : DiaryDates.yearMonth(date), nil)
+                    year == thisYear ? DiaryDates.monthName(date) : DiaryDates.yearMonth(date)
                 }
             }
         }

@@ -61,14 +61,23 @@ struct SealPlacesTests {
             UIColor.systemTeal.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
         }
-        let renderer = ImageRenderer(content: ShareCard(entry: entry, photo: photo))
-        renderer.scale = SharePaper.scale
-        renderer.proposedSize = ProposedViewSize(width: SharePaper.width, height: nil)
-        let image = try #require(renderer.cgImage)
+        func export() throws -> (CGImage, [UInt8]) {
+            let renderer = ImageRenderer(content: ShareCard(entry: entry, photo: photo))
+            renderer.scale = SharePaper.scale
+            renderer.proposedSize = ProposedViewSize(width: SharePaper.width, height: nil)
+            let image = try #require(renderer.cgImage)
+            return (image, try SealInkTests.pixels(image))
+        }
+        // 模拟器刚抹掉时，第一次用 GPU 要现编管线；机器忙的话超过系统等的两秒，拿到的是一张全透明的空图。
+        // 和机型无关，编好以后就正常：空图重新导出，画出来的内容照样逐条查。
+        var (image, bytes) = try export()
+        for _ in 0..<3 where bytes[(20 * image.width + 20) * 4 + 3] == 0 {
+            try await Task.sleep(for: .seconds(1))
+            (image, bytes) = try export()
+        }
         let s = SharePaper.scale, side = SharePaper.Signature.width, margin = SharePaper.margin + SharePaper.border
         // 相纸是一枚邮票，平放在一层浅蓝上：图比相纸宽出两条边，四个角是底色不是纸。
         #expect(image.width == Int((SharePaper.width + SharePaper.border * 2) * s))
-        let bytes = try SealInkTests.pixels(image)
         let center = (20 * image.width + 20) * 4
         #expect(Int(bytes[center + 2]) > Int(bytes[center]) + 8, "分享图的角上应该是浅蓝的底：\(bytes[center]) \(bytes[center + 1]) \(bytes[center + 2])")
         // 落款的印跟在日期后面、右边贴着相纸的边距。
