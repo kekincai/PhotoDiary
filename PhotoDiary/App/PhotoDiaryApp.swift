@@ -170,7 +170,7 @@ struct PhotoDiaryApp: App {
     private func updateHomeScreenShortcuts() {
         // 没授权、还没读好时也照样列出（点了先放进 DeepLinkInbox），只是没有“那年今日”。
         guard !Self.isHostingUnitTests else { return }
-        HomeScreenShortcuts.update(hasOnThisDay: !store.onThisDay.isEmpty)
+        HomeScreenShortcuts.update(yearsAgo: store.onThisDay.first.map { DayStamp.today.year - $0.day.year })
     }
 
     /// 界面测试用 -openURL photodiary://… 启动，当作系统送来的链接（XCUITest 点不了小组件）。

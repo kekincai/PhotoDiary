@@ -59,9 +59,9 @@ enum Appearance: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .system: "circle.lefthalf.filled"
-        case .light: "sun.max"
-        case .dark: "moon"
+        case .system: "glyph.auto"
+        case .light: "glyph.sun"
+        case .dark: "glyph.moon"
         }
     }
 

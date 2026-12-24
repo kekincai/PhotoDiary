@@ -50,14 +50,14 @@ struct PhotoDiaryShortcuts: AppShortcutsProvider {
         AppShortcut(intent: WriteLatestPhotoIntent(), phrases: [
             "用\(.applicationName)给最新一张照片写日记",
             "在\(.applicationName)写日记",
-        ], shortTitle: "写日记", systemImageName: "square.and.pencil")
+        ], shortTitle: "写日记", systemImageName: "paintbrush.pointed")
         AppShortcut(intent: OpenTodayIntent(), phrases: [
             "打开\(.applicationName)里今天的日记",
         ], shortTitle: "今天的日记", systemImageName: "calendar")
         AppShortcut(intent: OpenOnThisDayIntent(), phrases: [
             "\(.applicationName)里的那年今日",
             "打开\(.applicationName)的那年今日",
-        ], shortTitle: "那年今日", systemImageName: "clock.arrow.circlepath")
+        ], shortTitle: "那年今日", systemImageName: "sunrise")
         AppShortcut(intent: SearchDiaryIntent(), phrases: [
             "在\(.applicationName)里搜索日记",
         ], shortTitle: "搜索日记", systemImageName: "magnifyingglass")

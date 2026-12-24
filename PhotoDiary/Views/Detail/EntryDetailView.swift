@@ -382,7 +382,7 @@ struct EntryDetailView: View {
                 router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id),
                                               landsInDetail: true)
             } label: {
-                Label("追加感想", image: "glyph.plus")
+                Label("追加感想", image: "glyph.append")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.leading, 16)
@@ -393,7 +393,7 @@ struct EntryDetailView: View {
             .buttonStyle(.press)
             .glassEffect(.regular.tint(brand).interactive(), in: .capsule)
             .zoomSource(EditorRequest.appendButton(entry.id), in: namespace, cornerRadius: 26)
-            .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), image: "glyph.plus")
+            .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), image: "glyph.append")
         }
         .padding(.horizontal, Metrics.page)
         .padding(.bottom, 4)

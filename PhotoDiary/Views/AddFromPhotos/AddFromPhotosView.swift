@@ -325,14 +325,12 @@ struct AddFromPhotosView: View {
         return Text(verbatim: DiaryDates.short(DayStamp(date)))
     }
 
+    /// 写过的照片盖一枚小日，和日历一致。
     private var diaryBadge: some View {
-        Image("glyph.text")
-            .font(.system(size: 10, weight: .semibold))
-            // 白底上固定用黑色：跟随深色模式的 label 会变成白字白底。
-            .foregroundStyle(.black)
-            .frame(width: 20, height: 20)
-            .background(.white.opacity(0.94), in: .circle)
-            .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
+        Circle()
+            .fill(Color.sun)
+            .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
+            .frame(width: 14, height: 14)
             .accessibilityHidden(true)
     }
 

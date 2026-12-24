@@ -19,7 +19,8 @@ final class HomeScreenShortcutTests: DiaryUITestCase {
         let search = springboard.buttons.matching(NSPredicate(format: "label == %@", "搜索")).firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "长按图标后快捷操作里没有“搜索”")
         // “那年今日”列不列看照片库里有没有往年今天的日记，由单元测试覆盖，这里不断言。
-        XCTAssertTrue(springboard.buttons["写日记"].exists, "快捷操作里没有“写日记”")
+        // “写日记”有副标题，桌面可能把两行合成一个名字。
+        XCTAssertTrue(springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "写日记")).firstMatch.exists, "快捷操作里没有“写日记”")
         search.tap()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "点了快捷操作后 App 没有回到前台")

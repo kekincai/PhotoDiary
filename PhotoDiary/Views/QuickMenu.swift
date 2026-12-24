@@ -347,7 +347,6 @@ struct QuickMenuOverlay: View {
                     .clipShape(.rect(cornerRadius: 8, style: .continuous))
             } else if let symbol = item.symbol {
                 Image(symbol)
-                    .symbolVariant(item.selected ? .fill : .none)
                     .font(.system(size: 19, weight: .medium))
                     .frame(width: 32, height: 32)
             }

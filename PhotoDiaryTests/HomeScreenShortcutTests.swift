@@ -24,28 +24,28 @@ struct HomeScreenShortcutTests {
     }
 
     @Test func listsAllFourInOrder() {
-        let items = HomeScreenShortcuts.items(hasCamera: true, hasOnThisDay: true, language: .chinese)
+        let items = HomeScreenShortcuts.items(hasCamera: true, yearsAgo: 3, language: .chinese)
         #expect(items.map(\.shortcut) == [.write, .camera, .onThisDay, .search])
         #expect(items.map(\.title) == ["写日记", "拍照", "那年今日", "搜索"])
     }
 
     @Test func dropsCameraWithoutCamera() {
-        let items = HomeScreenShortcuts.items(hasCamera: false, hasOnThisDay: true, language: .chinese)
+        let items = HomeScreenShortcuts.items(hasCamera: false, yearsAgo: 3, language: .chinese)
         #expect(items.map(\.shortcut) == [.write, .onThisDay, .search])
     }
 
     @Test func dropsOnThisDayWithoutMemories() {
-        #expect(HomeScreenShortcuts.items(hasCamera: true, hasOnThisDay: false, language: .chinese).map(\.shortcut)
+        #expect(HomeScreenShortcuts.items(hasCamera: true, yearsAgo: nil, language: .chinese).map(\.shortcut)
                 == [.write, .camera, .search])
-        #expect(HomeScreenShortcuts.items(hasCamera: false, hasOnThisDay: false, language: .chinese).map(\.shortcut)
+        #expect(HomeScreenShortcuts.items(hasCamera: false, yearsAgo: nil, language: .chinese).map(\.shortcut)
                 == [.write, .search])
     }
 
     /// 标题用界面语言，不跟启动时的系统语言。
     @Test func titlesFollowInterfaceLanguage() {
-        #expect(HomeScreenShortcuts.items(hasCamera: true, hasOnThisDay: true, language: .english).map(\.title)
+        #expect(HomeScreenShortcuts.items(hasCamera: true, yearsAgo: 3, language: .english).map(\.title)
                 == ["New Entry", "Camera", "On This Day", "Search"])
-        #expect(HomeScreenShortcuts.items(hasCamera: true, hasOnThisDay: true, language: .japanese).map(\.title)
+        #expect(HomeScreenShortcuts.items(hasCamera: true, yearsAgo: 3, language: .japanese).map(\.title)
                 == ["日記を書く", "カメラ", "過去のこの日", "検索"])
     }
 
@@ -81,11 +81,25 @@ struct HomeScreenShortcutTests {
         #expect(inbox.take() == .search(""))
     }
 
-    /// “写日记”的图标：模板图 ShortcutSeal 在就用它，不在就退回系统图标（不能是一块空白）。
-    @Test func writeIconFallsBackToSymbolWithoutSeal() {
-        _ = HomeScreenShortcut.write.icon
-        #expect(HomeScreenShortcut.write.systemImageName == "square.and.pencil")
-        #expect(HomeScreenShortcut.search.systemImageName == "magnifyingglass")
+    /// 副标题：写日记说写哪张，那年今日说几年前，另外两项没有；跟界面语言，英文分单复数。
+    @Test func subtitles() {
+        func subtitles(_ yearsAgo: Int?, _ language: AppLanguage) -> [String?] {
+            HomeScreenShortcuts.items(hasCamera: true, yearsAgo: yearsAgo, language: language).map(\.subtitle)
+        }
+        #expect(subtitles(3, .chinese) == ["最新一张照片", nil, "3 年前", nil])
+        #expect(subtitles(nil, .chinese) == ["最新一张照片", nil, nil])
+        #expect(subtitles(1, .english) == ["Latest Photo", nil, "1 year ago", nil])
+        #expect(subtitles(3, .english) == ["Latest Photo", nil, "3 years ago", nil])
+        #expect(subtitles(3, .japanese) == ["最新の写真", nil, "3年前", nil])
+    }
+
+    /// 四项的图标都是资源里的模板图：名字写错、没标成模板，桌面上是一块空白或一块黑，不会报错。
+    @Test func iconsAreTemplateImages() {
+        for shortcut in HomeScreenShortcut.allCases {
+            let image = UIImage(named: shortcut.imageName, in: .main, with: nil)
+            #expect(image?.renderingMode == .alwaysTemplate, "\(shortcut.imageName)")
+            #expect(image?.size == CGSize(width: 35, height: 35), "\(shortcut.imageName)")
+        }
     }
 }
 

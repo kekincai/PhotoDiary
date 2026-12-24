@@ -379,6 +379,34 @@
         }
       }
     },
+    "%lld 年前" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld year ago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld years ago"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前"
+          }
+        }
+      }
+    },
     "%lld 年前的今天" : {
       "localizations" : {
         "en" : {
@@ -2595,6 +2623,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "その他のオプション"
+          }
+        }
+      }
+    },
+    "最新一张照片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest Photo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の写真"
           }
         }
       }

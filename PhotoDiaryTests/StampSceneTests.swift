@@ -55,16 +55,20 @@ struct StampSceneTests {
 
     /// 界面上用到的图标都在资源里（名字写错的话界面上是一块空白，编译不会报错）。
     @Test func glyphsExist() {
-        let names = ["journal", "review", "search", "list", "calendar", "photos", "map", "plus", "xmark", "checkmark", "chevron.right",
-                     "chevron.down", "chevron.up", "more", "collapse", "arrow.out", "edit", "pencil", "share", "trash", "append", "refresh",
-                     "eye", "keyboard.down", "tag", "hashtag", "place", "settings", "camera", "album", "mic", "mic.fill", "people",
-                     "suggestion", "text", "doc", "video", "live", "phone", "cloud", "circle", "check.circle", "check.circle.fill",
-                     "xmark.circle.fill", "calendar.plus"]
+        let names = ["journal", "review", "search", "list", "list.small", "calendar", "photos", "photos.small", "map", "plus", "xmark",
+                     "checkmark", "chevron.right", "chevron.down", "chevron.up", "more", "collapse", "arrow.out", "edit", "pencil",
+                     "share", "trash", "append", "refresh", "eye", "keyboard.down", "tag", "hashtag", "place", "settings", "camera",
+                     "album", "mic", "mic.fill", "people", "suggestion", "doc", "video", "live", "phone", "cloud", "circle",
+                     "check.circle", "check.circle.fill", "xmark.circle.fill", "calendar.plus", "write", "onthisday", "send", "alert",
+                     "empty.photo", "empty.search", "sun", "moon", "auto"]
         for name in names {
             #expect(UIImage(named: "glyph.\(name)", in: .main, with: nil) != nil, "glyph.\(name)")
         }
         for tab in [AppTab.journal, .review, .search] {
             #expect(UIImage(named: tab.symbol, in: .main, with: nil) != nil)
+        }
+        for appearance in Appearance.allCases {
+            #expect(UIImage(named: appearance.symbol, in: .main, with: nil) != nil, "\(appearance.symbol)")
         }
     }
 

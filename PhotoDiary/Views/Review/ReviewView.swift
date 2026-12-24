@@ -136,7 +136,7 @@ private struct OnThisDayPage: View {
         Button {
             router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id))
         } label: {
-            Image("glyph.plus")
+            Image("glyph.append")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(brand)
                 .frame(width: 44, height: 44)
@@ -145,7 +145,7 @@ private struct OnThisDayPage: View {
         .buttonStyle(.press)
         .zoomSource(EditorRequest.appendButton(entry.id), in: namespace, cornerRadius: 22)
         .accessibilityLabel("追加感想")
-        .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), image: "glyph.plus")
+        .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), image: "glyph.append")
     }
 }
 

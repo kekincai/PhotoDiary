@@ -54,6 +54,7 @@
 		4904885879896B6844953753 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 27E4422BB8D41E715150A70D /* InfoPlist.xcstrings */; };
 		491B26275B3B3C166EAA6874 /* YearShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2ED668C5001B398C433D69 /* YearShareCard.swift */; };
 		496449B46339A04EE4A35B85 /* ShaderWarmup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99894C7489F9ADDB80585096 /* ShaderWarmup.swift */; };
+		4BC4BBE2ACC76F322B1FA9E5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E05F6E49BC5023451BB73162 /* Assets.xcassets */; };
 		4EF0726700A145FDF1FBA8AD /* Badges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B823EE6387B56A51B3E23DA /* Badges.swift */; };
 		51BCE91DE8C0DA47D0646FF3 /* AssetImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C8C4E6ED8555AF56B1D7E2 /* AssetImage.swift */; };
 		54406E6A936B7EB3F2CC8B17 /* WatchSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EFCB1FD1E4B7C5D9890945 /* WatchSyncTests.swift */; };
@@ -407,6 +408,7 @@
 		D92BA1FD81062B754BE43A09 /* PhotoPaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPaper.swift; sourceTree = "<group>"; };
 		D98ACEE249024E3FBDD11F99 /* StampSceneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampSceneTests.swift; sourceTree = "<group>"; };
 		DC166D7DBA4B08A5DD8D8F41 /* PhotoDiary.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PhotoDiary.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E05F6E49BC5023451BB73162 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E2D13A4941E26AD67A722D64 /* PhotoDiaryTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PhotoDiaryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E67CD7DDD7DC5A1AB1BDDD0D /* WatchEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchEntryView.swift; sourceTree = "<group>"; };
 		E91516415C97397711B08EA7 /* FoundationModelsEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundationModelsEngine.swift; sourceTree = "<group>"; };
@@ -617,6 +619,7 @@
 		49E4CB2859699C722B109686 /* PhotoDiaryWidgets */ = {
 			isa = PBXGroup;
 			children = (
+				E05F6E49BC5023451BB73162 /* Assets.xcassets */,
 				63F445EE689FE1C00D702BCF /* Info.plist */,
 				1064BF06BD719A850E1B6054 /* OnThisDayWidget.swift */,
 				2C044F5B608936B9994ED286 /* PhotoDiaryWidgets.entitlements */,
@@ -1080,6 +1083,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4BC4BBE2ACC76F322B1FA9E5 /* Assets.xcassets in Resources */,
 				2E297865D0118D13ED339A07 /* InfoPlist.xcstrings in Resources */,
 				CEDF4CECFC29DB78CECBBD55 /* Localizable.xcstrings in Resources */,
 			);

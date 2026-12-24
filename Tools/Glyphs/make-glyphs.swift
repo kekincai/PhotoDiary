@@ -1,4 +1,5 @@
 // 生成 App 里自己画的那套图标：每个图标是一个自定义符号（.symbolset），和系统符号一样跟着字号缩放、能进菜单和标签栏。
+// App、Watch、小组件三个目标各写一份；桌面长按图标的快捷操作只收普通图片，另外导出几张单色模板图。
 // 由 Tools/Glyphs/generate.sh 编译运行，不进 App。
 //
 // 画法和 App 图标一致：干净的几何形、圆头圆角，三层——
@@ -192,12 +193,19 @@ func igeta() -> [CGPath] {
     return [under(v1, h1), under(h1, v2), under(v2, h2), under(h2, v1)]
 }
 
-/// 巴：两枚勾玉头尾相追，转着的。
+/// 巴：两枚勾玉头尾相追，转着的。轮廓直接用圆弧连成：头的圆和外圆内切，尾巴的内弧和另一枚的头同心、隔一道缝。
+/// 不要改回拿两个圆去减再沿中线切缝：缝在切点上会削到头的外缘，留下毛刺。
 func tomoe() -> (a: CGPath, b: CGPath) {
-    let big = disc(12, 12, 8.8), right = CGPath(rect: CGRect(x: 12, y: 0, width: 12, height: 24), transform: nil)
-    let a = minus(union([big.intersection(right, using: .winding), disc(12, 7.6, 4.4)]), disc(12, 16.4, 4.4))
-    let b = minus(big, a)
-    return (minus(a, stroke(b, 1.1)), minus(b, stroke(a, 1.1)))
+    let round: CGFloat = 0.3, gap: CGFloat = 1.1 + round * 2, big: CGFloat = 8.8 - round
+    let head = (big * 2 - gap) / 4, far = big - head, inner = head + gap
+    let y = (big * big - inner * inner + far * far) / (2 * far), x = (big * big - y * y).squareRoot() // 尾尖
+    let a = CGMutablePath()
+    a.addArc(center: pt(12, 12), radius: big, startAngle: -.pi / 2, endAngle: atan2(y, x), clockwise: false)
+    a.addArc(center: pt(12, 12 + far), radius: inner, startAngle: atan2(y - far, x), endAngle: -.pi / 2, clockwise: true)
+    a.addArc(center: pt(12, 12 - far), radius: head, startAngle: .pi / 2, endAngle: .pi * 1.5, clockwise: false)
+    a.closeSubpath()
+    let one = union([a, stroke(a, round * 2)])
+    return (one, turned(one, 180))
 }
 
 /// 折鹤：两翼朝上，颈在左、尾在右，几块折面之间留着折痕。
@@ -247,9 +255,9 @@ func genjiWheel() -> CGPath {
     return union(parts + [rim])
 }
 
-/// 绕 (12, 12) 转一个角度（度）。
-func turned(_ path: CGPath, _ degrees: CGFloat) -> CGPath {
-    var t = CGAffineTransform(translationX: 12, y: 12).rotated(by: degrees * .pi / 180).translatedBy(x: -12, y: -12)
+/// 转一个角度（度，顺时针为正），默认绕格子中心。
+func turned(_ path: CGPath, _ degrees: CGFloat, about c: CGPoint = pt(12, 12)) -> CGPath {
+    var t = CGAffineTransform(translationX: c.x, y: c.y).rotated(by: degrees * .pi / 180).translatedBy(x: -c.x, y: -c.y)
     return path.copy(using: &t)!
 }
 
@@ -269,14 +277,124 @@ func arrowUp() -> (line: [CGPath], tone: [CGPath]) {
 }
 
 let stampJournal = stampFrame(3.0, 2.0, 18.0, 20.0, border: 2.5, nx: 4, ny: 5, bite: 1.1)
-let brushEdit = brush(tip: pt(9.4, 14.8), length: 15.2), brushAlone = brush(tip: pt(5.6, 17.4), length: 19.4)
+let brushEdit = brush(tip: pt(9.4, 14.8), length: 15.2)
 let seigaiha: [CGPath] = [6, 12, 18].map { stroke(arc($0, 20.6, 3.0, 180, 360), 1.7) }
 
 /// 加号是毛笔写的“十”：横画起笔顿一下、往右上走、收笔再按一下；竖画起笔斜切，往下收成悬针。
 func brushedCross() -> CGPath {
-    let across = curve("M 3.5 10.9 L 5.6 11.0 C 9.0 10.9 14.0 10.5 18.2 10.0 C 19.7 9.8 20.9 10.6 20.7 11.8 C 20.5 12.9 19.2 13.2 18.0 12.9 C 14.0 12.4 9.0 12.9 5.2 13.7 C 4.1 13.9 3.1 12.3 3.5 10.9 Z")
+    let across = brushedAcross()
     let down = curve("M 10.5 3.3 L 13.5 4.3 C 13.6 8.0 13.4 13.0 12.7 17.5 C 12.5 19.0 12.3 20.4 11.9 21.6 C 11.5 20.0 11.2 18.5 11.1 17.0 C 10.8 12.0 10.8 8.0 10.9 5.6 C 10.9 4.7 10.3 4.1 10.5 3.3 Z")
     return union([across, down, stroke(across, 0.5), stroke(down, 0.5)])
+}
+
+/// 关闭是同一支笔写的“乂”：先一撇，起笔顿、往左下出锋；再一捺，越走越重，脚上往右挑尖。
+func brushedX() -> CGPath {
+    let left = curve("M 16.7 4.2 L 19.3 5.5 C 17.4 8.6 14.4 12.0 11.0 15.1 C 8.9 17.0 6.8 18.6 4.6 19.8 C 6.2 18.0 7.8 16.0 9.4 13.9 C 11.8 10.6 14.2 7.8 16.1 5.8 C 16.5 5.3 16.6 4.8 16.7 4.2 Z")
+    let right = curve("M 4.9 6.1 L 7.0 4.6 C 8.6 7.2 10.8 9.9 13.3 12.2 C 15.4 14.2 17.6 15.9 20.4 17.3 C 19.2 18.2 17.8 18.6 16.4 18.4 C 14.7 16.9 13.1 15.3 11.7 13.6 C 9.2 11.2 6.9 8.7 4.9 6.1 Z")
+    return union([left, right, stroke(left, 0.5), stroke(right, 0.5)])
+}
+
+/// 完成是一笔“レ”：左边短而重，起笔斜切、几乎竖直地顿下去；到底一折，再往右上提，越走越细，收成尖。
+func brushedCheck() -> CGPath {
+    let path = curve("M 4.4 11.6 L 7.0 10.4 C 7.4 12.2 8.1 13.9 9.1 15.6 C 12.6 11.7 16.4 7.9 20.6 4.4 C 17.0 8.7 13.6 13.1 10.4 17.6 L 9.0 19.5 L 7.4 18.4 C 6.0 16.3 5.1 14.0 4.4 11.6 Z")
+    return union([path, stroke(path, 0.5)])
+}
+
+/// 笔写的横画：“十”的那一横，单用时是“一”。
+func brushedAcross() -> CGPath {
+    curve("M 3.5 10.9 L 5.6 11.0 C 9.0 10.9 14.0 10.5 18.2 10.0 C 19.7 9.8 20.9 10.6 20.7 11.8 C 20.5 12.9 19.2 13.2 18.0 12.9 C 14.0 12.4 9.0 12.9 5.2 13.7 C 4.1 13.9 3.1 12.3 3.5 10.9 Z")
+}
+
+/// 以 `from` 为准放大缩小，再挪到 `to`。
+func placed(_ path: CGPath, from: CGPoint, to: CGPoint, scale x: CGFloat, _ y: CGFloat? = nil) -> CGPath {
+    var t = CGAffineTransform(translationX: to.x, y: to.y).scaledBy(x: x, y: y ?? x).translatedBy(x: -from.x, y: -from.y)
+    return path.copy(using: &t)!
+}
+
+/// 改名：右上一支小一号的笔，刚写完底下的“一”。
+func renameBrush() -> Glyph {
+    let one = placed(brushedAcross(), from: pt(12, 12), to: pt(11.9, 19.5), scale: 1.1, 0.88)
+    let tip = pt(10.8, 16.35), pen = brush(tip: tip, length: 15.6)
+    let ferrule = stroke(line(tip.x + 4.0, tip.y - 6.8, tip.x + 6.8, tip.y - 4.0), 0.9)
+    let small = [minus(pen.handle, ferrule), pen.tuft].map { placed($0, from: tip, to: tip, scale: 0.94) }
+    return Glyph("pencil", line: small + [one, stroke(one, 0.5)])
+}
+
+/// 追加感想：窄长的一枚短册，纸头上穿一个孔，绳从孔里出来、越过纸边，顶端一个小结；纸上是同一支笔写的“十”。
+func slipWithPlus() -> Glyph {
+    let paper = stroke(rr(7.4, 5.4, 9.2, 16.2, 0.8)), hole = stroke(disc(12, 8.4, 1.2), 1.0)
+    let ten = placed(brushedCross(), from: pt(12, 12), to: pt(12, 15.7), scale: 0.28)
+    let string = union([disc(12, 1.8, 1.1), stroke(line(12, 2.4, 12, 6.9), 1.2)]) // 平涂在线条下面：纸边和孔都压着绳，保持完整
+    return Glyph("append", line: [paper, hole, ten, stroke(ten, 0.7)].map { turned($0, 4) }, tone: [turned(string, 4)])
+}
+
+/// 写：窄长的一张纸，上面竖着写了一行字；笔从右下斜着落上来，笔尖正在这行字的末尾；右上一轮日。
+func writeSlip() -> Glyph {
+    let tip = pt(7.4, 14.0), pen = brush(tip: tip, length: 15.2)
+    let handle = turned(pen.handle, 74, about: tip), tuft = turned(pen.tuft, 74, about: tip)
+    let paper = stroke(rr(3.6, 2.6, 7.6, 18.8, 0.7))
+    return Glyph("write", line: [minus(paper, stroke(handle, 2.0), stroke(tuft, 2.0)), handle, tuft],
+                 tone: [stroke(line(7.4, 6.2, 7.4, 11.6), 1.7)], sun: [disc(17.8, 6.2, 3.0)])
+}
+
+/// 那年今日：叠着的两页日めくり，后面那页（上一年）往右上错开，只露出一条水色；前面是今天，一轮日。
+func onThisDay() -> Glyph {
+    let front = rr(2.6, 5.6, 15.6, 15.9, 1.7), d: CGFloat = 2.8
+    let back = minus(rr(2.6 + d, 5.6 - d, 15.6, 15.9, 1.7), front, stroke(front, 1.7))
+    return Glyph("onthisday",
+                 line: [stroke(rr(3.5, 7.0, 13.8, 13.6, 0.8)), minus(rr(2.6, 5.6, 15.6, 4.8, 1.7), disc(7.0, 8.0, 0.85), disc(13.8, 8.0, 0.85))],
+                 tone: [back], sun: [disc(10.4, 15.1, 2.7)])
+}
+
+/// 折纸的纸飞机：上半张机翼是线，下半张是一块平涂，中间一道折缝，机腹折下来一角。
+func paperPlane() -> Glyph {
+    let upper = poly([(20.8, 3.2), (3.0, 9.8), (9.6, 13.6)], closed: true)
+    let lower = solid([(20.9, 5.6), (12.0, 14.4), (15.6, 20.6)], round: 0.5)
+    let belly = minus(solid([(9.2, 13.6), (9.6, 20.4), (13.6, 16.4), (11.0, 13.6)], round: 0.5), lower, stroke(lower, 1.5))
+    return Glyph("send", line: [stroke(upper), belly], tone: [lower])
+}
+
+/// 没写进：短册被风吹歪了，上面只有一道横（和追加感想的“十”相对）；左边两道风。
+func blownSlip() -> Glyph {
+    let slip = curve("M 6.8 5.6 L 14.8 3.2 C 15.0 8.6 17.0 13.4 20.6 17.4 L 13.0 20.9 C 9.2 16.4 7.0 11.2 6.8 5.6 Z")
+    return Glyph("alert", line: [minus(stroke(slip), disc(10.8, 4.4, 1.2)), stroke(line(11.1, 12.8, 14.3, 11.5), 1.8)],
+                 tone: [stroke(line(3.0, 13.0, 5.4, 13.0), 1.6), stroke(line(2.6, 17.4, 7.4, 17.4), 1.6)])
+}
+
+/// 空相纸：四角插在相册的三角相角里，里面什么也没有；贴得稍微歪一点，才像相册里的照片，不像取景框。
+func emptyPhoto() -> Glyph {
+    let (x0, x1, y0, y1, s): (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) = (2.5, 21.5, 3.5, 20.5, 4.2)
+    let corners = [(x0, y0, x0 + s, y0 + s), (x1, y0, x1 - s, y0 + s), (x0, y1, x0 + s, y1 - s), (x1, y1, x1 - s, y1 - s)].map {
+        solid([($0.0, $0.1), ($0.2, $0.1), ($0.0, $0.3)], round: 0.5)
+    }
+    let paper = minus(stroke(rr(3.8, 4.8, 16.4, 14.4, 0.6)), union(corners.flatMap { [$0, stroke($0, 1.6)] }))
+    return Glyph("empty.photo", line: [turned(paper, -6)], tone: corners.map { turned($0, -6) })
+}
+
+/// 没有找到：镜里没有富士，只有一道水平线，上面一片雾（槍霞，两道错开的横带）。
+func emptySearch() -> Glyph {
+    Glyph("empty.search",
+          line: [stroke(disc(10.6, 10.6, 6.6)), stroke(line(15.7, 15.7, 20.4, 20.4), 2.4), stroke(line(5.0, 13.2, 16.2, 13.2), 1.5)],
+          tone: [stroke(line(7.9, 10.2, 11.2, 10.2), 2.0), stroke(line(9.9, 8.3, 13.0, 8.3), 2.0)])
+}
+
+/// 线勾的一块，里面留一道缝再平涂。
+func filledOutline(_ shape: CGPath, gap: CGFloat) -> (line: CGPath, tone: CGPath) {
+    (stroke(shape), minus(shape, stroke(shape, W + gap * 2)))
+}
+
+/// 月牙和一颗星；日式的画法里，星就是一个点。
+func moonAndStar() -> Glyph {
+    let moon = filledOutline(minus(disc(11.2, 12.8, 8.2), disc(15.8, 8.2, 7.4)), gap: 0.8)
+    return Glyph("moon", line: [moon.line, disc(17.6, 6.6, 1.4)], tone: [moon.tone])
+}
+
+/// 半日半月：左半是日，右半沿着同一个圆收成月牙，中间一道缝。
+func sunMoon() -> Glyph {
+    func half(_ x: CGFloat, _ width: CGFloat) -> CGPath { CGPath(rect: CGRect(x: x, y: 0, width: width, height: 24), transform: nil) }
+    let sun = disc(12, 12, 8.7).intersection(half(0, 10.9), using: .winding)
+    let moon = filledOutline(minus(disc(12, 12, 8.2).intersection(half(13.6, 11), using: .winding), disc(-2.7, 12, 17.9)), gap: 0.65)
+    return Glyph("auto", line: [moon.line], tone: [moon.tone], sun: [union([sun, stroke(sun, 0.8)])])
 }
 
 let glyphs: [Glyph] = [
@@ -290,23 +408,26 @@ let glyphs: [Glyph] = [
           line: [stroke(disc(10.6, 10.6, 6.6)), stroke(line(15.7, 15.7, 20.4, 20.4), 2.4)],
           tone: [fuji(10.6, 13.6, 9.4, 5.0).intersection(disc(10.6, 10.6, 4.9), using: .winding)]),
 
-    // 日记的四种看法：卷轴、日めくり、市松、绘图
+    // 日记的四种看法：卷轴、日めくり、市松、绘图。`.small` 是 16 pt 以下用的简化版
     Glyph("list",
           line: [stroke(rr(3.6, 3.8, 6.6, 6.6, 1.7), 1.6), stroke(rr(3.6, 13.6, 6.6, 6.6, 1.7), 1.6), stroke(line(13.4, 5.6, 20.4, 5.6)), stroke(line(13.4, 15.4, 20.4, 15.4))],
           tone: [stroke(line(13.4, 9.0, 17.6, 9.0), 1.6), stroke(line(13.4, 18.8, 17.6, 18.8), 1.6), fuji(6.9, 19.0, 4.6, 2.9, snow: false)],
           sun: [disc(6.9, 7.1, 1.5)]),
+    Glyph("list.small",
+          line: [stroke(rr(3.6, 3.8, 6.4, 6.4, 1.6), 2), stroke(rr(3.6, 13.8, 6.4, 6.4, 1.6), 2), stroke(line(14.2, 7, 20.4, 7), 2.2), stroke(line(14.2, 17, 20.4, 17), 2.2)]),
     Glyph("calendar", line: dayCalendar(), sun: [disc(11.4, 13.7, 3.1)]),
     Glyph("photos",
           line: [(0, 0), (2, 0), (1, 1), (0, 2), (2, 2)].map { rr(3.2 + CGFloat($0.0) * 6.1, 3.2 + CGFloat($0.1) * 6.1, 5.4, 5.4, 1.3) },
           tone: [(1, 0), (0, 1), (2, 1), (1, 2)].map { rr(3.2 + CGFloat($0.0) * 6.1, 3.2 + CGFloat($0.1) * 6.1, 5.4, 5.4, 1.3) }),
+    Glyph("photos.small", line: [rr(3.4, 3.4, 7.9, 7.9, 1.8), rr(12.7, 12.7, 7.9, 7.9, 1.8)], tone: [rr(12.7, 3.4, 7.9, 7.9, 1.8), rr(3.4, 12.7, 7.9, 7.9, 1.8)]),
     Glyph("map",
           line: [stroke(poly([(3.6, 6.6), (9, 4.3), (15, 6.6), (20.4, 4.3), (20.4, 17.4), (15, 19.7), (9, 17.4), (3.6, 19.7)], closed: true))],
           tone: [fuji(11.2, 16.2, 11.4, 5.8)], sun: [disc(16.6, 8.8, 1.5)]),
 
-    // 最基本的记号：保持最朴素，一眼能认
+    // 最基本的记号：保持最朴素，一眼能认。添加、关闭、完成是同一支笔写的
     Glyph("plus", line: [brushedCross()]),
-    Glyph("xmark", line: cross(12, 12, 6.2).map { stroke($0, 2.2) }),
-    Glyph("checkmark", line: [stroke(check(12, 12.2, 14.6), 2.2)]),
+    Glyph("xmark", line: [brushedX()]),
+    Glyph("checkmark", line: [brushedCheck()]),
     Glyph("chevron.right", line: [stroke(poly([(9, 5.6), (15.4, 12), (9, 18.4)]), 2.2)]),
     Glyph("chevron.down", line: [stroke(poly([(5.6, 9), (12, 15.4), (18.4, 9)]), 2.2)]),
     Glyph("chevron.up", line: [stroke(poly([(5.6, 15), (12, 8.6), (18.4, 15)]), 2.2)]),
@@ -319,16 +440,11 @@ let glyphs: [Glyph] = [
           line: [minus(stroke(rr(4.0, 6.4, 14, 14, 3.2)), CGPath(rect: CGRect(x: 9.8, y: 2, width: 12.4, height: 12.6), transform: nil)),
                  minus(brushEdit.handle, stroke(line(13.6, 8.0, 16.2, 10.6), 0.8)), brushEdit.tuft],
           tone: [stroke(line(7.2, 17.0, 11.2, 17.0), 1.7)]),
-    Glyph("pencil",
-          line: [minus(brushAlone.handle, stroke(line(11.6, 8.8, 14.2, 11.4), 0.8)), brushAlone.tuft],
-          tone: [stroke(curve("M 4.4 20.6 Q 9 19.2 15.4 20.4"), 1.9)]),
+    renameBrush(),
     Glyph("share",
           line: [stroke(poly([(8.2, 10.4), (5, 10.4), (5, 20.4), (19, 20.4), (19, 10.4), (15.8, 10.4)]))] + arrowUp().line, tone: arrowUp().tone),
     Glyph("trash", line: basket().line, tone: basket().tone),
-    Glyph("append",
-          line: [turned(minus(stroke(rr(8.0, 6.6, 8.8, 15.2, 1.3)), disc(12.4, 6.6, 1.3)), 9), turned(stroke(line(12.4, 11.6, 12.4, 17.2), 1.7), 9),
-                 turned(stroke(line(9.6, 14.4, 15.2, 14.4), 1.7), 9)],
-          tone: [stroke(curve("M 13.4 6.6 C 13.6 4.6 11.2 4.4 11.4 2.8 C 11.6 1.4 14.4 1.6 14.2 3.2"), 1.4)]),
+    slipWithPlus(),
     Glyph("refresh", line: [tomoe().a], tone: [tomoe().b]),
     Glyph("eye",
           line: [stroke(curve("M 2.8 12 C 5.4 7.4 8.5 5.8 12 5.8 C 15.5 5.8 18.6 7.4 21.2 12 C 18.6 16.6 15.5 18.2 12 18.2 C 8.5 18.2 5.4 16.6 2.8 12 Z")),
@@ -368,7 +484,6 @@ let glyphs: [Glyph] = [
               return stroke(line(12 + cos(a) * 3.4, 12 + sin(a) * 3.4, 12 + cos(a) * 5.4, 12 + sin(a) * 5.4), 1.3)
           },
           sun: [disc(12, 12, 1.7)]),
-    Glyph("text", line: [stroke(line(17.2, 4.6, 17.2, 19.4)), stroke(line(12, 4.6, 12, 19.4))], tone: [stroke(line(6.8, 4.6, 6.8, 13.2))]),
     Glyph("doc",
           line: [stroke(rr(4.8, 3.6, 14.4, 16.8, 1.8)), stroke(rr(12.2, 6.6, 3.8, 7.4, 0.9), 1.4)],
           tone: [stroke(line(8.2, 4.6, 8.2, 19.4), 1.4)] + [6.8, 10.3, 13.8, 17.3].map { stroke(line(5.6, $0, 8.2, $0), 1.4) }),
@@ -387,6 +502,19 @@ let glyphs: [Glyph] = [
     Glyph("check.circle.fill", line: [minus(disc(12, 12, 9.2), stroke(check(12, 12.2, 8.6), 2.0))]),
     Glyph("xmark.circle.fill", line: [minus(disc(12, 12, 9.2), stroke(cross(12, 12, 3.1)[0], 1.9), stroke(cross(12, 12, 3.1)[1], 1.9))]),
     Glyph("calendar.plus", line: dayCalendar() + [stroke(line(11.4, 10.6, 11.4, 16.8), 1.7), stroke(line(8.3, 13.7, 14.5, 13.7), 1.7)]),
+
+    // 系统外壳和 Watch：写、那年今日、发出、没写进
+    writeSlip(), onThisDay(), paperPlane(), blownSlip(),
+
+    // 空状态：空相纸、镜里没有富士
+    emptyPhoto(), emptySearch(),
+
+    // 深浅色：初日、月和星、半日半月
+    Glyph("sun",
+          line: [stroke(line(3.2, 16.6, 20.8, 16.6)), stroke(line(12, 3.4, 12, 5.2)), stroke(line(4.6, 6.8, 5.9, 8.1)), stroke(line(19.4, 6.8, 18.1, 8.1))],
+          tone: [stroke(line(8.0, 20.2, 16.0, 20.2), 1.7)],
+          sun: [disc(12, 14.9, 5.6).intersection(CGPath(rect: CGRect(x: 0, y: 0, width: 24, height: 14.9), transform: nil), using: .winding)]),
+    moonAndStar(), sunMoon(),
 ]
 
 // MARK: - 输出：自定义符号的 SVG
@@ -452,7 +580,7 @@ func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
     CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
 }
 
-let labels: [String: String] = ["journal": "日记 · 邮票", "review": "回顾 · 初日と青海波", "search": "搜索 · 镜中富士", "list": "列表 · 日之丸", "calendar": "日历 · 日めくり", "photos": "照片 · 市松", "map": "地图 · 绘图", "plus": "添加 · 笔写的十", "xmark": "关闭", "checkmark": "完成", "chevron.right": "前往", "chevron.down": "展开", "chevron.up": "收起", "more": "更多", "edit": "编辑 · 毛笔", "pencil": "改名 · 毛笔", "share": "分享 · 和矢", "trash": "删除 · 屑笼", "append": "追加感想 · 短册", "refresh": "同步 · 巴", "arrow.out": "跳转", "eye": "取消隐藏", "keyboard.down": "收起键盘", "collapse": "收起", "tag": "标签 · 荷札", "hashtag": "插入标签 · 井桁", "place": "地点 · 鸟居", "settings": "设置 · 源氏车", "camera": "拍照", "album": "相册", "mic": "口述", "mic.fill": "口述中", "people": "人物 · 木芥子", "suggestion": "建议 · 梅", "text": "有文字 · 竖排", "doc": "导出 · 和綴じ", "video": "视频", "live": "实况", "phone": "手机", "cloud": "iCloud · 瑞云", "circle": "未选", "check.circle": "选择", "check.circle.fill": "已选", "xmark.circle.fill": "清除", "calendar.plus": "选日期"]
+let labels: [String: String] = ["journal": "日记 · 邮票", "review": "回顾 · 初日と青海波", "search": "搜索 · 镜中富士", "list": "列表 · 日之丸", "calendar": "日历 · 日めくり", "photos": "照片 · 市松", "map": "地图 · 绘图", "plus": "添加 · 笔写的十", "xmark": "关闭 · 笔写的乂", "checkmark": "完成 · 笔写的レ", "chevron.right": "前往", "chevron.down": "展开", "chevron.up": "收起", "more": "更多", "edit": "编辑 · 毛笔", "pencil": "改名 · 毛笔", "share": "分享 · 和矢", "trash": "删除 · 屑笼", "append": "追加感想 · 短册", "refresh": "同步 · 巴", "arrow.out": "跳转", "eye": "取消隐藏", "keyboard.down": "收起键盘", "collapse": "收起", "tag": "标签 · 荷札", "hashtag": "插入标签 · 井桁", "place": "地点 · 鸟居", "settings": "设置 · 源氏车", "camera": "拍照", "album": "相册", "mic": "口述", "mic.fill": "口述中", "people": "人物 · 木芥子", "suggestion": "建议 · 梅", "doc": "导出 · 和綴じ", "video": "视频", "live": "实况", "phone": "手机", "cloud": "iCloud · 瑞云", "circle": "未选", "check.circle": "选择", "check.circle.fill": "已选", "xmark.circle.fill": "清除", "calendar.plus": "选日期", "list.small": "列表 · 小尺寸", "photos.small": "照片 · 小尺寸", "write": "写 · 短册と筆", "onthisday": "那年今日 · 日めくり", "send": "发出 · 折り紙", "alert": "没写进 · 風と短册", "empty.photo": "照片库是空的 · 相角", "empty.search": "没有找到 · 霞", "sun": "浅色 · 初日", "moon": "深色 · 月と星", "auto": "跟随系统 · 半日半月"]
 func sheet(dark: Bool) -> CGImage {
     let columns = 8, cell: CGFloat = 132, rows = (glyphs.count + columns - 1) / columns
     let width = Int(cell) * columns + 40, height = Int(cell) * rows + 40
@@ -491,7 +619,7 @@ func sheet(dark: Bool) -> CGImage {
     return cg.makeImage()!
 }
 
-/// 逐个检查用的大样：一页八个，每个一张大图、三种小尺寸（双色和单色）。
+/// 逐个检查用的大样：一页八个，每个一张大图、四个小尺寸（三色和单色）。
 func closeUp(_ list: [Glyph]) -> CGImage {
     let cell: CGFloat = 250, columns = 4, rows = (list.count + columns - 1) / columns
     let width = Int(cell) * columns, height = Int(cell) * rows
@@ -533,6 +661,54 @@ func closeUp(_ list: [Glyph]) -> CGImage {
     return cg.makeImage()!
 }
 
+/// 小尺寸对照：按 @3x 画 36、20、16 pt，三色和单色，覆盖全部图标。验收小尺寸看这张。
+func smallSizes() -> CGImage {
+    let columns = 7, cellWidth: CGFloat = 100, cellHeight: CGFloat = 80, scale: CGFloat = 3
+    let width = Int(cellWidth * scale) * columns, height = Int(cellHeight * scale) * ((glyphs.count + columns - 1) / columns)
+    let cg = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    cg.setFillColor(rgb(0xFBF9F4))
+    cg.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    cg.translateBy(x: 0, y: CGFloat(height))
+    cg.scaleBy(x: scale, y: -scale)
+    for (i, glyph) in glyphs.enumerated() {
+        let x = CGFloat(i % columns) * cellWidth, y = CGFloat(i / columns) * cellHeight
+        for (dx, dy, size, mono) in [(6, 10, 36, false), (50, 6, 20, false), (76, 8, 16, false), (50, 34, 20, true), (76, 36, 16, true)] as [(CGFloat, CGFloat, CGFloat, Bool)] {
+            cg.saveGState()
+            cg.translateBy(x: x + dx, y: y + dy)
+            cg.scaleBy(x: size / 24, y: size / 24)
+            for layer in glyph.layers {
+                cg.addPath(layer.path)
+                cg.setFillColor(mono || layer.level == 0 ? rgb(0x14243A) : layer.level == 1 ? rgb(0x5C9CCB, 0.85) : rgb(0xE2452F))
+                cg.fillPath()
+            }
+            cg.restoreGState()
+        }
+        let font = CTFontCreateWithName("PingFangSC-Medium" as CFString, 7.5, nil)
+        let text = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, glyph.name as CFString,
+            [kCTFontAttributeName: font, kCTForegroundColorAttributeName: rgb(0x14243A, 0.6)] as CFDictionary)!)
+        cg.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        cg.textPosition = pt(x + 6, y + 66)
+        CTLineDraw(text, cg)
+    }
+    return cg.makeImage()!
+}
+
+/// 桌面快捷操作的模板图：35 × 35 pt 的画布，图标 28 pt 居中；纯黑加透明，系统按模板着色。
+func template(_ glyph: Glyph, scale: CGFloat) -> CGImage {
+    let side = 35 * scale, size = 28 * scale
+    let cg = CGContext(data: nil, width: Int(side), height: Int(side), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    cg.translateBy(x: (side - size) / 2, y: (side + size) / 2)
+    cg.scaleBy(x: size / 24, y: -size / 24)
+    cg.setFillColor(rgb(0x000000))
+    for layer in glyph.layers {
+        cg.addPath(layer.path)
+        cg.fillPath()
+    }
+    return cg.makeImage()!
+}
+
 func write(_ image: CGImage, to url: URL) {
     let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
     CGImageDestinationAddImage(destination, image, nil)
@@ -542,18 +718,41 @@ func write(_ image: CGImage, to url: URL) {
 // MARK: - 入口
 
 let arguments = CommandLine.arguments
-let assets = URL(filePath: "PhotoDiary/Assets.xcassets/Glyphs", directoryHint: .isDirectory)
-if arguments.contains("--no-assets") {} else {
-try? FileManager.default.removeItem(at: assets)
-try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-try #"{"info":{"author":"xcode","version":1}}"#.write(to: assets.appending(path: "Contents.json"), atomically: true, encoding: .utf8)
-for glyph in glyphs {
-    let set = assets.appending(path: "glyph.\(glyph.name).symbolset", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
-    try symbolSVG(glyph).write(to: set.appending(path: "\(glyph.name).svg"), atomically: true, encoding: .utf8)
-    try #"{"info":{"author":"xcode","version":1},"symbols":[{"filename":"\#(glyph.name).svg","idiom":"universal"}]}"#
-        .write(to: set.appending(path: "Contents.json"), atomically: true, encoding: .utf8)
+/// 三个目标各一份：扩展和 Watch App 读不到 App 的资源目录。
+let catalogs = ["PhotoDiary", "PhotoDiaryWatch", "PhotoDiaryWidgets"].map { URL(filePath: "\($0)/Assets.xcassets", directoryHint: .isDirectory) }
+/// HomeScreenShortcut 的四项用的模板图（`shortcut.<名字>`），只有 App 要。
+let shortcuts = ["write", "camera", "onthisday", "search"]
+let folderInfo = #"{"info":{"author":"xcode","version":1}}"#
+
+/// 清空再建一个资源目录里的文件夹：改了名、删掉的图标不会留在里面。
+func emptyFolder(_ name: String, in catalog: URL) throws -> URL {
+    let folder = catalog.appending(path: name, directoryHint: .isDirectory)
+    try? FileManager.default.removeItem(at: folder)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try folderInfo.write(to: folder.appending(path: "Contents.json"), atomically: true, encoding: .utf8)
+    return folder
 }
+
+if !arguments.contains("--no-assets") {
+    for catalog in catalogs {
+        let folder = try emptyFolder("Glyphs", in: catalog)
+        for glyph in glyphs {
+            let set = folder.appending(path: "glyph.\(glyph.name).symbolset", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
+            try symbolSVG(glyph).write(to: set.appending(path: "\(glyph.name).svg"), atomically: true, encoding: .utf8)
+            try #"{"info":{"author":"xcode","version":1},"symbols":[{"filename":"\#(glyph.name).svg","idiom":"universal"}]}"#
+                .write(to: set.appending(path: "Contents.json"), atomically: true, encoding: .utf8)
+        }
+    }
+    let folder = try emptyFolder("Shortcuts", in: catalogs[0])
+    for name in shortcuts {
+        let set = folder.appending(path: "shortcut.\(name).imageset", directoryHint: .isDirectory), glyph = glyphs.first { $0.name == name }!
+        try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
+        for scale in [2, 3] { write(template(glyph, scale: CGFloat(scale)), to: set.appending(path: "\(name)@\(scale)x.png")) }
+        let images = [2, 3].map { #"{"filename":"\#(name)@\#($0)x.png","idiom":"universal","scale":"\#($0)x"}"# }.joined(separator: ",")
+        try #"{"images":[\#(images)],"info":{"author":"xcode","version":1},"properties":{"template-rendering-intent":"template"}}"#
+            .write(to: set.appending(path: "Contents.json"), atomically: true, encoding: .utf8)
+    }
 }
 print("glyphs: \(glyphs.count)")
 if let flag = arguments.firstIndex(of: "--preview"), arguments.count > flag + 1 {
@@ -561,6 +760,7 @@ if let flag = arguments.firstIndex(of: "--preview"), arguments.count > flag + 1 
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     write(sheet(dark: false), to: dir.appending(path: "glyphs.png"))
     write(sheet(dark: true), to: dir.appending(path: "glyphs-dark.png"))
+    write(smallSizes(), to: dir.appending(path: "small.png"))
     for page in 0..<(glyphs.count + 7) / 8 {
         write(closeUp(Array(glyphs[(page * 8)..<min(glyphs.count, page * 8 + 8)])), to: dir.appending(path: "page-\(page + 1).png"))
     }

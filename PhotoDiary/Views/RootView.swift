@@ -338,11 +338,10 @@ private struct FloatingTabBar: View {
         .quickMenuTrigger(.journal, menu: router.quickMenu, enabled: tab == .journal, accessibilityName: "视图")
     }
 
-    /// 收起时的小胶囊：当前标签的实心图标 + 名字；旁边有视图切换时只留图标。
+    /// 收起时的小胶囊：当前标签的图标 + 名字；旁边有视图切换时只留图标。
     private func compactItem(_ tab: AppTab, iconOnly: Bool) -> some View {
         HStack(spacing: 6) {
             Image(tab.symbol)
-                .symbolVariant(.fill)
                 .font(.system(size: 17, weight: .medium))
             if !iconOnly {
                 Text(tab.title)

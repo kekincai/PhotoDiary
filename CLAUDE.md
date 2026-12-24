@@ -7,7 +7,7 @@
 - **能用画面说明的，就不写文字说明。** 空状态只有一句标题，分组标题下不加副标题，设置 footer 只留画面表达不了的事实。新增一行说明前先问：去掉它用户会不会做错？详见 `docs/ui-redesign.md` 的“原则”。
 - 主题色只用在标签、“+”按钮、追加感想、选中态、今天的日期圆上，颜色交给照片。
 - 印章和 App 其余部分是同一种画法：平涂的朱红、白字、干净的几何边，不做旧、不加纹理。原印是图标邮票上那轮太阳——圆印、联珠边、篆书“本”（`DiarySeal`）。印（`SealMark`）只放在落定和署名的地方，一屏最多一枚，不当装饰；一两位数字的日期落定了，数字本身做成日期印（`DateSeal`，一轮红色的圆）；一行字的日期，印跟在行末，不压字。印面可以在设置里换（`SealFace`），代码里不要写死印上的字。朱红不是主题色，不用在按钮、选中态这些控件上。改图标和印章先看 `docs/seal-design.md` 和 `Tools/AppIcon/generate.sh --preview` 的样张；标识里的字自己画，不取字体的轮廓。
-- 图标是自己画的一套（`Tools/Glyphs/make-glyphs.swift`，资源名 `glyph.<名字>`），日式物件做母题：线条藏青，一块平涂的水色，红点只给“日”。不用 SF Symbols（Watch、小组件、快捷指令、主屏快捷操作这些系统画的地方除外）。改图标先看 `Tools/Glyphs/generate.sh --preview <目录>` 的样张。SwiftUI 自己画的地方写 `Image("glyph.xxx")`；系统菜单、工具栏、标签栏由 UIKit 画，只认 `Image.bridged("xxx")`（`Button("…", glyph:)`、`Button("…", menuGlyph:)`），写错了不报错，界面上是一块空白。
+- 图标是自己画的一套（`Tools/Glyphs/make-glyphs.swift`，资源名 `glyph.<名字>`；App、Watch、小组件三个目标各有一份资源，由 `Tools/Glyphs/generate.sh` 一起写，别手改），日式物件做母题：线条藏青，一块平涂的水色，红点只给“日”。不用 SF Symbols（Watch、小组件、快捷指令这些系统画的地方除外；主屏快捷操作用同一个脚本导出的模板图 `shortcut.<名字>`）。改图标先看 `Tools/Glyphs/generate.sh --preview <目录>` 的样张。SwiftUI 自己画的地方写 `Image("glyph.xxx")`；系统菜单、工具栏、标签栏由 UIKit 画，只认 `Image.bridged("xxx")`（`Button("…", glyph:)`、`Button("…", menuGlyph:)`），写错了不报错，界面上是一块空白。
 - 配色跟图标那枚邮票走：纸色底、藏青字（`Color.canvas`、`Color.ink`），数字用圆体（`.fontDesign(.rounded)`）。邮票的齿孔边（`StampEdge`）只用在真是“一枚票”的地方：日历的整版、分享图的相纸。
 - 回顾页顶上那幅画（`SceneCard`）和图标是同一份画法（SealKit 的 `StampScene`）：改它之前先存一份图标的校验值，改完跑 `Tools/AppIcon/generate.sh`，三张图标必须一个字节都不变。
 - 画印的代码在单独的目标 SealKit（`SealKit/`）里，图标脚本和各个目标共用，别搬回 App 目标；跟 SwiftUI、UserDefaults 沾边的不放进去。

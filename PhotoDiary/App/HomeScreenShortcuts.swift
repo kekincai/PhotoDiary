@@ -47,31 +47,34 @@ enum HomeScreenShortcut: String, CaseIterable {
         }
     }
 
-    func title(in language: AppLanguage) -> String {
+    func title(in language: AppLanguage) -> String { Self.text(titleKey, in: language) }
+
+    /// 副标题：“写日记”写的是哪张照片，“那年今日”是几年前（往年不止一篇时说最近的那年）。只说这些，不露日记内容。
+    func subtitle(yearsAgo: Int?, in language: AppLanguage) -> String? {
+        switch self {
+        case .write: Self.text("最新一张照片", in: language)
+        case .onThisDay: yearsAgo.map { Self.text("\($0) 年前", in: language) }
+        case .camera, .search: nil
+        }
+    }
+
+    private static func text(_ key: String.LocalizationValue, in language: AppLanguage) -> String {
         let resolved = language.resolved
         let bundle = Bundle.main.path(forResource: resolved.rawValue, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
-        return String(localized: titleKey, bundle: bundle, locale: resolved.locale)
+        return String(localized: key, bundle: bundle, locale: resolved.locale)
     }
 
-    /// 系统图标名；“写日记”用自带的模板图 ShortcutSeal（印），见 `icon`。
-    var systemImageName: String {
+    /// 自己画的那套图标的单色模板图，由 Tools/Glyphs/generate.sh 导出（快捷操作不收自定义符号）。名字写错的话系统画一块空白。
+    var imageName: String {
         switch self {
-        case .write: "square.and.pencil"
-        case .camera: "camera"
-        case .onThisDay: "clock.arrow.circlepath"
-        case .search: "magnifyingglass"
+        case .write: "shortcut.write"
+        case .camera: "shortcut.camera"
+        case .onThisDay: "shortcut.onthisday"
+        case .search: "shortcut.search"
         }
     }
 
-    static let sealImageName = "ShortcutSeal"
-
-    var icon: UIApplicationShortcutIcon {
-        // 模板图还没放进资源目录时系统会画一块空白：退回系统图标。
-        if self == .write, UIImage(named: Self.sealImageName) != nil {
-            return UIApplicationShortcutIcon(templateImageName: Self.sealImageName)
-        }
-        return UIApplicationShortcutIcon(systemImageName: systemImageName)
-    }
+    var icon: UIApplicationShortcutIcon { UIApplicationShortcutIcon(templateImageName: imageName) }
 }
 
 @MainActor
@@ -79,28 +82,29 @@ enum HomeScreenShortcuts {
     struct Item: Equatable {
         let shortcut: HomeScreenShortcut
         let title: String
+        let subtitle: String?
     }
 
-    /// 列哪几项、什么顺序。没有相机不列“拍照”，往年的今天没有日记不列“那年今日”。不加副标题：会把日记内容露在桌面上。
-    static func items(hasCamera: Bool, hasOnThisDay: Bool, language: AppLanguage) -> [Item] {
+    /// 列哪几项、什么顺序。没有相机不列“拍照”，往年的今天没有日记（`yearsAgo` 是 nil）不列“那年今日”。
+    static func items(hasCamera: Bool, yearsAgo: Int?, language: AppLanguage) -> [Item] {
         HomeScreenShortcut.allCases
             .filter { shortcut in
                 switch shortcut {
                 case .camera: hasCamera
-                case .onThisDay: hasOnThisDay
+                case .onThisDay: yearsAgo != nil
                 case .write, .search: true
                 }
             }
-            .map { Item(shortcut: $0, title: $0.title(in: language)) }
+            .map { Item(shortcut: $0, title: $0.title(in: language), subtitle: $0.subtitle(yearsAgo: yearsAgo, in: language)) }
     }
 
     static var deviceHasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
-    /// 按现在的状态重设桌面快捷操作。
-    static func update(hasOnThisDay: Bool) {
-        let items = items(hasCamera: deviceHasCamera, hasOnThisDay: hasOnThisDay, language: AppLanguage.current)
+    /// 按现在的状态重设桌面快捷操作。`yearsAgo`：那年今日最近的一篇是几年前，没有是 nil。
+    static func update(yearsAgo: Int?) {
+        let items = items(hasCamera: deviceHasCamera, yearsAgo: yearsAgo, language: AppLanguage.current)
         let shortcutItems = items.map {
-            UIApplicationShortcutItem(type: $0.shortcut.type, localizedTitle: $0.title, localizedSubtitle: nil,
+            UIApplicationShortcutItem(type: $0.shortcut.type, localizedTitle: $0.title, localizedSubtitle: $0.subtitle,
                                       icon: $0.shortcut.icon, userInfo: nil)
         }
         guard UIApplication.shared.shortcutItems != shortcutItems else { return }
