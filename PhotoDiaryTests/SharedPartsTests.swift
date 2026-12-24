@@ -138,7 +138,7 @@ struct SharedPartsTests {
     @Test func failedShareStopsSpinning() async {
         let entry = DiaryEntry(id: "share-missing", caption: "风很舒服", keywords: [], creationDate: fixedNow, latitude: nil, longitude: nil,
                                mediaKind: .photo, isCloudShared: false, pixelWidth: 4, pixelHeight: 3)
-        await #expect(throws: (any Error).self) { try await SharedDiary(entry: entry, brand: .blue).jpegData() }
+        await #expect(throws: (any Error).self) { try await SharedDiary(entry: entry, brand: .blue, store: makeStore(library: FakeLibrary())).jpegData() }
         #expect(!ShareProgress.shared.isRendering(entry.id))
     }
 

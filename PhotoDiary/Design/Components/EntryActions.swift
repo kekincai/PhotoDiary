@@ -8,6 +8,7 @@ import UIKit
 struct EntryContextMenu: ViewModifier {
     let entry: DiaryEntry
     @Environment(Router.self) private var router
+    @Environment(DiaryStore.self) private var store
     @Environment(\.brand) private var brand
     /// 点了几次“删除照片…”。
     @State private var askDelete = 0
@@ -36,7 +37,7 @@ struct EntryContextMenu: ViewModifier {
                 router.editor = EditorRequest(assetID: entry.id, mode: .edit)
             }
             Divider()
-            let shared = SharedDiary(entry: entry, brand: brand)
+            let shared = SharedDiary(entry: entry, brand: brand, store: store)
             ShareLink(item: shared, preview: SharePreview(entry.title, image: shared)) {
                 Label { Text("分享") } icon: { Image.bridged("share") }
             }

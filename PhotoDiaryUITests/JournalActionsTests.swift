@@ -100,11 +100,25 @@ final class JournalActionsTests: DiaryUITestCase {
     }
 }
 
-/// 今天还没写时，日历里今天的圆点了就能写。种子照片里今天已经有一篇：先清掉，点完再照原样写回去。
+/// 今天还没写时，回顾那幅画上的那行字、日历里今天的圆点了就能写。种子照片里今天已经有一篇：先清掉，点完再照原样写回去。
 /// 类名让它排在最后跑：万一中途失败，不连累别的测试。
 final class WrittenTodayTests: DiaryUITestCase {
-    @MainActor func testCalendarTodayOpensAddFromPhotosWhenUnwritten() {
+    @MainActor func testUnwrittenTodayOpensAddFromPhotos() {
+        openTab("回顾")
+        let scene = app.descendants(matching: .any).matching(identifier: "review.scene").firstMatch
+        XCTAssertTrue(scene.waitForExistence(timeout: 10), "回顾页顶上没有那幅画")
+        // 今天写了：那行字只是字，点画只是看它动一下。
+        XCTAssertFalse(app.buttons["review.write"].exists, "今天写了，画上还有去写的按钮")
+        scene.tap()
+        XCTAssertFalse(app.navigationBars["从照片添加"].waitForExistence(timeout: 2), "点画打开了从照片添加")
+
         clearDiary(containing: "银杏开始黄了")
+        openTab("回顾")
+        tap(app.buttons["review.write"], "画上“今年写了…”那行字")
+        XCTAssertTrue(app.navigationBars["从照片添加"].waitForExistence(timeout: 10), "点那行字没有打开从照片添加")
+        tap(app.buttons["关闭"])
+        XCTAssertTrue(app.navigationBars["从照片添加"].waitForNonExistence(timeout: 10))
+
         switchJournal(to: "日历")
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "今天，")).firstMatch
         tap(today, "日历里今天的圆")

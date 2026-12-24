@@ -679,6 +679,14 @@ final class DiaryStore {
         return reviews
     }
 
+    /// 这篇是当年的第几篇（分享图上的面值）：按时间从早到晚数，第一篇是 1。
+    func numberInYear(_ id: String) -> Int? {
+        guard let index = positions[id] else { return nil }
+        // 新的在前：当年的连在一起，数到这一年的最后一篇（最早的那篇）为止。
+        let year = diaries[index].day.year
+        return diaries[index...].prefix { $0.day.year == year }.count
+    }
+
     func entries(tagged tag: String) -> [DiaryEntry] { byTag[tag] ?? [] }
 
     func entries(on day: DayStamp) -> [DiaryEntry] { byDay[day] ?? [] }

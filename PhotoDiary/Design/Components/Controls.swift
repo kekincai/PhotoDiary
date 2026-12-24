@@ -44,14 +44,14 @@ struct GlassSegmented<Value: Hashable>: View {
     }
 }
 
-/// 分组标题（22pt 衬线粗体）；可点的组带暖灰箭头。
+/// 分组标题（22pt 日记字体粗体，里面的数字用圆体）；可点的组带暖灰箭头。
 struct SectionTitle: View {
     let title: String
     var chevron = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(title)
+            Text(Self.roundingDigits(title))
                 .font(.diary(22, bold: true, relativeTo: .title2))
                 .foregroundStyle(Color.ink)
             if chevron {
@@ -63,6 +63,17 @@ struct SectionTitle: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    /// 只有数字换成圆体，别的字跟“字体”设置走。
+    static func roundingDigits(_ title: String) -> AttributedString {
+        var out = AttributedString()
+        for character in title {
+            var piece = AttributedString(String(character))
+            if character.isASCII, character.isNumber { piece.font = .numeral(22, weight: .semibold, relativeTo: .title2) }
+            out += piece
+        }
+        return out
     }
 }
 

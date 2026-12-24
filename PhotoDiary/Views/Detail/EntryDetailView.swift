@@ -371,7 +371,7 @@ struct EntryDetailView: View {
     private func bottomBar(_ entry: DiaryEntry) -> some View {
         HStack {
             // 分享一张图：照片和日记排在一起。
-            let shared = SharedDiary(entry: entry, brand: brand)
+            let shared = SharedDiary(entry: entry, brand: brand, store: store)
             ShareLink(item: shared, preview: SharePreview(entry.title, image: shared)) {
                 Group {
                     // 图还在排（照片可能要从 iCloud 下载）：转着，不像卡住了。

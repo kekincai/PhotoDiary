@@ -3,7 +3,7 @@ import Photos
 import UniformTypeIdentifiers
 
 /// 一年回顾最后一张：分享出去的图。和单篇的分享图（ShareCard）是同一张相纸：
-/// 上面是这一年的几张照片（9、4 或 1 张），下面是年份、篇数和常用的标签，右下角的落款是年份和骑在它末尾的印。
+/// 上面是这一年的几张照片（9、4 或 1 张），下面是年份、篇数和常用的标签，最底下左边是面值（年份），右边是印。
 struct YearShareCard<Photo: View>: View {
     let review: YearInReview
     @ViewBuilder let photo: (String) -> Photo
@@ -26,7 +26,8 @@ struct YearShareCard<Photo: View>: View {
             }
             .padding(.horizontal, 6)
             .padding(.top, 20)
-            SharePaper.Signature(text: String(review.year))
+            // 面值就是年份，落款不再写一遍，只留印。
+            SharePaper.Signature(value: String(review.year), date: nil)
                 .padding(.top, 8)
         }
         .padding(SharePaper.margin)
@@ -83,12 +84,8 @@ nonisolated struct SharedYear: Transferable, Sendable {
             }
         }
         let face = SealPreference.current
-        let renderer = ImageRenderer(content: card.frame(width: SharePaper.width)
+        return try await SharePaper.jpegData(card.frame(width: SharePaper.width)
             .environment(\.brand, brand)
             .environment(\.sealFace, face))
-        renderer.scale = SharePaper.scale
-        renderer.proposedSize = ProposedViewSize(width: SharePaper.width, height: nil)
-        guard let data = renderer.uiImage?.jpegData(compressionQuality: 0.9) else { throw CocoaError(.fileWriteUnknown) }
-        return data
     }
 }

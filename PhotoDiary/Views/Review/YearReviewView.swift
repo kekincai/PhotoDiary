@@ -3,7 +3,8 @@ import SwiftUI
 /// 一年回顾：全屏、左右翻的一叠卡片。封面（年份、篇数）→ 写得最多的月份 → 标签 → 地点 → 挑出来的几篇 → 分享图。
 ///
 /// 这是 App 里唯一“有表演”的地方：每张照片第一次翻到时像拍立得一样显影（DevelopingPhoto）。
-/// 翻页是分页滚动视图，全程跟手、可以中途抓回来；点右边下一张、点左边上一张，都不等显影。
+/// 翻页是分页滚动视图，全程跟手、可以中途抓回来；点右边下一张、点左边上一张，都不等显影；按住不放，显影停在那一刻；
+/// 往下拉，整张跟着手缩小，拉过头松手关掉。
 /// “减少动态效果”时不滑动、不显影，卡片之间淡入淡出。
 struct YearReviewView: View {
     let review: YearInReview
@@ -13,6 +14,8 @@ struct YearReviewView: View {
     @State private var position: YearCard?
     /// “减少动态效果”时的当前页。
     @State private var index = 0
+    @State private var hold = HoldStill()
+    @State private var pull = PullDown()
     /// 一页的宽度：点左边三分之一上一张，其余下一张。
     @State private var pageWidth: CGFloat = 390
 
@@ -32,10 +35,31 @@ struct YearReviewView: View {
                 paging(cards)
             }
         }
-        .overlay(alignment: .top) { header(count: cards.count) }
+        .environment(\.holdsStill, hold.isHeld)
+        .gesture(HoldGesture { held in held ? hold.press() : hold.release(at: .now) })
+        .overlay(alignment: .top) { dots(count: cards.count) }
+        .overlay(alignment: .topTrailing) { closeButton }
         .environment(\.colorScheme, .dark)
+        // 圆角按整屏裁：直接 clipShape 只到安全区，四边会露出底下的页面。
+        .mask { RoundedRectangle(cornerRadius: pull.distance > 0 ? 36 : 0, style: .continuous).ignoresSafeArea() }
+        // 减少动态效果：不跟着缩小、不挪动，只淡一点。
+        .scaleEffect(reduceMotion ? 1 : pull.scale, anchor: .top)
+        .offset(y: reduceMotion ? 0 : pull.offset)
+        .opacity(reduceMotion ? pull.scale : 1)
+        .gesture(PullDownGesture(onChange: { pull.distance = $0 }, onEnd: endPull))
+        // 系统的 zoom 转场自带的下拉、右滑关闭不用：在封面上往右滑也会把它关掉，松手的界线也不由这里定。
+        .interactiveDismissDisabled()
+        .presentationBackground(.clear)
         .statusBarHidden()
         .sensoryFeedback(.selection, trigger: current)
+        // VoiceOver 的“返回”手势（两指画 Z）关闭。
+        .accessibilityAction(.escape) { dismiss() }
+    }
+
+    /// 松手：拉过头就关掉，没到就弹回去。
+    private func endPull(_ distance: CGFloat) {
+        pull.distance = distance
+        if pull.closes { dismiss() } else { withAnimation(.drawer) { pull.distance = 0 } }
     }
 
     // MARK: 翻页
@@ -67,6 +91,7 @@ struct YearReviewView: View {
             .id(cards[index])
             .transition(.opacity)
             .gesture(DragGesture(minimumDistance: 24).onEnded { value in
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
                 if value.translation.width < -40 { go(by: 1) } else if value.translation.width > 40 { go(by: -1) }
             })
             // 没有滚动视图时，VoiceOver（三指轻扫）和切换控制靠这个翻页，不然只能停在封面上。
@@ -86,6 +111,8 @@ struct YearReviewView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
             // 点右边三分之二下一张，左边三分之一上一张（和“快拍”一样）。卡片里的按钮先拿到点按。
             .onTapGesture(coordinateSpace: .local) { location in
+                // 按住看了一会儿再松手，不算点。
+                guard !hold.swallowsTap(at: .now) else { return }
                 go(by: location.x < pageWidth / 3 ? -1 : 1)
             }
             .accessibilityElement(children: .contain)
@@ -102,37 +129,41 @@ struct YearReviewView: View {
         }
     }
 
-    // MARK: 顶部：页码条、关闭
+    // MARK: 顶部：走过几张、关闭
 
-    private func header(count: Int) -> some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 4) {
-                ForEach(0..<count, id: \.self) { i in
-                    Capsule()
-                        .fill(.white.opacity(i <= current ? 0.9 : 0.25))
-                        .frame(height: 3)
-                }
-            }
-            .animation(.snappy, value: current)
-            .accessibilityHidden(true)
-            HStack {
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image("glyph.xmark")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.press)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel("关闭")
-                .accessibilityIdentifier("yearReviewClose")
-                .largeContent(String(localized: "关闭", bundle: .app, locale: .app), image: "glyph.xmark")
+    /// 走过的是日，没走到的是还空着的一点。和卡片一样按整屏居中（iPhone Duo 的安全区右边窄一条）。
+    private func dots(count: Int) -> some View {
+        HStack(spacing: 8) {
+            ForEach(0..<count, id: \.self) { i in
+                Circle()
+                    .fill(i <= current ? Color.sun : .white.opacity(0.3))
+                    .frame(width: 5, height: 5)
             }
         }
-        .padding(.horizontal, Metrics.page)
+        .animation(.snappy, value: current)
+        .frame(maxWidth: .infinity)
+        .frame(height: 44)
+        .padding(.top, 8)
+        .ignoresSafeArea(edges: .horizontal)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var closeButton: some View {
+        Button {
+            dismiss()
+        } label: {
+            Image("glyph.xmark")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.press)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("关闭")
+        .accessibilityIdentifier("yearReviewClose")
+        .largeContent(String(localized: "关闭", bundle: .app, locale: .app), image: "glyph.xmark")
+        .padding(.trailing, Metrics.page)
         .padding(.top, 8)
     }
 
@@ -194,20 +225,13 @@ private struct YearCardView: View {
     var body: some View {
         switch card {
         case .cover:
-            VStack(spacing: 28) {
-                Spacer(minLength: 0)
-                Polaroid(id: review.cover, active: active, width: 260, tilt: -4) {
-                    Text(verbatim: String(review.year))
-                        .font(.diary(30, bold: true, relativeTo: .largeTitle))
-                }
-                Text("\(review.count) 篇")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .contentTransition(.numericText())
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
+            // 和回顾页那枚是同一枚票：年份、篇数都印在它自己的纸边上。
+            YearStamp(review: review, width: 260) { id, size in DevelopingPhoto(id: id, active: active, pointSize: size) }
+                .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+                .rotationEffect(.degrees(-4))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("yearReviewCover")
         case .months:
             MonthsCard(review: review, active: active)
         case .tags:
@@ -226,39 +250,30 @@ private struct YearCardView: View {
     }
 }
 
-/// 拍立得：白框、正方形照片、下面宽一点的白边，白边上可以写一行字。整张微微倾斜。
-private struct Polaroid<Caption: View>: View {
+/// 拍立得：白框、正方形照片、下面宽一点的白边。整张微微倾斜。
+private struct Polaroid: View {
     let id: String
     let active: Bool
     var width: CGFloat
     var tilt: Double = 0
-    @ViewBuilder var caption: Caption
 
     var body: some View {
         let border = width * 0.06
         let photo = width - border * 2
-        VStack(spacing: 0) {
-            DevelopingPhoto(id: id, active: active, pointSize: CGSize(width: photo, height: photo))
-                .frame(width: photo, height: photo)
-                .clipShape(.rect(cornerRadius: 3, style: .continuous))
-            caption
-                .foregroundStyle(Color(white: 0.2))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity, minHeight: width * 0.22)
-                .padding(.horizontal, border)
-        }
-        .padding([.top, .horizontal], border)
-        .padding(.bottom, border * 0.5)
-        .frame(width: width)
-        .background(Color.white, in: .rect(cornerRadius: 6, style: .continuous))
-        .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-        .rotationEffect(.degrees(tilt))
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        DevelopingPhoto(id: id, active: active, pointSize: CGSize(width: photo, height: photo))
+            .frame(width: photo, height: photo)
+            .clipShape(.rect(cornerRadius: 3, style: .continuous))
+            .padding([.top, .horizontal], border)
+            .padding(.bottom, border * 0.5 + width * 0.22)
+            .background(Color.white, in: .rect(cornerRadius: 6, style: .continuous))
+            // 投影跟着整张走，不落在自己的白边上。
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+            .rotationEffect(.degrees(tilt))
     }
 }
 
-/// 写得最多的月份：一行十二根柱子，那个月是白的。
+/// 写得最多的月份：两行十二个圆，写得越多越大，那个月是朱红的日。
 private struct MonthsCard: View {
     let review: YearInReview
     let active: Bool
@@ -269,46 +284,52 @@ private struct MonthsCard: View {
         VStack(spacing: 32) {
             Spacer(minLength: 0)
             if let id = YearCard.months.photo(in: review) {
-                Polaroid(id: id, active: active, width: 200, tilt: 3) { EmptyView() }
+                Polaroid(id: id, active: active, width: 200, tilt: 3)
             }
             Text("\(monthName)写得最多")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
-            bars
-                .frame(height: 96)
+            circles
                 .padding(.horizontal, 32)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private var bars: some View {
-        let top = max(review.monthCounts.max() ?? 1, 1)
+    private static let largest: CGFloat = 40
+
+    private var circles: some View {
+        let sizes = MonthCircles.diameters(review.monthCounts, largest: Self.largest)
         let symbols = Self.monthSymbols
-        return HStack(alignment: .bottom, spacing: 6) {
-            ForEach(0..<12, id: \.self) { i in
-                let count = review.monthCounts[i]
-                VStack(spacing: 6) {
-                    Capsule()
-                        .fill(.white.opacity(i + 1 == review.busiestMonth ? 0.95 : 0.3))
-                        .frame(height: max(4, 72 * CGFloat(count) / CGFloat(top)))
-                        .frame(maxHeight: 72, alignment: .bottom)
-                    Text(verbatim: symbols[i])
-                        .font(.caption2.weight(.medium).monospacedDigit()).fontDesign(.rounded)
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                        .fixedSize()
+        return Grid(horizontalSpacing: 6, verticalSpacing: 12) {
+            ForEach(0..<2, id: \.self) { row in
+                GridRow {
+                    ForEach(row * 6..<(row + 1) * 6, id: \.self) { i in
+                        VStack(spacing: 6) {
+                            Circle()
+                                // 一个月一篇都没写：只留一点淡淡的水色。
+                                .fill(i + 1 == review.busiestMonth ? Color.sun : Color.glyphTone.opacity(review.monthCounts[i] > 0 ? 1 : 0.45))
+                                .frame(width: sizes[i], height: sizes[i])
+                                .frame(height: Self.largest)
+                            Text(verbatim: symbols[i])
+                                .font(.caption2.weight(.medium).monospacedDigit()).fontDesign(.rounded)
+                                .foregroundStyle(.white.opacity(0.6))
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
                 }
-                .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: 360)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.spokenCounts(review))
     }
 
-    /// 柱子下面的月份：J F M… / 1 2 3…（太长的就用数字）。
+    /// 圆下面的月份：J F M… / 1 2 3…（太长的就用数字）。
     private static var monthSymbols: [String] {
         let symbols = DiaryDates.veryShortMonthSymbols
         if symbols.count == 12, symbols.allSatisfy({ $0.count <= 2 }) { return symbols }
@@ -324,6 +345,20 @@ private struct MonthsCard: View {
     }
 }
 
+/// 十二个圆各多大：面积跟篇数走（眼睛比的是面积），写得最多的那个月顶满；没写的月份是一个小点。
+nonisolated enum MonthCircles {
+    static let dot: CGFloat = 4
+    /// 写过一篇的也要明显比没写的大。
+    static let smallest: CGFloat = 9
+
+    static func diameters(_ counts: [Int], largest: CGFloat) -> [CGFloat] {
+        let top = counts.max() ?? 0
+        return counts.map { count in
+            count > 0 ? max(smallest, largest * (CGFloat(count) / CGFloat(top)).squareRoot()) : dot
+        }
+    }
+}
+
 /// 标签、地点：封面拍立得 + 前几名和篇数。
 private struct RankedCard: View {
     let title: String
@@ -335,7 +370,7 @@ private struct RankedCard: View {
         VStack(spacing: 28) {
             Spacer(minLength: 0)
             if let cover = items.first?.cover {
-                Polaroid(id: cover, active: active, width: 200, tilt: isTag ? -3 : 2) { EmptyView() }
+                Polaroid(id: cover, active: active, width: 200, tilt: isTag ? -3 : 2)
             }
             VStack(alignment: .leading, spacing: 14) {
                 Text(title)
@@ -343,7 +378,13 @@ private struct RankedCard: View {
                     .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(items, id: \.name) { item in
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if !isTag {
+                            Image("glyph.place")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                                .accessibilityHidden(true)
+                        }
                         Text(verbatim: isTag ? "#\(item.name)#" : item.name)
                             .font(.headline)
                             // 底色跟着照片走，主题色压在上面常常看不清（湖蓝压在紫上）：这里的字一律白，标签靠 # 认。
@@ -430,5 +471,108 @@ private struct ShareCardPage: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: 按住
+
+/// 按住了没有。松手的那一下不算点按。
+struct HoldStill {
+    private(set) var isHeld = false
+    private var releasedAt: Date?
+
+    mutating func press() { isHeld = true }
+
+    mutating func release(at now: Date) {
+        guard isHeld else { return }
+        isHeld = false
+        releasedAt = now
+    }
+
+    func swallowsTap(at now: Date) -> Bool {
+        isHeld || releasedAt.map { now.timeIntervalSince($0) < 0.3 } ?? false
+    }
+}
+
+/// 按住四分之一秒算按住，松手算完。和滑动、点按同时认，谁也不挡谁：SwiftUI 自己的长按手势会让滚动视图滑不动。
+private struct HoldGesture: UIGestureRecognizerRepresentable {
+    let onChange: (Bool) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0.25
+        recognizer.cancelsTouchesInView = false
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began: onChange(true)
+        case .ended, .cancelled, .failed: onChange(false)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+// MARK: 下拉关闭
+
+/// 往下拉了多远，画面跟着缩多少，松手关不关。
+struct PullDown: Equatable {
+    static let threshold: CGFloat = 120
+
+    /// 手往下走了多远（点）；往回推过起点算 0。
+    var distance: CGFloat = 0 { didSet { distance = max(0, distance) } }
+
+    /// 拉到界线正好缩到 0.85，再往下越缩越慢，不会缩没了。
+    var scale: CGFloat { 1 - 0.3 * distance / (distance + Self.threshold) }
+    /// 顶边跟着手走。
+    var offset: CGFloat { distance }
+    var closes: Bool { distance > Self.threshold }
+
+    /// 起手往哪边走：往下、而且以纵向为主才算下拉，斜着的、横着的都留给翻页。
+    static func begins(velocity: CGPoint) -> Bool { velocity.y > 0 && velocity.y > abs(velocity.x) * 1.2 }
+}
+
+/// 只认往下的拖动：方向一不对立刻放弃，翻页的滚动视图等它这一句话再动，两边不会一起动。
+private struct PullDownGesture: UIGestureRecognizerRepresentable {
+    let onChange: (CGFloat) -> Void
+    let onEnd: (CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.maximumNumberOfTouches = 1
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        // 按窗口量：画面自己在缩、在挪，按它量会抖。
+        let distance = recognizer.translation(in: nil).y
+        switch recognizer.state {
+        case .began, .changed: onChange(distance)
+        case .ended: onEnd(distance)
+        case .cancelled, .failed: onEnd(0)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            return PullDown.begins(velocity: pan.velocity(in: nil))
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && other.view is UIScrollView
+        }
     }
 }

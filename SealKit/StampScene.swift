@@ -45,13 +45,70 @@ public enum StampScene {
         public var climb: CGFloat
         /// 夜里出星星；没写的夜里是一弯月。
         public var night: Bool
+        /// 往上迈出的一步走到哪儿：0 站着，1 迈到头。点一下画时两个人走一步再回来。
+        public var step: CGFloat
+        /// 天上飘的樱或雪。
+        public var drift: Drift?
 
-        public init(rise: CGFloat, sun: CGImage?, vermilion: CGColor, climb: CGFloat, night: Bool) {
+        public init(rise: CGFloat, sun: CGImage?, vermilion: CGColor, climb: CGFloat, night: Bool, step: CGFloat = 0, drift: Drift? = nil) {
             self.rise = rise
             self.sun = sun
             self.vermilion = vermilion
             self.climb = climb
             self.night = night
+            self.step = step
+            self.drift = drift
+        }
+    }
+
+    /// 春天飘樱，冬天飘雪：静态的六片，位置由那一天定，同一天每次打开都一样。
+    public struct Drift: Equatable, Sendable {
+        public enum Kind: Sendable { case blossom, snow }
+        public struct Piece: Equatable, Sendable {
+            /// 画里的比例坐标。
+            public var center: CGPoint
+            /// 半径，占画宽。
+            public var radius: CGFloat
+            public var angle: CGFloat
+        }
+
+        public static let count = 6
+        public let kind: Kind
+        public let pieces: [Piece]
+
+        /// 3–5 月是樱，12–2 月是雪，别的月份什么都不飘。
+        public init?(year: Int, month: Int, day: Int) {
+            switch month {
+            case 3...5: kind = .blossom
+            case 12, 1, 2: kind = .snow
+            default: return nil
+            }
+            // SplitMix64：种子就是日期，不用系统的随机数。
+            var state = UInt64(year * 10_000 + month * 100 + day)
+            func next() -> CGFloat {
+                state &+= 0x9E37_79B9_7F4A_7C15
+                var z = state
+                z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+                z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+                return CGFloat((z ^ (z >> 31)) >> 11) / CGFloat(1 << 53)
+            }
+            // 一片占一竖条，横着匀开；太阳（月亮）、云、雪顶和两个人走的那条道上不落：别盖住日和人，白的落在白的上也看不见。
+            pieces = (0..<Self.count).map { i in
+                func place() -> CGPoint { CGPoint(x: (CGFloat(i) + 0.15 + 0.7 * next()) / CGFloat(Self.count), y: 0.25 + 0.44 * next()) }
+                var center = place()
+                for _ in 0..<200 where !Self.isClear(center) { center = place() }
+                return Piece(center: center, radius: 0.0125 + 0.006 * next(), angle: 2 * .pi * next())
+            }
+        }
+
+        /// 这一点不在太阳、飞鸟、云、雪顶和登山道（两个人在那儿）上。
+        static func isClear(_ p: CGPoint) -> Bool {
+            hypot(p.x - StampScene.sunCenter.x, p.y - StampScene.sunCenter.y) > StampScene.sunDiameter / 2 + 0.03
+                && !CGRect(x: 0.15, y: 0.46, width: 0.28, height: 0.12).contains(p)
+                && !CGRect(x: 0.62, y: 0.46, width: 0.22, height: 0.10).contains(p)
+                && !CGRect(x: 0.33, y: 0.30, width: 0.35, height: 0.21).contains(p)
+                && !CGRect(x: 0.30, y: 0.50, width: 0.21, height: 0.20).contains(p)
+                && !CGRect(x: 0.10, y: 0.25, width: 0.21, height: 0.10).contains(p)
         }
     }
 
@@ -61,6 +118,14 @@ public enum StampScene {
     public static let sunCenter = CGPoint(x: 0.815, y: 0.335), sunDiameter: CGFloat = 0.20
     /// App 里只露出画的下面这一截：上面一段天裁掉，画成横的。
     public static let liveTop: CGFloat = 0.20
+
+    /// 点一下画时往上走的那一步：登山道上走多远（占全程），山脚的坡上往前挪多少（占画宽）。
+    static let trailStep: CGFloat = 0.035, foothillStep: CGFloat = 0.03
+
+    /// 迈出一步时在登山道上的位置。快到山顶没有上去的余地了，就先退一步再走回来。
+    public static func climb(_ t: CGFloat, step: CGFloat) -> CGFloat {
+        t + (t + trailStep <= 1 ? trailStep : -trailStep) * step
+    }
 
     static let trail: [(CGFloat, CGFloat)] = [(0.330, 0.700), (0.455, 0.655), (0.375, 0.615), (0.475, 0.580), (0.410, 0.548), (0.488, 0.522)]
     static let summitTrail: [(CGFloat, CGFloat)] = [(0.488, 0.522), (0.452, 0.490), (0.506, 0.458), (0.470, 0.424), (0.512, 0.388), (0.500, 0.350)]
@@ -125,6 +190,40 @@ public enum StampScene {
             } else {
                 cg.setFillColor(live.vermilion)
                 cg.fillEllipse(in: disc)
+            }
+        }
+
+        /// 飘在最前面的樱或雪。樱是一片顶上有缺口的花瓣；雪是六出的一朵，和夜里的星星分得开。
+        func flakes(_ drift: Drift) {
+            for piece in drift.pieces {
+                let r = piece.radius * window.width
+                cg.saveGState()
+                cg.translateBy(x: X(piece.center.x), y: Y(piece.center.y))
+                cg.rotate(by: piece.angle)
+                switch drift.kind {
+                case .blossom:
+                    let petal = CGMutablePath()
+                    petal.move(to: CGPoint(x: 0, y: r))
+                    petal.addCurve(to: CGPoint(x: -r * 0.30, y: -r), control1: CGPoint(x: -r * 0.95, y: r * 0.45), control2: CGPoint(x: -r * 0.85, y: -r * 0.70))
+                    petal.addLine(to: CGPoint(x: 0, y: -r * 0.62))
+                    petal.addLine(to: CGPoint(x: r * 0.30, y: -r))
+                    petal.addCurve(to: CGPoint(x: 0, y: r), control1: CGPoint(x: r * 0.85, y: -r * 0.70), control2: CGPoint(x: r * 0.95, y: r * 0.45))
+                    petal.closeSubpath()
+                    cg.addPath(petal)
+                    cg.setFillColor(color(live?.night == true ? 0xE3A9BA : 0xF7C3D1))
+                    cg.fillPath()
+                case .snow:
+                    cg.setStrokeColor(color(c.snow))
+                    cg.setLineCap(.round)
+                    cg.setLineWidth(r * 0.26)
+                    for arm in 0..<3 {
+                        let a = CGFloat(arm) * .pi / 3
+                        cg.move(to: CGPoint(x: cos(a) * r, y: sin(a) * r))
+                        cg.addLine(to: CGPoint(x: -cos(a) * r, y: -sin(a) * r))
+                    }
+                    cg.strokePath()
+                }
+                cg.restoreGState()
             }
         }
 
@@ -457,11 +556,12 @@ public enum StampScene {
             limb(at(0.06, -0.915), at(0.25, -0.915), 0.03, hat)
             if ponytail { limb(at(0.05, -0.90), at(-0.03, -0.80), 0.05, 0x3A2A22) }
         }
-        if let climb = live?.climb, climb > Self.foothill {
-            climbers(climb)
+        if let live, live.climb > Self.foothill {
+            climbers(Self.climb(live.climb, step: live.step))
         } else {
             let tall = window.height * 0.150, small = window.height * 0.136
-            let footBehind = CGPoint(x: X(0.118), y: Y(slope(0.118))), footAhead = CGPoint(x: X(0.222), y: Y(slope(0.222)))
+            let dx = Self.foothillStep * (live?.step ?? 0)
+            let footBehind = CGPoint(x: X(0.118 + dx), y: Y(slope(0.118 + dx))), footAhead = CGPoint(x: X(0.222 + dx), y: Y(slope(0.222 + dx)))
             // 牵着的手：前面的人往后伸，后面的人往前伸，握在两人中间。
             let hands = CGPoint(x: (footBehind.x + footAhead.x) / 2 + small * 0.05, y: (footBehind.y + footAhead.y) / 2 - small * 0.56)
             hiker(foot: footBehind, h: small, jacket: 0xF2B84B, pack: 0x2E7D6B, hat: 0xFFFFFF, pole: false, ponytail: true, frontHand: hands)
@@ -469,5 +569,6 @@ public enum StampScene {
             cg.setFillColor(color(0xF1C9A5))
             cg.fillEllipse(in: CGRect(x: hands.x - tall * 0.042, y: hands.y - tall * 0.042, width: tall * 0.084, height: tall * 0.084))
         }
+        if let drift = live?.drift { flakes(drift) }
     }
 }

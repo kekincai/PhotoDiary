@@ -114,6 +114,7 @@ private struct OnThisDayPage: View {
             // 先说是几年前的今天，再读这篇：和看到的顺序一样。
             .accessibilityLabel(Spoken.sentences([DiaryDates.onThisDay(entry.day), entry.spokenSummary]))
             .accessibilityAddTraits(.isButton)
+            .entryContextMenu(entry)
         }
         .overlay(alignment: .bottomTrailing) { appendButton }
     }
@@ -253,7 +254,6 @@ private struct WeeklyReviewText: View {
     let entries: [DiaryEntry]
     @Environment(DiaryStore.self) private var store
     @Environment(Intelligence.self) private var intelligence
-    @Environment(\.brand) private var brand
     @State private var text = ""
 
     private var key: Int {
@@ -265,22 +265,15 @@ private struct WeeklyReviewText: View {
     }
 
     var body: some View {
-        // 像书里的引文：左边一道主题色细竖线。
-        HStack(alignment: .top, spacing: 12) {
-            Capsule()
-                .fill(brand.opacity(0.45))
-                .frame(width: 2)
-                .accessibilityHidden(true)
-            HStack(alignment: .top, spacing: 10) {
-                IntelligenceMark()
-                    .padding(.top, 3)
-                Text(text)
-                    .font(.diary(17, relativeTo: .body))
-                    .lineSpacing(7)
-                    .foregroundStyle(Color.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentTransition(.interpolate)
-            }
+        HStack(alignment: .top, spacing: 10) {
+            IntelligenceMark()
+                .padding(.top, 3)
+            Text(text)
+                .font(.diary(17, relativeTo: .body))
+                .lineSpacing(7)
+                .foregroundStyle(Color.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentTransition(.interpolate)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 16)
@@ -311,10 +304,11 @@ private struct WeeklyReviewText: View {
     }
 }
 
-// MARK: 一年回顾：每个能回顾的年份一张封面（往年都有；今年到 12 月、或刚写满一年时才有）
+// MARK: 一年回顾：每个能回顾的年份一枚票（往年都有；今年到 12 月、或刚写满一年时才有）
 
 private struct YearsSection: View {
     @Environment(DiaryStore.self) private var store
+    @Environment(\.zoomNamespace) private var namespace
     @State private var open: YearInReview?
 
     var body: some View {
@@ -324,7 +318,7 @@ private struct YearsSection: View {
                 SectionTitle(title: String(localized: "一年回顾", bundle: .app, locale: .app))
                     .padding(.horizontal, Metrics.text)
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 12) {
+                    LazyHStack(spacing: 16) {
                         ForEach(reviews) { review in
                             tile(review)
                         }
@@ -332,50 +326,25 @@ private struct YearsSection: View {
                 }
                 .contentMargins(.horizontal, 16, for: .scrollContent)
                 .scrollIndicators(.hidden)
-                // 书的投影不被滚动区域裁掉。
+                // 票的投影不被滚动区域裁掉。
                 .scrollClipDisabled()
             }
             .fullScreenCover(item: $open) { review in
                 YearReviewView(review: review)
+                    .zoomDestination(Self.zoomID(review), in: namespace)
             }
         }
     }
 
+    /// 从这一枚票放大成全屏。
+    private static func zoomID(_ review: YearInReview) -> String { "year:\(review.year)" }
+
     private func tile(_ review: YearInReview) -> some View {
         Button { open = review } label: {
-            AssetImage(id: review.cover, pointSize: CGSize(width: 166, height: 220))
-                .frame(width: 166, height: 220)
-                .overlay(alignment: .bottom) { PhotoScrim(edge: .bottom, strength: 0.6).frame(height: 120) }
-                // 精装书的书脊：左边一道压痕。
-                .overlay(alignment: .leading) {
-                    LinearGradient(stops: [
-                        .init(color: .white.opacity(0.24), location: 0),
-                        .init(color: .black.opacity(0.18), location: 6.0 / 14.0),
-                        .init(color: .white.opacity(0.10), location: 8.0 / 14.0),
-                        .init(color: .clear, location: 1.0),
-                    ], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 14)
-                    .allowsHitTesting(false)
-                }
-                .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: String(review.year))
-                            .font(.diary(28, bold: true, relativeTo: .title))
-                        Text("\(review.count) 篇")
-                            .font(.footnote.weight(.semibold))
-                            .opacity(0.85)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(14)
-                }
-                .clipShape(.rect(cornerRadius: 18, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
-                        .allowsHitTesting(false)
-                }
-                .shadow(color: .black.opacity(0.12), radius: 10, y: 5)
-                .contentShape(.rect(cornerRadius: 18))
+            YearStamp(review: review) { id, size in AssetImage(id: id, pointSize: size) }
+                .zoomSource(Self.zoomID(review), in: namespace, cornerRadius: 0)
+                .background { PaperShadow(edge: YearStamp<EmptyView>.edge) }
+                .contentShape(.rect)
         }
         .buttonStyle(.press)
         .accessibilityElement(children: .ignore)
@@ -385,11 +354,12 @@ private struct YearsSection: View {
     }
 }
 
-// MARK: 还没写的照片：横排，点“写”直接打开编辑器
+// MARK: 还没写的照片：横排，点一张直接打开编辑器
 
 private struct UnwrittenSection: View {
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
+    @Environment(\.brand) private var brand
     @State private var photos: [(id: String, date: Date?)] = []
 
     var body: some View {
@@ -435,7 +405,7 @@ private struct UnwrittenSection: View {
                             .allowsHitTesting(false)
                     }
                 }
-                .editorialPhotoFrame(cornerRadius: Metrics.Radius.card, shadow: true)
+                .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo, shadow: true)
                 .overlay(alignment: .topLeading) {
                     if let label {
                         Text(label)
@@ -447,13 +417,11 @@ private struct UnwrittenSection: View {
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    Text("写")
-                        .font(.footnote.weight(.semibold))
+                    Image("glyph.plus")
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .frame(height: 30)
-                        .glassEffect(.regular, in: .capsule)
-                        .environment(\.colorScheme, .dark)
+                        .frame(width: 32, height: 32)
+                        .glassEffect(.regular.tint(brand), in: .circle)
                         .padding(8)
                 }
         }

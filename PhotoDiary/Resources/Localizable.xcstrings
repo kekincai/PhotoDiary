@@ -1020,22 +1020,6 @@
         }
       }
     },
-    "写" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Write"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書く"
-          }
-        }
-      }
-    },
     "写一句" : {
       "localizations" : {
         "en" : {
