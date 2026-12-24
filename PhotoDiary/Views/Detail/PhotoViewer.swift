@@ -35,6 +35,9 @@ struct PhotoViewer: View {
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
+                // 黑底上看图：按钮是白的，玻璃按深色画，不跟主题色。
+                .tint(.white)
+                .environment(\.colorScheme, .dark)
                 .padding(16)
                 .accessibilityLabel("关闭")
                 .transition(.opacity)

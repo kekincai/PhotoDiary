@@ -251,6 +251,43 @@ struct PhotoKitIntegrationTests {
         #expect(AssetImages.recentAssets(limit: 5).first?.id == id)
     }
 
+    // MARK: 没授权时不碰照片库
+
+    /// 第一次打开（还没授权）时启动路径上的取图缓存、晚间提醒、最近的照片都不碰照片库：
+    /// 注册观察者、取 PHAsset 都会让系统自己弹出授权框，盖在开屏上。授权以后照常注册观察者、照常取。
+    @Test func nothingTouchesLibraryUntilAccessIsGranted() async throws {
+        let id = try await PhotoFixtures.makePhoto(date: .now)
+        let today = DayStamp(.now)
+        let images = PhotoAccess.$override.withValue(false) { AssetImages() }
+        defer { if images.isObservingLibrary { PHPhotoLibrary.shared().unregisterChangeObserver(images.observer) } }
+
+        PhotoAccess.$override.withValue(false) {
+            #expect(!images.isObservingLibrary, "没授权就注册了照片库观察者")
+            images.warm(ids: [id])
+            #expect(images.asset(id) == nil)
+            #expect(!images.isObservingLibrary)
+            #expect(AssetImages.recentAssets(limit: 5).isEmpty)
+            #expect(AssetImages.asset(takenAt: [.now], orIn: DateInterval(start: .now.addingTimeInterval(-60), duration: 120)) == nil)
+            #expect(Reminder.photos(on: today).isEmpty)
+            #expect(!Reminder.exists(id))
+        }
+
+        // 授权以后：第一次取 PHAsset 时补上观察者，取图、提醒照常。
+        PhotoAccess.$override.withValue(true) {
+            #expect(images.asset(id) != nil)
+            #expect(images.isObservingLibrary, "授权后没有补注册照片库观察者")
+            #expect(!AssetImages.recentAssets(limit: 50).isEmpty)
+            #expect(Reminder.photos(on: today).contains { $0.id == id })
+            #expect(Reminder.exists(id))
+        }
+
+        // 补注册的观察者真的收得到（照片库在后台队列上回调，不能因为隔离不对而终止）。
+        let changes = Counter()
+        images.observer.onChange = { _ in changes.value += 1 }
+        try await LibraryScanner.write([id: "授权后补注册"])
+        #expect(await eventually(timeout: .seconds(10)) { changes.value > 0 })
+    }
+
     // MARK: 晚间提醒
 
     /// 系统在自己的队列上调通知代理（走 Objective-C 的 completionHandler 版本）：不能因为隔离不对而终止，点开的内容要交到主线程。

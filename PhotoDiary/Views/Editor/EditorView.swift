@@ -66,16 +66,6 @@ struct EditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .interactiveDismissDisabled(isDirty)
-            .confirmationDialog("放弃这次修改？", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("放弃", role: .destructive) { close(saved: false) }
-                Button("继续写", role: .cancel) {}
-            }
-            .confirmationDialog("清除这张照片的说明？", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("清除说明", role: .destructive) { save() }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text("日记写在照片说明里，清除后在照片 App 里也看不到了。")
-            }
             .alert("没有保存", isPresented: .constant(errorMessage != nil)) {
                 Button("好") { errorMessage = nil }
             } message: {
@@ -285,6 +275,12 @@ struct EditorView: View {
             Button("取消", systemImage: "xmark") {
                 if isDirty { confirmDiscard = true } else { close(saved: false) }
             }
+            .tint(Color.ink)
+            // 确认挂在按钮上：从 ✕ 长出来，不在屏幕中间凭空弹出。
+            .confirmationDialog("放弃这次修改？", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("放弃", role: .destructive) { close(saved: false) }
+                Button("继续写", role: .cancel) {}
+            }
         }
         ToolbarItem(placement: .principal) {
             VStack(spacing: 1) {
@@ -313,6 +309,12 @@ struct EditorView: View {
             .buttonStyle(.glassProminent)
             .tint(brand)
             .disabled(!canSave || saving)
+            .confirmationDialog("清除这张照片的说明？", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("清除说明", role: .destructive) { save() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("日记写在照片说明里，清除后在照片 App 里也看不到了。")
+            }
         }
     }
 

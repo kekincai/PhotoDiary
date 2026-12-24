@@ -113,4 +113,44 @@ nonisolated enum MapClustering {
         let height = max(bounds.size.height * 1.2, minSide)
         return bounds.insetBy(dx: -(width - bounds.size.width) / 2, dy: -(height - bounds.size.height) / 2)
     }
+
+    /// 地图缩到最小时，整个世界大约这么宽（pt）：屏幕比它窄，一屏就只看得到世界的一部分。
+    /// 实测 390 pt 宽的手机最多看到一百来度经度；取保守一点的数，宁可少框几篇。
+    static let worldPointsAtMinZoom: Double = 1600
+    /// 开场范围比这些日记占的地方大多少。
+    static let openingPadding: Double = 1.5
+
+    /// 日记分布得太开、一屏放不下时（跨了几个大洲），第一次打开地图看哪里：
+    /// 最新那篇，加上离它最近、还能一起放进一屏的那些。全部放得下时返回 nil，交给地图自己框。
+    /// 不这样的话地图会停在所有日记的正中间，那里常常是海，一个点都看不到。
+    static func openingRect(_ entries: [DiaryEntry], viewSize: CGSize) -> MKMapRect? {
+        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
+        let points: [(entry: DiaryEntry, point: MKMapPoint)] = entries.compactMap { entry in
+            guard let coordinate = entry.coordinate, CLLocationCoordinate2DIsValid(coordinate) else { return nil }
+            return (entry, MKMapPoint(coordinate))
+        }
+        guard let latest = points.max(by: { $0.entry.sortDate < $1.entry.sortDate }) else { return nil }
+        let maxWidth = MKMapRect.world.size.width * min(1, viewSize.width / worldPointsAtMinZoom)
+        let maxHeight = maxWidth * viewSize.height / viewSize.width
+        func fits(_ rect: MKMapRect) -> Bool {
+            rect.size.width * openingPadding <= maxWidth && rect.size.height * openingPadding <= maxHeight
+        }
+
+        var bounds = MKMapRect(origin: latest.point, size: MKMapSize(width: 0, height: 0))
+        var kept = [latest.entry]
+        let byDistance = points.filter { $0.entry.id != latest.entry.id }.sorted {
+            hypot($0.point.x - latest.point.x, $0.point.y - latest.point.y) < hypot($1.point.x - latest.point.x, $1.point.y - latest.point.y)
+        }
+        for item in byDistance {
+            let grown = bounds.union(MKMapRect(origin: item.point, size: MKMapSize(width: 0, height: 0)))
+            guard fits(grown) else { break }
+            bounds = grown
+            kept.append(item.entry)
+        }
+        guard kept.count < points.count else { return nil }
+        // 四周比 initialRect 多留一些：点的照片有 54 pt 宽，贴着边会被屏幕切掉半张。
+        let rect = initialRect(kept)
+        let extra = (openingPadding / 1.2 - 1) / 2
+        return rect.insetBy(dx: -rect.size.width * extra, dy: -rect.size.height * extra)
+    }
 }

@@ -149,6 +149,30 @@ nonisolated enum CaptionFormat {
         return text + "\n" + dateLine(day)
     }
 
+    /// 整篇编辑时接着写的位置（UTF-16 偏移）：最后一行是写作时间行，就在它前面那段正文的末尾；否则是全文末尾。
+    /// 字接在时间行后面的话，这一行就不再是时间行，这一段的日期也跟着丢了。
+    static func writingOffset(in text: String) -> Int {
+        let trimmed = text.trimmingTrailingWhitespace()
+        let lines = trimmed.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count > 1, let last = lines.last, dateStamp(inLine: String(last)) != nil else {
+            return (text as NSString).length
+        }
+        let body = String(trimmed[..<last.startIndex]).trimmingTrailingWhitespace()
+        return (body as NSString).length
+    }
+
+    /// 采纳一个建议的标签：接在正文末尾（见 `writingOffset`），前面留一个空格。返回新的全文和光标该在的位置。
+    static func adoptingTag(_ tag: String, in text: String) -> (text: String, caret: Int) {
+        let ns = text as NSString
+        let at = writingOffset(in: text)
+        let head = ns.substring(to: at).trimmingTrailingWhitespace()
+        let tail = ns.substring(from: at)
+        // 后面还有时间行：标签停在这一行行末，不带空格；后面没有东西：留一个空格，接着打字不粘在标签上。
+        let closing = tail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let added = head + (head.isEmpty ? "" : " ") + "#\(tag)#" + (closing ? " " : "")
+        return (closing ? added : added + tail, (added as NSString).length)
+    }
+
     /// 把说明里所有 #old# 改为 #new#；同一条说明里已有 #new# 时去掉重复。
     static func renamingTag(_ old: String, to new: String, in caption: String) -> String {
         guard old != new else { return caption }

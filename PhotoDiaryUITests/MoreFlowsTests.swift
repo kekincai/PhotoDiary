@@ -25,7 +25,12 @@ final class MoreFlowsTests: DiaryUITestCase {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
         }
         field.typeText(merged)
-        app.alerts.buttons["确定"].tap()
+        // 刚打完字就点“确定”，这台模拟器常把这一下吞掉（弹窗还在，字也还在）；等两秒再点就一次成功。
+        // 和改名一样：没关掉就补点一次，再确认弹窗真的关了。
+        let ok = app.alerts.buttons["确定"]
+        ok.tap()
+        if !app.alerts.firstMatch.waitForNonExistence(timeout: 3), ok.exists { ok.tap() }
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "点“确定”后合并的弹窗没有关掉")
         allowPhotoChangeIfAsked()
         XCTAssertTrue(button(containing: "标签“\(merged)”").waitForExistence(timeout: 15), "合并后没有新标签")
         XCTAssertFalse(button(containing: "标签“\(a)”").exists, "合并后旧标签还在")

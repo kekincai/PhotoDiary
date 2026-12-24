@@ -52,11 +52,10 @@ struct AddFromPhotosView: View {
     @State private var visibleGrid: Set<String> = []
     @State private var gridAnchor: String?
     @State private var failure: Failure?
-    /// 编辑器从哪里放大出来：横条、照片墙的缩略图；拍照、相册没有来源，普通推入。
-    @State private var zoomSourceID: String = ""
+    /// 编辑器推进来了：这以后档位锁在大档，编辑器不能被拖回半屏。
+    @State private var editorSettled = false
     @State private var showCamera = false
     @State private var showSystemPicker = false
-    @Namespace private var zoom
 
     /// 拍照、相册没能接着写的原因：在原处说清楚，不静默消失、不进空编辑器。
     enum Failure: Identifiable {
@@ -142,6 +141,7 @@ struct AddFromPhotosView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭", systemImage: "xmark") { dismiss() }
+                        .tint(Color.ink)
                 }
             }
             .navigationDestination(for: String.self) { id in
@@ -154,11 +154,9 @@ struct AddFromPhotosView: View {
                         _ = path.popLast()
                     }
                 }
-                // 横条、照片墙从缩略图放大；拍照、相册没有缩略图可放大，普通推入。
-                .zoomDestination((zoomSourceID.hasPrefix("strip:") || zoomSourceID.hasPrefix("grid:")) ? zoomSourceID : nil, in: zoom)
             }
         }
-        .presentationDetents(path.isEmpty && !onlyLarge ? [Self.halfDetent, .large] : [.large], selection: $detent)
+        .presentationDetents(!editorSettled && !onlyLarge ? [Self.halfDetent, .large] : [.large], selection: $detent)
         .onChange(of: detent) { _, new in
             // 编辑器推入时档位是程序改的，照片墙、横条不跟着换（不先闪一帧照片墙）。
             guard path.isEmpty else { return }
@@ -166,7 +164,10 @@ struct AddFromPhotosView: View {
         }
         .onChange(of: path.isEmpty) { _, back in
             // 从编辑器退回（取消或返回手势）：回到进来前的那一档，照片墙、横条还停在原处。
-            if back { detent = returnDetent }
+            // 先把半屏那一档放回来，下一轮再收，表单才是缩回去的。
+            guard back else { return }
+            editorSettled = false
+            Task { if path.isEmpty { detent = returnDetent } }
         }
         .onAppear {
             if onlyLarge { detent = .large }
@@ -228,11 +229,17 @@ struct AddFromPhotosView: View {
         }
     }
 
-    private func openEditor(for id: String, sourceID: String) {
-        zoomSourceID = sourceID
+    /// 表单长到全屏，编辑器从右边推入。不用系统的 zoom 转场：在表单里推入时它会把整张表单藏起来近一秒，
+    /// 露出底下的日记，再让编辑器整页跳出来。
+    private func openEditor(for id: String) {
         returnDetent = detent
         detent = .large
         path.append(id)
+        Task {
+            // 等推入开始了再锁：同一刻锁，表单是跳上去的；晚这一点，它和推入一起长上去。
+            try? await Task.sleep(for: .milliseconds(50))
+            if !path.isEmpty { editorSettled = true }
+        }
     }
 
     private static let topID = "add-top"
@@ -285,7 +292,7 @@ struct AddFromPhotosView: View {
         let hasDiary = store.entry(item.id) != nil
         let height = Self.stripHeight
         let width = (height * item.ratio).rounded()
-        return Button { openEditor(for: item.id, sourceID: "strip:\(item.id)") } label: {
+        return Button { openEditor(for: item.id) } label: {
             Color.tile
                 .overlay {
                     AssetImage(id: item.id, pointSize: CGSize(width: width, height: height))
@@ -307,7 +314,6 @@ struct AddFromPhotosView: View {
                     if hasDiary { diaryBadge.padding(7) }
                 }
                 .editorialPhotoFrame(cornerRadius: 16, shadow: true)
-                .matchedTransitionSource(id: "strip:\(item.id)", in: zoom) { $0.clipShape(.rect(cornerRadius: 16, style: .continuous)) }
         }
         .buttonStyle(.press)
         .accessibilityLabel(cellLabel(item.id, hasDiary: hasDiary))
@@ -403,7 +409,7 @@ struct AddFromPhotosView: View {
 
     private func cell(_ id: String) -> some View {
         let hasDiary = store.entry(id) != nil
-        return Button { openEditor(for: id, sourceID: "grid:\(id)") } label: {
+        return Button { openEditor(for: id) } label: {
             Color.tile
                 .aspectRatio(1, contentMode: .fit)
                 .overlay { AssetImage(id: id) }
@@ -411,7 +417,6 @@ struct AddFromPhotosView: View {
                     if hasDiary { diaryBadge.padding(5) }
                 }
                 .editorialPhotoFrame(cornerRadius: 10, shadow: false)
-                .matchedTransitionSource(id: "grid:\(id)", in: zoom) { $0.clipShape(.rect(cornerRadius: 10, style: .continuous)) }
         }
         .buttonStyle(.press)
         .accessibilityLabel(cellLabel(id, hasDiary: hasDiary))
@@ -439,7 +444,7 @@ struct AddFromPhotosView: View {
                 }
                 AssetImages.shared.warm(ids: [newID])
                 await reload()
-                openEditor(for: newID, sourceID: "camera")
+                openEditor(for: newID)
             } catch {
                 Log.images.error("保存拍摄的照片失败：\(error, privacy: .public)")
                 failure = .saveFailed
@@ -469,7 +474,7 @@ struct AddFromPhotosView: View {
             }
             if let date = found { dates[id] = date }
             AssetImages.shared.warm(ids: [id])
-            openEditor(for: id, sourceID: "album")
+            openEditor(for: id)
         }
     }
 

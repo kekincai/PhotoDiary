@@ -35,6 +35,64 @@ final class SettingsTests: DiaryUITestCase {
         closeSettings()
     }
 
+    /// 印章：选一个预设，返回后那一行的值变了，重启 App 还在；自己的字最多 4 个，多打的截掉。最后换回原印。
+    @MainActor func testChooseSealFace() {
+        openSettings()
+        let row = app.buttons["settings-seal"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "设置里没有“印章”那一行")
+        let before = row.value as? String
+        tap(row, "印章那一行")
+        XCTAssertTrue(app.navigationBars["印章"].waitForExistence(timeout: 5), "没有进印章页")
+        XCTAssertTrue(app.buttons["seal-current"].exists, "印章页没有当前的印")
+        tap(app.buttons["seal-preset-1"], "预设里的朱文“記”")
+        XCTAssertTrue(app.buttons["seal-preset-1"].isSelected, "选中的预设没有选中态")
+        XCTAssertFalse(app.textFields["seal-text"].exists, "没选“自己的字”就出现了输入框")
+        tap(app.buttons["BackButton"])
+        let chosen = row.value as? String
+        XCTAssertNotNil(chosen)
+        XCTAssertNotEqual(chosen, before, "选了预设，回来那一行的值没变")
+        XCTAssertTrue(chosen?.contains("朱文") == true, "那一行的值不是朱文：\(chosen ?? "nil")")
+        closeSettings()
+
+        relaunch(with: [])
+        openSettings()
+        XCTAssertEqual(app.buttons["settings-seal"].value as? String, chosen, "重启后印章没留住")
+
+        // 自己的字：打 5 个字只留 4 个。
+        tap(app.buttons["settings-seal"], "印章那一行")
+        tap(app.buttons["seal-custom"], "自己的字")
+        let field = app.textFields["seal-text"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "选了自己的字没有输入框")
+        // 还没打字：印面不动，还是刚才选的朱文“記”。
+        XCTAssertTrue((app.buttons["seal-current"].value as? String)?.contains("朱文") == true, "还没打字印就换了")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "键盘没有弹出来")
+        // 键盘弹着：正在刻的印、输入框、两个分段选择都在键盘上方，点得到。
+        let settled = NSPredicate(format: "isHittable == true")
+        for (element, name) in [(field, "输入框"), (app.buttons["seal-current"], "当前的印"),
+                                (app.buttons["白文"], "白文"), (app.buttons["方"], "方")] {
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: settled, evaluatedWith: element)], timeout: 5), .completed,
+                           "键盘弹出后\(name)被挡住了")
+        }
+        field.typeText("一二三四五")
+        let four = NSPredicate(format: "value == %@", "一二三四")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: four, evaluatedWith: field)], timeout: 5), .completed,
+                       "印文没有截到 4 个字：\(field.value as? String ?? "nil")")
+        // 防抖 300 ms 后刻进去：当前的印读出来是这四个字。
+        let current = app.buttons["seal-current"]
+        let carved = NSPredicate(format: "value BEGINSWITH %@", "一二三四")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: carved, evaluatedWith: current)], timeout: 5), .completed,
+                       "打完字当前的印没有换")
+
+        // 键盘上的“完成”收起键盘，恢复原版式；换回原印，别影响其他测试。
+        field.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "完成后键盘没有收起")
+        tap(app.buttons["seal-preset-0"], "预设里的原印")
+        tap(app.buttons["BackButton"])
+        XCTAssertEqual(app.buttons["settings-seal"].value as? String, "原印", "没有换回原印")
+        closeSettings()
+    }
+
     /// 顶上的示例日记进说明格式页：上面是排版，下面是照片说明里的原文。
     @MainActor func testSampleEntryOpensCaptionFormat() {
         openSettings()

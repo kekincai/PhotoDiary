@@ -92,6 +92,30 @@ nonisolated struct MapClusterTests {
         #expect(fallback.map(\.action) == [.open("b")])
     }
 
+    @Test func opensOnTheLatestEntryWhenTheWorldDoesNotFit() throws {
+        // 手机竖屏放不下日本到冰岛：先看最新那篇（东京）一带，京都一起进来，冰岛不在里面。
+        let phone = CGSize(width: 390, height: 844)
+        let rect = try #require(MapClustering.openingRect(Self.all, viewSize: phone))
+        for member in Self.tokyo + [Self.kyoto] { #expect(rect.contains(MKMapPoint(member.coordinate!))) }
+        #expect(!rect.contains(MKMapPoint(Self.iceland.coordinate!)))
+        let clusters = MapClustering.clusters(Self.all, visible: rect, columns: 6)
+        #expect(clusters.contains { $0.lead.id == "t2" }, "开场就看得到最新那篇")
+
+        // 最新的在冰岛：就看冰岛。
+        let back = Self.tokyo + [Self.kyoto, Self.entry("i2", 64.2508, -14.9744, daysAgo: -1, place: "Höfn")]
+        let iceland = try #require(MapClustering.openingRect(back, viewSize: phone))
+        #expect(iceland.contains(MKMapPoint(back.last!.coordinate!)))
+        #expect(!iceland.contains(MKMapPoint(Self.kyoto.coordinate!)))
+    }
+
+    @Test func leavesFramingToTheMapWhenEverythingFits() {
+        let phone = CGSize(width: 390, height: 844)
+        #expect(MapClustering.openingRect(Self.tokyo + [Self.kyoto], viewSize: phone) == nil)
+        #expect(MapClustering.openingRect([Self.kyoto], viewSize: phone) == nil)
+        #expect(MapClustering.openingRect([], viewSize: phone) == nil)
+        #expect(MapClustering.openingRect(Self.all, viewSize: .zero) == nil)
+    }
+
     @Test func entriesWithoutLocationAreSkipped() {
         var noLocation = Self.kyoto
         noLocation.latitude = nil

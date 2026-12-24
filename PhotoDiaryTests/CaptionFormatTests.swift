@@ -56,6 +56,38 @@ struct CaptionFormatTests {
         #expect(CaptionFormat.finalizingEdit("  \n ", on: day) == nil)
     }
 
+    /// 整篇编辑时光标落在哪：最后一行是写作时间行，就落在它前面的正文末尾，不落在时间行后面。
+    @Test func writingContinuesBeforeTheTrailingDateLine() {
+        let caption = "江之岛的海。 #旅行#\n— 2026.10.24"
+        let offset = CaptionFormat.writingOffset(in: caption)
+        #expect((caption as NSString).substring(to: offset) == "江之岛的海。 #旅行#")
+        // 时间行后面多出来的空行不算
+        #expect(CaptionFormat.writingOffset(in: caption + "\n\n") == offset)
+        // 两段：落在第二段正文末尾
+        let two = "第一次\n— 2026.10.20\n\n再看\n— 2026.10.31"
+        #expect((two as NSString).substring(to: CaptionFormat.writingOffset(in: two)) == "第一次\n— 2026.10.20\n\n再看")
+        // 没有时间行（新写、追加、草稿）：全文末尾，写到一半的空格也留着
+        #expect(CaptionFormat.writingOffset(in: "写到一半 ") == 5)
+        #expect(CaptionFormat.writingOffset(in: "") == 0)
+        // 只有一行时间行，没有正文可接：全文末尾
+        #expect(CaptionFormat.writingOffset(in: "— 2026.10.24") == 12)
+    }
+
+    /// 采纳建议的标签：整篇编辑时接在时间行前面，这一段的日期还在。
+    @Test func adoptedTagStaysOutOfTheDateLine() {
+        let edited = CaptionFormat.adoptingTag("日常", in: "江之岛的海。 #旅行#\n— 2026.10.24")
+        #expect(edited.text == "江之岛的海。 #旅行# #日常#\n— 2026.10.24")
+        #expect((edited.text as NSString).substring(to: edited.caret) == "江之岛的海。 #旅行# #日常#")
+        let parsed = CaptionFormat.parse(edited.text)
+        #expect(parsed.segments.map(\.date) == [DayStamp(year: 2026, month: 10, day: 24)])
+        #expect(parsed.tags == ["旅行", "日常"])
+        // 新写、追加：和以前一样接在末尾，后面留一个空格
+        let fresh = CaptionFormat.adoptingTag("日常", in: "今天的云 ")
+        #expect(fresh.text == "今天的云 #日常# ")
+        #expect(fresh.caret == (fresh.text as NSString).length)
+        #expect(CaptionFormat.adoptingTag("日常", in: "").text == "#日常# ")
+    }
+
     @Test func titleSplit() {
         let s = CaptionFormat.splitTitle("和朋友去看展，出口那面墙的颜色一直记得。墙是一种说不上来的绿。")
         #expect(s.title == "和朋友去看展，出口那面墙的颜色一直记得。")

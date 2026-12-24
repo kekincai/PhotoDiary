@@ -106,8 +106,8 @@ enum DiaryDates {
         return (relative, dated(day, relativeTo: previous))
     }
 
-    /// 同一年只写月日，跨年才带年份。
-    private static func dated(_ day: DayStamp, relativeTo other: DayStamp?) -> String {
+    /// 同一年只写月日，跨年才带年份。不给参照的那天就和今年比。
+    static func dated(_ day: DayStamp, relativeTo other: DayStamp? = nil) -> String {
         day.year == (other?.year ?? DayStamp.today.year) ? short(day) : full(day)
     }
 

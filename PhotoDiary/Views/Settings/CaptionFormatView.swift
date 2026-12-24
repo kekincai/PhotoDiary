@@ -66,6 +66,8 @@ struct CaptionFormatView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.inkSecondary)
                         .accessibilityAddTraits(.isHeader)
+                        // 标题和脚注比卡片再进 4 pt，跟上面的正文同一条左边。
+                        .padding(.horizontal, Metrics.text - Metrics.page)
                     // 原文：换行、标签、日期行都原样保留，日期行是存储格式，不按界面语言改写。
                     Text(verbatim: sample.caption)
                         .font(.system(.callout, design: .monospaced))
@@ -79,6 +81,7 @@ struct CaptionFormatView: View {
                     Text("日记在照片的说明里，删除 App 不会丢失。")
                         .font(.footnote)
                         .foregroundStyle(Color.meta)
+                        .padding(.horizontal, Metrics.text - Metrics.page)
                 }
                 .padding(.horizontal, Metrics.page)
                 .padding(.top, 40)

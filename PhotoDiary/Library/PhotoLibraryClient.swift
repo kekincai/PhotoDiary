@@ -19,6 +19,20 @@ nonisolated protocol PhotoLibraryClient: Sendable {
     func delete(ids: [String]) async throws
 }
 
+/// 能不能读照片库。还没授权（notDetermined）时，注册变更观察者、取 PHAsset 都会让系统自己弹出授权框，
+/// 盖在开屏和权限页上面；所以 DiaryStore 以外直接碰 PhotoKit 的地方（取图缓存、晚间提醒、最近的照片）都先问这里，
+/// 没权限就什么都不做。授权框只在权限页点按钮时（`DiaryStore.requestAccess`）弹出。
+nonisolated enum PhotoAccess {
+    /// 测试用：在这个任务里假装有 / 没有权限，不影响并行跑的其他测试。
+    @TaskLocal static var override: Bool?
+
+    static var canRead: Bool {
+        if let override { return override }
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        return status == .authorized || status == .limited
+    }
+}
+
 /// 真实照片库，转给 LibraryScanner。
 nonisolated struct PhotoKitLibrary: PhotoLibraryClient {
     func authorizationStatus() -> PHAuthorizationStatus {

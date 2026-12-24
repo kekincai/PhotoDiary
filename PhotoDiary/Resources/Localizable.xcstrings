@@ -1,6 +1,92 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "按下盖章": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press to stamp"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "押して捺印"
+          }
+        }
+      }
+    },
+    "印章": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Seal" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "印章" } }
+      }
+    },
+    "印文": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Seal text" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "印文" } }
+      }
+    },
+    "白文": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "White text" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "白文" } }
+      }
+    },
+    "朱文": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Red text" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "朱文" } }
+      }
+    },
+    "方": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Square" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "角" } }
+      }
+    },
+    "圆": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Round" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "丸" } }
+      }
+    },
+    "原印": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Original" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "オリジナル" } }
+      }
+    },
+    "自己的字": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Your own text" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "自分の文字" } }
+      }
+    },
+    "当前的印，轻点再盖一次": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Current seal. Tap to stamp again" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "現在の印。タップでもう一度押す" } }
+      }
+    },
+    "盖章，进入日记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stamp to open your diary"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "捺印して日記を開く"
+          }
+        }
+      }
+    },
     "#%@#": {
       "localizations": {
         "en": {
@@ -1878,7 +1964,22 @@
         }
       }
     },
-    "往年的今天还没有日记": {},
+    "往年的今天还没有日记": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No entries on this day yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この日の日記はまだありません"
+          }
+        }
+      }
+    },
     "手记建议": {
       "extractionState": "stale",
       "localizations": {

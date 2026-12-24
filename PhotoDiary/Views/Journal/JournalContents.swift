@@ -1,3 +1,4 @@
+import SealKit
 import SwiftUI
 import Photos
 import MapKit
@@ -64,6 +65,7 @@ struct ListContent: View {
 struct FirstScanView: View {
     var placeholders = true
     @Environment(DiaryStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
@@ -79,15 +81,13 @@ struct FirstScanView: View {
         return nil
     }
 
-    /// 随读取进度展开字标。
+    /// 印蜕随读取进度从上到下显出来，直接印在卡片上（透明底，深色模式用深色纸的配色）。
     private var progressCard: some View {
         let fraction = progress.map { Double($0.done) / Double(max($0.total, 1)) } ?? 0
         return HStack(alignment: .top, spacing: Metrics.Spacing.l) {
-            BrandMark(width: 68, progress: fraction)
+            SealMark(width: 64, style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light), reveal: fraction)
                 .animation(.easeOut(duration: 0.6), value: fraction)
-                .frame(width: 72, height: 80)
-                // 和 App 图标一样的底色，不用主题色（主题色只给标签、“+”、选中态这些）。
-                .background(MarkPalette.light.background, in: .rect(cornerRadius: Metrics.Radius.card, style: .continuous))
+                .padding(4)
             VStack(alignment: .leading, spacing: 6) {
                 Text("正在读取照片说明")
                     .font(.headline)
@@ -131,7 +131,9 @@ struct MonthHeading: View {
                 }
             } else {
                 HStack(alignment: .center, spacing: 10) {
+                    // 月份名不让给细线：不固定的话，“December”这样长的名字会被挤成两行。
                     title
+                        .fixedSize()
                     Rectangle()
                         .fill(Color.hairline)
                         .frame(height: 0.5)
@@ -225,8 +227,9 @@ struct MonthFrame<Cell: View>: View {
         let total = days.reduce(0) { $0 + store.entries(on: $1).count }
 
         VStack(alignment: .leading, spacing: 12) {
+            // 月份标题跟刊头“日记”和它下面的细线同一条左右边（文字边距，不是卡片边距）。
             MonthHeading(date: firstDay, count: total == 0 ? nil : total)
-                .padding(.horizontal, Metrics.page)
+                .padding(.horizontal, Metrics.text)
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
                 ForEach(days, id: \.self) { day in cell(day) }
@@ -376,6 +379,8 @@ struct MapContent: View {
     /// 地图当前看到的范围；还没报上来时按全部日记的范围分。
     @State private var visible: MKMapRect?
     @State private var width: CGFloat = 390
+    /// 第一次知道地图多大时定过一次开场范围了（之后镜头归用户）。
+    @State private var framed = false
 
     var body: some View {
         let located = store.diaries.filter { $0.coordinate != nil }
@@ -392,7 +397,16 @@ struct MapContent: View {
             }
         }
         .onMapCameraChange(frequency: .onEnd) { context in visible = context.rect }
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
+            width = size.width
+            // 日记跨了几个大洲、一屏放不下：先看最新那篇一带，不停在正中间的海上。
+            guard !framed, size.width > 0, size.height > 0 else { return }
+            framed = true
+            if let rect = MapClustering.openingRect(located, viewSize: size) {
+                visible = rect
+                position = .rect(rect)
+            }
+        }
         .mapControls { MapCompass(); MapScaleView() }
         .overlay {
             if located.isEmpty {

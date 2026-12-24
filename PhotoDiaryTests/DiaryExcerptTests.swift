@@ -87,6 +87,15 @@ struct DiaryExcerptTests {
         #expect(backward.date.isEmpty)
     }
 
+    /// 标签页、地点页的卡片：今年的只写月日，往年的带年份，不然同一天的两篇分不出是哪年。
+    @Test func cardDateCarriesTheYearUnlessItIsThisYear() {
+        let today = DayStamp.today
+        let thisYear = day(today.year, 3, 5), earlier = day(today.year - 1, 3, 5)
+        #expect(DiaryDates.dated(thisYear) == DiaryDates.short(thisYear))
+        #expect(DiaryDates.dated(earlier) == DiaryDates.full(earlier))
+        #expect(DiaryDates.dated(earlier) != DiaryDates.dated(thisYear))
+    }
+
     /// 读给 VoiceOver：分得出第一次写的和后来写的。
     @Test func spokenSummaryTellsWhenTheLaterWritingCame() {
         let spoken = entry("第一段。\n— 2023.10.31\n\n第二段\n— 2023.11.05").spokenSummary

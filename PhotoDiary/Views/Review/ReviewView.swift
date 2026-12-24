@@ -1,3 +1,4 @@
+import SealKit
 import SwiftUI
 import Photos
 #if canImport(JournalingSuggestions) && JOURNALING_SUGGESTIONS
@@ -56,15 +57,17 @@ private struct OnThisDaySection: View {
                     LazyHStack(alignment: .top, spacing: 16) {
                         ForEach(memories) { entry in
                             OnThisDayPage(entry: entry)
+                                // width 已经扣掉了两边的边距：只有一张时占满，多张时右边露出下一张 24 pt 的边。
                                 .containerRelativeFrame(.horizontal) { width, _ in
-                                    min(memories.count > 1 ? width - 56 : width - 32, 520)
+                                    min(memories.count > 1 ? width - 20 : width, 520)
                                 }
                                 .id(entry.id)
                         }
                     }
                     .scrollTargetLayout()
                 }
-                .contentMargins(.horizontal, 16, for: .scrollContent)
+                // 照片和下面的字跟标题同一条左边（不是卡片，不用再往外 4 pt）。
+                .contentMargins(.horizontal, Metrics.text, for: .scrollContent)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $page)
                 .scrollIndicators(.hidden)
@@ -164,14 +167,15 @@ private struct PageDots: View {
     }
 }
 
-// MARK: 本周写作：按说明里的写作日期，写过的日子下面有一个点
+// MARK: 本周写作：按说明里的写作日期，写过的日子数字换成日期印
 
 private struct WeekSection: View {
     @Environment(DiaryStore.self) private var store
     @Environment(Intelligence.self) private var intelligence
     @Environment(\.brand) private var brand
-    /// 日期圆跟着字号一起变大。
+    /// 日期圆（和写了那天的日期印）跟着字号一起变大。
     @ScaledMetric(relativeTo: .callout) private var circle: CGFloat = 34
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let week = store.weekWriting
@@ -185,17 +189,26 @@ private struct WeekSection: View {
                 ForEach(Array(week.enumerated()), id: \.offset) { i, item in
                     let isToday = item.day == today
                     VStack(spacing: 6) {
+                        // 今天的记号在星期上：ink 半粗，写没写都这样。
                         Text(names[i])
-                            .font(.caption)
-                            .foregroundStyle(Color.meta)
-                        Text("\(item.day.day)")
-                            .font(.callout.weight(isToday ? .semibold : (item.wrote ? .medium : .regular)).monospacedDigit())
-                            .foregroundStyle(isToday ? .white : (item.day > today ? Color(.tertiaryLabel) : Color.ink))
-                            .frame(width: circle, height: circle)
-                            .background(isToday ? brand : (item.wrote ? brand.soft() : .clear), in: .circle)
-                        Circle()
-                            .fill(item.wrote ? brand : .clear)
-                            .frame(width: 5, height: 5)
+                            .font(.caption.weight(isToday ? .semibold : .regular))
+                            .foregroundStyle(isToday ? Color.ink : Color.meta)
+                        Group {
+                            if item.wrote {
+                                // 写了的那天落定了：数字本身刻成一枚日期印，集章。
+                                let stamp = SealPlaces.stamp(for: item.day)
+                                DateSeal("\(item.day.day)", width: circle,
+                                         style: stamp.style(tone: colorScheme == .dark ? .dark : .light),
+                                         rotation: .degrees(stamp.degrees))
+                            } else {
+                                Text("\(item.day.day)")
+                                    .font(.callout.weight(isToday ? .semibold : .regular).monospacedDigit())
+                                    .foregroundStyle(isToday ? .white : (item.day > today ? Color(.tertiaryLabel) : Color.ink))
+                                    .frame(width: circle, height: circle)
+                                    .background(isToday ? brand : .clear, in: .circle)
+                            }
+                        }
+                        .frame(width: circle, height: circle)
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)

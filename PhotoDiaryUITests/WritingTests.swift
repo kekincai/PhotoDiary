@@ -12,6 +12,8 @@ final class WritingTests: DiaryUITestCase {
         // 保存后直接打开刚写的这篇。
         XCTAssertTrue(app.buttons["追加感想"].waitForExistence(timeout: 10), "保存后没有打开刚写的日记")
         XCTAssertTrue(text(containing: mark).exists, "详情页里没有刚写的字")
+        // 今天写的：段尾盖着今天的印。
+        assertTodaySeal(on: mark)
 
         // 回到日记列表也能看到。
         goToJournalRoot()
@@ -61,6 +63,33 @@ final class WritingTests: DiaryUITestCase {
         let visible = NSPredicate(format: "isHittable == true")
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: visible, evaluatedWith: fresh)], timeout: 5), .completed,
                        "追加保存后新写的那段不在眼前")
+        // 今天的印盖在新追加的这段上，不在 12 天前写的第一段上。
+        assertTodaySeal(on: mark)
+        XCTAssertFalse(todaySealHolds("寺里的苔藓"), "今天的印盖到了以前写的那段上")
+    }
+
+    /// 打开一篇以前写的日记：以前写的那段没有今天的印。
+    /// （同一轮测试里别的用例可能今天给它追加过一段，那时印在追加的段上，所以只断言第一段没有。）
+    @MainActor func testOldDiaryHasNoTodaySeal() {
+        openEntry("寺里的苔藓")
+        XCTAssertTrue(text(containing: "寺里的苔藓").waitForExistence(timeout: 5))
+        XCTAssertFalse(todaySealHolds("寺里的苔藓"), "12 天前写的那段盖着今天的印")
+    }
+
+    /// 详情页上今天的印（标识挂在盖印的那一段上）。
+    @MainActor private var todaySeal: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "seal-today").firstMatch
+    }
+
+    /// 盖着今天的印的那一段里有没有这段文字。
+    @MainActor private func todaySealHolds(_ text: String) -> Bool {
+        guard todaySeal.exists else { return false }
+        return todaySeal.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).count > 0
+    }
+
+    @MainActor private func assertTodaySeal(on text: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(todaySeal.waitForExistence(timeout: 10), "详情页里没有今天的印（seal-today）", file: file, line: line)
+        XCTAssertTrue(todaySealHolds(text), "今天的印没有盖在刚写的那段上", file: file, line: line)
     }
 
     /// 编辑器顶上只有一行参照；点小照片收起键盘看完整照片，点照片回到正文，写到一半的字还在、光标回来。
@@ -97,6 +126,24 @@ final class WritingTests: DiaryUITestCase {
         field.typeText(" \(mark)")
         saveEditor()
         XCTAssertTrue(text(containing: mark).waitForExistence(timeout: 10), "改过的说明没有出现在详情页")
+    }
+
+    /// 整篇编辑：打开时光标在最后一段正文的末尾。不点输入框直接打字，字接在正文后面，写作时间行还是单独一行。
+    @MainActor func testEditStartsTypingBeforeTheDateLine() {
+        let mark = marker("落款前")
+        openEntry("寺里的苔藓")
+        tap(app.buttons["编辑"])
+        let field = editorText
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        for _ in 0..<20 where (field.value(forKey: "hasKeyboardFocus") as? Bool) != true { Thread.sleep(forTimeInterval: 0.25) }
+        field.typeText(" \(mark)")
+        let value = field.value as? String ?? ""
+        let lastLine = value.split(separator: "\n").last.map(String.init) ?? ""
+        XCTAssertTrue(value.contains(mark), "字没有打进正文")
+        XCTAssertTrue(lastLine.hasPrefix("— ") && !lastLine.contains(mark), "打的字接到了写作时间行后面：\(value)")
+        tap(app.buttons["取消"], "编辑器的取消按钮")
+        tap(app.buttons["放弃"])
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10))
     }
 
     @MainActor func testAppendFromListContextMenu() {

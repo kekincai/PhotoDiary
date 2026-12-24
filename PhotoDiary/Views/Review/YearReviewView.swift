@@ -330,7 +330,6 @@ private struct RankedCard: View {
     let items: [YearInReview.Ranked]
     let isTag: Bool
     let active: Bool
-    @Environment(\.brand) private var brand
 
     var body: some View {
         VStack(spacing: 28) {
@@ -347,7 +346,8 @@ private struct RankedCard: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(verbatim: isTag ? "#\(item.name)#" : item.name)
                             .font(.headline)
-                            .foregroundStyle(isTag ? brand : .white)
+                            // 底色跟着照片走，主题色压在上面常常看不清（湖蓝压在紫上）：这里的字一律白，标签靠 # 认。
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                         Spacer(minLength: 12)
                         Text("\(item.count) 篇")
@@ -408,8 +408,10 @@ private struct ShareCardPage: View {
     var body: some View {
         VStack(spacing: 28) {
             Spacer(minLength: 0)
+            // 按自己的高度排（和导出的那张一样）：跟着下面 470 的框压矮的话，照片墙会缩成一小块、右边空一条。
             YearShareCard(review: review) { id in AssetImage(id: id) }
                 .frame(width: SharePaper.width)
+                .fixedSize(horizontal: false, vertical: true)
                 .clipShape(.rect(cornerRadius: 6, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
                 .scaleEffect(0.78)

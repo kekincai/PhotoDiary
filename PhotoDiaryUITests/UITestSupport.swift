@@ -36,8 +36,27 @@ class DiaryUITestCase: XCTestCase {
         app.launchArguments += ["-uiTesting", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] + extraLaunchArguments + extra
         app.launch()
         allowPhotoAccessIfAsked()
-        guard expectsJournalOnLaunch else { return }
+        guard expectsJournalOnLaunch else {
+            if permissionButton.exists { grantPhotoAccessFromPermissionPage() }
+            return
+        }
+        // 照片权限被别的测试重置过（FirstInstallTests）时停在权限页：在这里补授权，不连累后面的测试。
+        let deadline = Date.now.addingTimeInterval(20)
+        while Date.now < deadline, !tab("日记").exists {
+            if permissionButton.exists { grantPhotoAccessFromPermissionPage(); break }
+            _ = tab("日记").waitForExistence(timeout: 1)
+        }
         XCTAssertTrue(tab("日记").waitForExistence(timeout: 20), "启动后没有进入日记页")
+    }
+
+    /// 权限页上的“允许访问照片”。
+    @MainActor var permissionButton: XCUIElement { app.buttons["允许访问照片"] }
+
+    /// 在权限页点按钮，在系统弹框上选“允许完全访问”。
+    @MainActor func grantPhotoAccessFromPermissionPage() {
+        tap(permissionButton, "权限页的“允许访问照片”")
+        XCTAssertTrue(springboard.alerts.firstMatch.waitForExistence(timeout: 15), "点了“允许访问照片”没有弹出系统授权框")
+        allowPhotoAccessIfAsked()
     }
 
     /// 带额外的启动参数重开一次 App（例如模拟点开了通知）。
@@ -284,7 +303,7 @@ class DiaryUITestCase: XCTestCase {
         let alert = springboard.alerts.firstMatch
         guard alert.waitForExistence(timeout: 1) else { return }
         for title in ["不允许", "Don’t Allow", "取消", "Cancel"] where alert.buttons[title].exists {
-            alert.buttons[title].tap()
+            alert.buttons[title].firstMatch.tap()
             return
         }
     }
@@ -294,7 +313,8 @@ class DiaryUITestCase: XCTestCase {
         let alert = springboard.alerts.firstMatch
         guard alert.waitForExistence(timeout: timeout) else { return false }
         for title in titles {
-            let button = alert.buttons[title]
+            // 新系统的授权框里同一个按钮会匹配到两个元素（按钮和它里面的文字），取第一个。
+            let button = alert.buttons[title].firstMatch
             if button.exists { button.tap(); return true }
         }
         XCTFail("没认出来的系统弹窗：\(alert.label)，按钮：\(alert.buttons.allElementsBoundByIndex.map(\.label))")

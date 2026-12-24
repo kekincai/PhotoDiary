@@ -17,6 +17,27 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     DEVELOPMENT_TEAM: B82CAW4M9Y
 targets:
+  # 画印蜕的纯计算（逐像素：SealInk、印面 SealFace、“記”的矢量 Mark）。单独成静态库，Debug 也按 -O 编：
+  # 不开优化要慢四十倍（384 px 一枚 1.2 秒），用 Xcode 装 Debug 包的人开屏的印迟迟不出。别搬回 App 目标，见 docs/seal-design.md。
+  # 每个平台一个目标（SealKit_iOS、SealKit_watchOS），模块名都是 SealKit。静态库不嵌入、不签名。
+  SealKit:
+    type: library.static
+    platform: [iOS, watchOS]
+    sources:
+      - path: SealKit
+    settings:
+      base:
+        PRODUCT_NAME: SealKit
+        PRODUCT_MODULE_NAME: SealKit
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SWIFT_OPTIMIZATION_LEVEL: -O
+        SWIFT_COMPILATION_MODE: wholemodule
+        # 测试只用公开接口；可测试性会让优化器保守。
+        ENABLE_TESTABILITY: NO
+        SUPPORTS_MACCATALYST: YES
+        SKIP_INSTALL: YES
+        # 纯 Swift，没人从 Objective-C 用；不然 XcodeGen 会加一个拷头文件的脚本，在脚本沙盒里写不进 include/。
+        SWIFT_INSTALL_OBJC_HEADER: NO
   PhotoDiary:
     type: application
     platform: iOS
@@ -26,6 +47,7 @@ targets:
       # App 和小组件扩展共用：photodiary:// 链接、写日记的 App Intent、小组件快照。
       - path: WidgetShared
     dependencies:
+      - target: SealKit_iOS
       # Mac（Catalyst）版不带 Watch App。
       - target: PhotoDiaryWatch
         platformFilter: iOS
@@ -74,6 +96,8 @@ targets:
       - path: Shared
       - path: PhotoDiary/Resources/Localizable.xcstrings
       - path: PhotoDiary/Resources/InfoPlist.xcstrings
+    dependencies:
+      - target: SealKit_watchOS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kejincai.photodiary.watchkitapp
@@ -101,6 +125,8 @@ targets:
       - path: WidgetShared
       - path: PhotoDiary/Resources/Localizable.xcstrings
       - path: PhotoDiary/Resources/InfoPlist.xcstrings
+    dependencies:
+      - target: SealKit_iOS
     entitlements:
       path: PhotoDiaryWidgets/PhotoDiaryWidgets.entitlements
       properties:
@@ -129,6 +155,9 @@ targets:
       - path: PhotoDiaryTests
     dependencies:
       - target: PhotoDiary
+      # 只要模块：代码已经静态链进 App，测试包靠 BUNDLE_LOADER 取，再链一份就成了两份全局状态。
+      - target: SealKit_iOS
+        link: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kejincai.photodiary.tests

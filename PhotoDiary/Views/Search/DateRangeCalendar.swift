@@ -30,7 +30,9 @@ struct DateRangeCalendar: View {
                                 .padding(.top, index == 0 ? 20 : 30)
                         }
                     } header: {
+                        // 星期行一直贴在导航栏下面：纸色往上铺满，滚过去的日子不在导航栏里糊着透出来。
                         WeekdayHeader()
+                            .background { Color.canvas.padding(.top, -400) }
                     }
                 }
                 .frame(maxWidth: 760)
@@ -42,6 +44,7 @@ struct DateRangeCalendar: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消", systemImage: "xmark") { dismiss() }
+                        .tint(Color.ink)
                 }
                 ToolbarItem(placement: .principal) {
                     Text(title)

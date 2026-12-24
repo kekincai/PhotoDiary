@@ -1,12 +1,15 @@
+import SealKit
 import SwiftUI
 import Photos
 
-/// 首次打开：说明为什么需要完整的照片库读写权限。系统“欢迎页”的样式：图标、标题、三条要点、底部一个主要按钮。
+/// 首次打开：说明为什么需要完整的照片库读写权限。系统“欢迎页”的样式：印章、标题、三条要点、底部一个主要按钮。
 struct PermissionView: View {
     @Environment(DiaryStore.self) private var store
     @Environment(\.brand) private var brand
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.sealFace) private var sealFace
     @State private var requesting = false
     @State private var appeared = false
 
@@ -21,7 +24,11 @@ struct PermissionView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.canvas.ignoresSafeArea())
         .opacity(appeared ? 1 : 0)
-        .onAppear { withAnimation(.easeOut(duration: 0.35)) { appeared = true } }
+        // 印蜕 84 pt 在后台生成：先画好再淡入，不让印比字晚一拍冒出来。
+        .task {
+            await SealMark.prepare(width: Self.sealWidth, scale: displayScale, style: sealStyle, face: sealFace)
+            withAnimation(.easeOut(duration: 0.35)) { appeared = true }
+        }
     }
 
     private var page: some View {
@@ -84,15 +91,13 @@ struct PermissionView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// 和 App 图标一样的字标，放在图标的底色上（不用主题色）。
+    /// 标题上方直接盖在页面上的一枚印蜕，不垫图标那样的底板。
     private var icon: some View {
-        let palette: MarkPalette = colorScheme == .dark ? .dark : .light
-        return BrandMark(width: 88, palette: palette)
-            .frame(width: 88, height: 88)
-            .background(palette.background, in: .rect(cornerRadius: 20, style: .continuous))
-            .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
-            .accessibilityHidden(true)
+        SealMark(width: Self.sealWidth, style: sealStyle)
     }
+
+    private static let sealWidth: CGFloat = 84
+    private var sealStyle: SealInk.Style { SealInk.Style(tone: colorScheme == .dark ? .dark : .light) }
 
     private func point(_ symbol: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: Metrics.Spacing.l) {

@@ -1,3 +1,4 @@
+import SealKit
 import SwiftUI
 import PhotosUI
 import AVKit
@@ -27,6 +28,11 @@ struct EntryDetailView: View {
     @State private var inkProgress: Double = 1
     /// 最后一段在正文里的位置和滚动位置。只在追加保存回来时读一次，不随滚动重绘。
     @State private var landing = LandingGeometry()
+    /// 今天写的那一段段尾的小印。刚写好回来时先藏着，等字洇完再盖下去（stamp()）；平时打开直接在那儿。
+    @State private var sealWaiting = false
+    /// 盖下去落定的次数：每次配一下中等触感。
+    @State private var sealLanded = 0
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Group {
@@ -61,19 +67,23 @@ struct EntryDetailView: View {
                     Button("编辑", systemImage: "square.and.pencil") {
                         router.editor = EditorRequest(assetID: id, mode: .edit)
                     }
+                    // 导航栏上的图标和系统的返回按钮一样用墨色：主题色留给“追加感想”。
+                    .tint(Color.ink)
                     Menu {
                         Button("删除照片…", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: {
                         Label("更多选项", systemImage: "ellipsis")
                     }
+                    .tint(Color.ink)
+                    // 确认挂在“更多”上：从按钮长出来，不在屏幕中间凭空弹出。
+                    .confirmationDialog("删除这张照片？", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("删除照片和日记", role: .destructive) { delete() }
+                        Button("取消", role: .cancel) {}
+                    } message: {
+                        Text("日记写在这张照片的说明里，删除照片后日记也会一起删除。照片会移到“最近删除”。")
+                    }
                 }
             }
-        }
-        .confirmationDialog("删除这张照片？", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("删除照片和日记", role: .destructive) { delete() }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("日记写在这张照片的说明里，删除照片后日记也会一起删除。照片会移到“最近删除”。")
         }
         .alert("没有完成", isPresented: .constant(errorMessage != nil)) {
             Button("好") { errorMessage = nil }
@@ -118,10 +128,19 @@ struct EntryDetailView: View {
                 .onChange(of: router.appendLanding, initial: true) { _, signal in
                     guard let signal, signal.assetID == id else { return }
                     router.appendLanding = nil
+                    sealWaiting = true
                     land(entry: entry, proxy: proxy)
                 }
             }
         }
+        // 新写一篇（或从选图追加）保存后推进来：等推入的转场走完，今天那枚印盖下去。
+        .onChange(of: router.stampOnArrival, initial: true) { _, arrival in
+            guard arrival == id else { return }
+            router.stampOnArrival = nil
+            sealWaiting = true
+            stamp(after: .milliseconds(reduceMotion ? 150 : 550))
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: sealLanded)
         .background(Color.canvas)
         .safeAreaInset(edge: .bottom) { bottomBar(entry) }
         .fullScreenCover(isPresented: $showViewer) {
@@ -137,7 +156,7 @@ struct EntryDetailView: View {
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 80 : 420))
             guard let current = store.entry(id) else { return }
             let last = current.displaySegments.count - 1
-            guard last >= 0 else { return }
+            guard last >= 0 else { sealWaiting = false; return }
             let anchor = landing.segment.flatMap { segment in
                 AppendScroll.anchor(segmentTop: segment.minY, segmentHeight: segment.height,
                                     visibleTop: landing.viewport.top, visibleBottom: landing.viewport.bottom)
@@ -145,11 +164,30 @@ struct EntryDetailView: View {
             if let anchor {
                 withAnimation(reduceMotion ? nil : .move) { proxy.scrollTo(Self.segmentID(last), anchor: anchor) }
             }
-            guard !reduceMotion, last > 0 else { return }
+            guard !reduceMotion, last > 0 else { stamp(after: .zero); return }
             freshSegment = last
             inkProgress = 0
             withAnimation(.easeOut(duration: 1.1).delay(anchor == nil ? 0 : 0.3)) { inkProgress = 1 } completion: {
                 freshSegment = nil
+                stamp(after: .zero)
+            }
+        }
+    }
+
+    /// 今天那枚小印盖下去：从 1.25 倍、透明落到 1 倍，0.16 s，落定时中等触感。减少动态效果时只淡入。
+    private func stamp(after delay: Duration) {
+        Task {
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            guard sealWaiting else { return }
+            // 没有今天写的段（例如说明被别处改了）就不盖，也不震。
+            guard let entry = store.entry(id), SealPlaces.todaySegment(in: entry.displaySegments, today: .today) != nil else {
+                sealWaiting = false
+                return
+            }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeIn(duration: 0.16)) {
+                sealWaiting = false
+            } completion: {
+                sealLanded += 1
             }
         }
     }
@@ -158,19 +196,23 @@ struct EntryDetailView: View {
 
     private func article(_ entry: DiaryEntry) -> some View {
         let segments = entry.displaySegments
+        let sealed = SealPlaces.todaySegment(in: segments, today: .today)
         return VStack(alignment: .leading, spacing: 0) {
+            // 第一段是今天写的、拍和写是同一天（不注明“写于”）：印盖在页头的日期上。
             Text(DiaryDates.fullWithWeekday(entry.displayDate))
                 .font(.footnote)
                 .foregroundStyle(Color.meta)
+                .modifier(RidingSeal(seal: sealed == 0 && !Self.notesWrittenDay(segments[0], of: entry) ? todaySeal : nil))
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                Group {
+                VStack(alignment: .leading, spacing: 0) {
                     if index == 0 {
-                        firstSegment(segment, of: entry)
+                        firstSegment(segment, of: entry, sealed: sealed == 0)
                     } else {
                         VStack(alignment: .leading, spacing: 10) {
                             if let day = segment.date {
                                 let gap = DiaryDates.gap(from: segments[index - 1].date, to: day)
                                 SegmentDateLine(primary: gap.relative, secondary: gap.date)
+                                    .modifier(RidingSeal(seal: index == sealed ? todaySeal : nil))
                             } else {
                                 SegmentDateLine(primary: String(localized: "未注明日期", bundle: .app, locale: .app))
                             }
@@ -181,6 +223,9 @@ struct EntryDetailView: View {
                         .padding(.top, 36)
                     }
                 }
+                // 印对旁白隐藏，不多一个要滑过的焦点；标识挂在今天写的这一段上（界面测试找 seal-today）。
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(index == sealed ? "seal-today" : "")
                 .id(Self.segmentID(index))
                 .modifier(TrackLastSegment(isLast: index == segments.count - 1, landing: landing))
             }
@@ -194,9 +239,23 @@ struct EntryDetailView: View {
         .padding(.top, 20)
     }
 
+    /// 今天写的那一段落定了：一枚小印骑在这一段的日期行末尾（见 RidingSeal）。
+    private var todaySeal: AnyView {
+        // 通知还没被接过去的那一帧也先藏着，免得闪一下再盖。
+        let waiting = sealWaiting || router.stampOnArrival == id || router.appendLanding?.assetID == id
+        return AnyView(SealMark(width: 30, style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
+            .scaleEffect(waiting && !reduceMotion ? 1.25 : 1)
+            .opacity(waiting ? 0 : 1))
+    }
+
+    /// 第一段注明“写于…”：写的日子和拍的日子不同。
+    private static func notesWrittenDay(_ segment: DiarySegment, of entry: DiaryEntry) -> Bool {
+        segment.date.map { $0 != entry.day } ?? false
+    }
+
     /// 第一次写的：第一句稍大，余文接着读，不重复第一句。写的日子和拍的日子不同时，才注明写于哪天。
     @ViewBuilder
-    private func firstSegment(_ segment: DiarySegment, of entry: DiaryEntry) -> some View {
+    private func firstSegment(_ segment: DiarySegment, of entry: DiaryEntry, sealed: Bool) -> some View {
         let split = CaptionFormat.splitTitle(segment.text)
         VStack(alignment: .leading, spacing: 0) {
             if !split.title.isEmpty {
@@ -211,9 +270,11 @@ struct EntryDetailView: View {
                     .padding(.top, 12)
             }
             if let written = segment.date, written != entry.day {
+                // 第一段是今天写的（拍的是以前的照片）：印盖在这一行上。
                 Text("写于 \(DiaryDates.full(written))")
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(Color.meta)
+                    .modifier(RidingSeal(seal: sealed ? todaySeal : nil))
                     .padding(.top, 10)
             }
         }
@@ -352,6 +413,33 @@ struct EntryDetailView: View {
                 // 用户在系统确认里取消也会走到这里，不提示。
                 if !error.isUserCancellation { errorMessage = error.localizedDescription }
             }
+        }
+    }
+}
+
+/// 骑年盖月：印压在日期那行字的末尾，左边三成盖住最后一个字，其余在字的右边。不占行高、不挤别的内容。
+/// 浅色纸：印叠在字上、正片叠底，被盖住的字透过朱砂是一笔深红，和真的盖在字上一样；
+/// 深色纸：正片叠底会把印压黑，改成字画在印泥上面。
+private struct RidingSeal: ViewModifier {
+    let seal: AnyView?
+    static let width: CGFloat = 30
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        if colorScheme == .dark {
+            content.background(alignment: .trailing) { placed }
+        } else {
+            content.overlay(alignment: .trailing) { placed.blendMode(.multiply) }
+        }
+    }
+
+    @ViewBuilder private var placed: some View {
+        if let seal {
+            seal
+                .frame(width: Self.width, height: Self.width)
+                .offset(x: Self.width * 0.7)
+                // 叠在字上时不挡选字。
+                .allowsHitTesting(false)
         }
     }
 }

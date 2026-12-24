@@ -1,5 +1,6 @@
 import SwiftUI
 import Photos
+import UIKit
 
 enum AppTab: Hashable, CaseIterable {
     case journal, review, search
@@ -84,6 +85,8 @@ final class Router {
     var addFromPhotosStart: AddFromPhotosStart?
 
     enum AddFromPhotosStart { case camera, album }
+    /// 设备有没有相机（Mac、部分 iPad 和模拟器没有）。测试里改它。
+    var hasCamera = UIImagePickerController.isSourceTypeAvailable(.camera)
     var showSettings = false
     var editor: EditorRequest?
     /// 快捷指令带来的搜索文字，搜索页接过去后清空。
@@ -145,9 +148,14 @@ final class Router {
     func showNewEntry(_ id: String) {
         tab = .journal
         journalPath = [.entry(id)]
+        stampOnArrival = id
     }
 
-    // MARK: 从外面打开（小组件、控制中心、快捷指令）
+    /// 刚写好一篇（新写，或从选图追加）后打开的详情：今天写的那一段段尾的小印在详情页上盖下去一次。
+    /// 详情页看到自己的照片就清掉；平时打开详情没有它，印直接在那儿。
+    var stampOnArrival: String?
+
+    // MARK: 从外面打开（小组件、控制中心、快捷指令、桌面长按图标）
 
     /// 最新一张照片和它写没写过日记；只有“写最新一张”要用，由调用方去照片库查。
     struct LatestPhoto: Equatable {
@@ -180,6 +188,21 @@ final class Router {
                 Task {
                     try? await Task.sleep(for: .milliseconds(600))
                     editor = request
+                }
+            }
+        case .camera:
+            // 和长按“+”里的“拍照”同一条路：选图页升上来后直接进相机。没有相机就停在选图页。
+            editor = nil
+            let start: AddFromPhotosStart? = hasCamera ? .camera : nil
+            if !hadSheet {
+                addFromPhotosStart = start
+                showAddFromPhotos = true
+            } else {
+                // 已经开着一个面板：等它收起再弹选图页，同时换会被 SwiftUI 吞掉。
+                Task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    addFromPhotosStart = start
+                    showAddFromPhotos = true
                 }
             }
         case .today:

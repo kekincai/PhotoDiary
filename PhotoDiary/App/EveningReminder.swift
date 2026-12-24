@@ -74,6 +74,8 @@ nonisolated enum Reminder {
 
     /// 这一天拍的照片和视频（不读说明）。没有照片权限时是空的。
     static func photos(on day: DayStamp) -> [Photo] {
+        // 不去取：没授权时取照片会让系统自己弹出授权框。
+        guard PhotoAccess.canRead else { return [] }
         let calendar = Calendar.diary
         let start = calendar.startOfDay(for: day.date)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
@@ -90,6 +92,7 @@ nonisolated enum Reminder {
     }
 
     static func exists(_ id: String) -> Bool {
+        guard PhotoAccess.canRead else { return false }
         let options = PHFetchOptions()
         options.includeAssetSourceTypes = LibraryScanner.sourceTypes
         return PHAsset.fetchAssets(withLocalIdentifiers: [id], options: options).count > 0

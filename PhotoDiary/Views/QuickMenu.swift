@@ -93,6 +93,8 @@ final class QuickMenu {
     }
 
     nonisolated private static func fetchRecent(limit: Int) -> [RecentPhoto] {
+        // 没授权时取照片会让系统自己弹出授权框。
+        guard PhotoAccess.canRead else { return [] }
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.includeAssetSourceTypes = LibraryScanner.sourceTypes

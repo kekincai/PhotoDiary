@@ -39,6 +39,9 @@ struct JournalView: View {
     @State private var pastTitle = false
     /// 列表的可见大小（版面按宽度排，开篇照片按高度定上限）。
     @State private var viewport: CGSize = .zero
+    /// 日历刊头的高度，和星期行是不是已经吸顶（刊头整个滚出去了）。
+    @State private var mastheadHeight: CGFloat = 0
+    @State private var weekdaysPinned = false
 
     var body: some View {
         Group {
@@ -54,6 +57,7 @@ struct JournalView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: mode)
         .onChange(of: mode) {
             pastTitle = false
+            weekdaysPinned = false
             router.resetScroll(.journal)
         }
 
@@ -90,10 +94,20 @@ struct JournalView: View {
                 if mode == .calendar {
                     TitleBlock(subtitle: subtitle)
                         .id(Self.topID)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { mastheadHeight = $0 }
                     Section {
                         CalendarContent()
                     } header: {
-                        WeekdayHeader().padding(.top, 16)
+                        WeekdayHeader()
+                            .padding(.top, 16)
+                            // 吸顶以后，星期行上面（它自己的上边距、导航栏、状态栏）也是纸色：
+                            // 不然从星期行底下滚过去的日期和照片会在导航栏里又糊着露出来。
+                            .background {
+                                Color.canvas
+                                    .padding(.top, -400)
+                                    .opacity(weekdaysPinned ? 1 : 0)
+                                    .animation(.easeOut(duration: 0.12), value: weekdaysPinned)
+                            }
                     }
                 } else {
                     // 列表没有刊头：回顶锚点是一条看不见的线，标题在导航栏里。
@@ -111,6 +125,11 @@ struct JournalView: View {
             geo.contentOffset.y + geo.contentInsets.top > 46
         } action: { _, past in
             pastTitle = past
+        }
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            mode == .calendar && mastheadHeight > 0 && geo.contentOffset.y + geo.contentInsets.top >= mastheadHeight
+        } action: { _, pinned in
+            weekdaysPinned = pinned
         }
         .onChange(of: router.scrollToTopRequests[.journal]) {
             withAnimation(.move) { proxy.scrollTo(Self.topID, anchor: .top) }
@@ -173,6 +192,8 @@ struct JournalView: View {
         } label: {
             Label("更多选项", systemImage: "ellipsis")
         }
+        // 导航栏上的图标用墨色，不跟主题色（主题色留给“+”和选中的标签页）。
+        .tint(Color.ink)
     }
 }
 

@@ -21,9 +21,12 @@ final class AssetImages {
     /// 取图超过这个时间就记一条日志。
     nonisolated private static let slowThreshold: Duration = .milliseconds(120)
 
-    private let manager = PHCachingImageManager()
+    private lazy var manager = PHCachingImageManager()
     private var assets: [String: PHAsset] = [:]
-    private let observer = ChangeObserver()
+    /// 测试里用完要注销，所以不是 private。
+    let observer = ChangeObserver()
+    /// 已经向照片库注册了变更观察者。没授权时不注册（注册本身就会弹授权框），授权后第一次取 PHAsset 前补上。
+    private(set) var isObservingLibrary = false
     /// 解码好的图：键是 “照片|宽|高|裁切方式”，按像素数计成本（同尺寸的 fit 和 fill 是两张不同的图）。
     private let decoded = NSCache<NSString, UIImage>()
     private var decodedKeys: [String: Set<NSString>] = [:]
@@ -37,13 +40,26 @@ final class AssetImages {
     /// 预取时照片库里没有的照片（已经删了）。日记列表每变一次都会 warm，不必每次都再查一遍；照片库变了再查。
     private var notFound: Set<String> = []
 
-    private init() {
+    /// App 里只用 `shared`；测试另建一个，看没授权时会不会碰照片库。
+    init() {
         decoded.totalCostLimit = 160 * 1024 * 1024
         observer.onChange = { [weak self] change in self?.apply(change) }
-        PHPhotoLibrary.shared().register(observer)
+        // 启动时就会建出这个单例（日记列表一变就 warm），这时可能还没授权：观察者推迟到能读照片库时再注册。
+        observeLibraryIfAllowed()
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.didReceiveMemoryWarning() }
         }
+    }
+
+    /// 能读照片库时注册变更观察者（只注册一次），返回现在能不能读。每个要碰照片库的入口都先调它：
+    /// 没授权时什么都不做，免得系统自己弹出授权框；授权后第一次取 PHAsset 之前补上观察者，缓存才跟得上照片库的变化。
+    @discardableResult
+    func observeLibraryIfAllowed() -> Bool {
+        if isObservingLibrary { return true }
+        guard PhotoAccess.canRead else { return false }
+        PHPhotoLibrary.shared().register(observer)
+        isObservingLibrary = true
+        return true
     }
 
     // MARK: 像素尺寸
@@ -67,6 +83,7 @@ final class AssetImages {
     /// 界面上用：命中缓存直接返回；没命中才同步查一次（启动后第一屏可能遇到），并记下来。
     func asset(_ id: String) -> PHAsset? {
         if let cached = assets[id] { return cached }
+        guard observeLibraryIfAllowed() else { return nil }
         mainThreadMisses += 1
         let start = ContinuousClock.now
         let options = PHFetchOptions()
@@ -84,6 +101,7 @@ final class AssetImages {
 
     /// 后台一次取齐这些照片的 PHAsset，日记列表一变就调；之后界面上不再查照片库。
     func warm(ids: [String]) {
+        guard observeLibraryIfAllowed() else { return }
         let missing = ids.filter { assets[$0] == nil && !warming.contains($0) && !notFound.contains($0) }
         guard !missing.isEmpty else { return }
         warming.formUnion(missing)
@@ -145,7 +163,8 @@ final class AssetImages {
     private func didReceiveMemoryWarning() {
         decoded.removeAllObjects()
         decodedKeys.removeAll()
-        manager.stopCachingImagesForAllAssets()
+        // 还没预取过就不碰 manager（lazy，没授权时不建）。
+        if !caching.isEmpty { manager.stopCachingImagesForAllAssets() }
         caching.removeAll()
         Log.images.notice("内存紧张，清空解码缓存")
     }
@@ -308,7 +327,9 @@ final class AssetImages {
     }
 
     /// 最近的照片（不读说明），用于“从照片添加”。`editableOnly` 时去掉改不了说明的（共享相簿里别人的照片）。
+    /// 没有照片权限时是空的（不去取：取了会弹授权框）。
     nonisolated static func recentAssets(limit: Int, editableOnly: Bool = false) -> [(id: String, date: Date?)] {
+        guard PhotoAccess.canRead else { return [] }
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.includeAssetSourceTypes = LibraryScanner.sourceTypes
@@ -337,6 +358,7 @@ final class AssetImages {
     }
 
     private nonisolated static func assets(from start: Date, to end: Date) -> [(id: String, date: Date)] {
+        guard PhotoAccess.canRead else { return [] }
         let options = PHFetchOptions()
         options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate <= %@", start as NSDate, end as NSDate)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]

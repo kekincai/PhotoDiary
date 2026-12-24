@@ -32,17 +32,16 @@ final class EditorController {
         tv.replace(textRange, withText: "#\(tag)# ")
     }
 
-    /// 采纳建议的标签：接在正文末尾（前面留一个空格），光标跟到最后。
+    /// 采纳建议的标签：接在正文末尾（前面留一个空格），光标跟过去。
+    /// 整篇编辑时正文后面还有写作时间行：标签接在时间行前面，不接在它后面。
     func appendTag(_ tag: String) {
         guard let tv = textView else {
-            text = text.trimmingTrailingWhitespace() + (text.isEmpty ? "" : " ") + "#\(tag)# "
+            text = CaptionFormat.adoptingTag(tag, in: text).text
             return
         }
-        let current = tv.text ?? ""
-        let trimmed = current.trimmingTrailingWhitespace()
-        let prefix = trimmed.isEmpty ? "" : (trimmed.last == "\n" ? "" : " ")
-        tv.text = trimmed + prefix + "#\(tag)# "
-        tv.selectedRange = NSRange(location: (tv.text as NSString).length, length: 0)
+        let adopted = CaptionFormat.adoptingTag(tag, in: tv.text ?? "")
+        tv.text = adopted.text
+        tv.selectedRange = NSRange(location: adopted.caret, length: 0)
         textDidChange(in: tv)
     }
 
@@ -151,6 +150,8 @@ struct DiaryTextView: UIViewRepresentable {
         tv.delegate = context.coordinator
         tv.tintColor = UIColor(brand)
         tv.text = controller.text
+        // 整篇编辑：光标落在最后一段正文的末尾，不落在写作时间行后面。
+        tv.selectedRange = NSRange(location: CaptionFormat.writingOffset(in: controller.text), length: 0)
         tv.accessibilityLabel = String(localized: "日记正文", bundle: .app, locale: .app)
         tv.accessibilityHint = hint
         controller.textView = tv

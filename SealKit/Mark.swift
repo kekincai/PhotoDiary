@@ -1,35 +1,46 @@
-import SwiftUI
+import CoreGraphics
 
-nonisolated enum MarkPalette {
+public nonisolated enum MarkPalette: Sendable {
     case light, dark, tinted
 
-    var paper: UInt32 { self == .light ? 0xFFFCF6 : 0x10111D }
-    var vermilion: UInt32 {
+    public var paper: UInt32 { self == .light ? 0xFFFCF6 : 0x10111D }
+    public var vermilion: UInt32 {
         switch self {
         case .light: 0xDC3822
         case .dark: 0xC63021
         case .tinted: 0x181818
         }
     }
-    var background: Color { Color(cgColor: Self.rgb(paper)) }
-    var ink: Color { Color(cgColor: Self.rgb(self == .light ? 0x34251F : 0xFFF8E6)) }
+    public var inkTone: SealInk.Tone {
+        switch self {
+        case .light: .light
+        case .dark: .dark
+        case .tinted: .tinted
+        }
+    }
 
-    static let space = CGColorSpace(name: CGColorSpace.sRGB)!
-    static func rgb(_ hex: UInt32) -> CGColor {
+    public static let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    public static func rgb(_ hex: UInt32) -> CGColor {
         let components = [16, 8, 0].map { CGFloat((hex >> $0) & 255) / 255 }
         return CGColor(colorSpace: space, components: components + [1])!
     }
 }
 
 /// 与 docs/design/Seal/PhotoDiary-seal.svg 共用印面。桌面图标由系统裁圆角。
-nonisolated enum DiarySeal {
-    static let launchSize: CGFloat = 18
+public nonisolated enum DiarySeal {
+    /// 启动屏上那块印石的印面边长（pt）。
+    public static let launchSize: CGFloat = 84
 
-    static func draw(in cg: CGContext, size: CGFloat, palette: MarkPalette, progress: CGFloat = 1, icon: Bool = false) {
+    public static func draw(in cg: CGContext, size: CGFloat, palette: MarkPalette, progress: CGFloat = 1, icon: Bool = false) {
+        draw(in: cg, size: size, ink: MarkPalette.rgb(palette.vermilion),
+             paper: MarkPalette.rgb(palette == .tinted ? 0xFFFFFF : 0xFFF8E6), progress: progress, icon: icon)
+    }
+
+    /// `ink` 是沾墨的地方（红底、边框），`paper` 是刻掉的字口。印蜕用它画灰度遮罩。
+    public static func draw(in cg: CGContext, size: CGFloat, ink red: CGColor, paper white: CGColor,
+                     progress: CGFloat = 1, icon: Bool = false) {
         cg.saveGState()
         defer { cg.restoreGState() }
-        let red = MarkPalette.rgb(palette.vermilion)
-        let white = MarkPalette.rgb(palette == .tinted ? 0xFFFFFF : 0xFFF8E6)
         let bounds = CGRect(x: 0, y: 0, width: size, height: size)
         cg.setFillColor(red)
         if icon { cg.fill(bounds) }
@@ -139,25 +150,5 @@ nonisolated enum DiarySeal {
         move(-301, -342); line(-271, -339); line(-294, -315); cg.closePath()
         move(-232, 66); line(-217, 99); line(-225, 102); cg.closePath()
         cg.fillPath()
-    }
-}
-
-struct BrandMark: View, Animatable {
-    var width: CGFloat
-    var palette: MarkPalette = .light
-    var progress: CGFloat = 1
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    var body: some View {
-        Canvas { context, size in
-            context.withCGContext { cg in
-                DiarySeal.draw(in: cg, size: size.width, palette: palette, progress: progress)
-            }
-        }
-        .frame(width: width, height: width)
-        .accessibilityHidden(true)
     }
 }

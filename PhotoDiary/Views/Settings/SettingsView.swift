@@ -1,3 +1,4 @@
+import SealKit
 import SwiftUI
 import Photos
 import UniformTypeIdentifiers
@@ -12,6 +13,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(SealPreference.storageKey) private var sealData: Data?
     @AppStorage(BrandColor.storageKey) private var brandHex = BrandColor.lake.rawValue
     @AppStorage(BrandColor.customKey) private var customHex = "#C0603A"
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
@@ -39,8 +42,9 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.canvas)
-            // 横屏、iPad、Mac 上也是一条阅读列，不铺满整个窗口。
-            .contentMargins(.horizontal, width > 640 ? (width - 600) / 2 : 0, for: .scrollContent)
+            // 横屏、iPad、Mac 上也是一条阅读列，不铺满整个窗口。手机上用表单自己的边距（nil）：
+            // 写 0 会把分组撑成通栏，跟两个子页的圆角分组不一样。
+            .contentMargins(.horizontal, width > 640 ? (width - 600) / 2 : nil, for: .scrollContent)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
@@ -68,6 +72,8 @@ struct SettingsView: View {
         .tint(.brand(hex: brandHex))
         // 设置表单在按语言重建的那层外面：主题色自己传给子页（说明格式页的示例标签）。
         .environment(\.brand, .brand(hex: brandHex))
+        // 设置表单是从 App 层弹出的，不在根视图的环境里：印面自己注入，印章页一改这里的印也跟着换。
+        .sealFaceFromSettings()
     }
 
     private func checkNotifications() async {
@@ -94,6 +100,7 @@ struct SettingsView: View {
                     ForEach(Appearance.allCases) { Text($0.name).tag($0) }
                 }
                 .pickerStyle(.menu)
+                .tint(Color.inkSecondary)
             } else {
                 Picker("外观", selection: $appearance) {
                     ForEach(Appearance.allCases) { Text($0.name).tag($0) }
@@ -108,11 +115,32 @@ struct SettingsView: View {
                 palette
                     .listRowSeparator(.hidden, edges: .top)
             }
+            sealRow
         } header: {
             Text("外观")
         }
         .listRowBackground(Color.paperCard)
     }
+
+    /// 印章：右边是当前的印（22 pt），点进去换印面。
+    private var sealRow: some View {
+        NavigationLink {
+            SealSettingsView()
+        } label: {
+            HStack(spacing: 8) {
+                Text("印章").foregroundStyle(Color.ink)
+                Spacer(minLength: 12)
+                SealMark(width: 22, style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("印章"))
+        .accessibilityValue(Text(SealSettings.spoken(sealFace)))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("settings-seal")
+    }
+
+    private var sealFace: SealFace { SealSettings.face(from: sealData) }
 
     private var currentPreset: BrandColor? { BrandColor.allCases.first { $0.rawValue == brandHex } }
 
@@ -215,11 +243,14 @@ struct SettingsView: View {
                     Text(option.displayName).tag(option)
                 }
             }
+            // 右边的值跟“主题色”那行一样是墨色：主题色留给开关和选中态。
+            .tint(Color.inkSecondary)
             Picker("一周从", selection: $weekStart) {
                 ForEach(WeekStart.allCases) { option in
                     Text(option.name).tag(option)
                 }
             }
+            .tint(Color.inkSecondary)
             // 机型支持 Apple Intelligence 才有这一行：搜索、建议标签、本周回顾的总开关。
             if intelligence.isEligible {
                 @Bindable var intelligence = intelligence
@@ -370,9 +401,13 @@ struct SettingsView: View {
         Section {
             EmptyView()
         } footer: {
-            HStack(spacing: 12) {
-                Text("照片日记")
-                Text(verbatim: Self.versionText).monospacedDigit()
+            // 页尾署名：App 名和版本上方一枚小印。
+            VStack(spacing: 10) {
+                SealMark(width: 22, style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
+                HStack(spacing: 12) {
+                    Text("照片日记")
+                    Text(verbatim: Self.versionText).monospacedDigit()
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 8)

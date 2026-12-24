@@ -45,6 +45,8 @@ struct TagsView: View {
                             selection.removeAll()
                         }
                     }
+                    // “选择”跟返回按钮一样是墨色；选择中的“完成”才用主题色。
+                    .tint(selecting ? brand : Color.ink)
                 }
             }
             if selecting {

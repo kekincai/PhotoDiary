@@ -1,3 +1,4 @@
+import SealKit
 import SwiftUI
 
 /// 首页：那年今日、本周写作、还没写的照片、最近的日记。
@@ -80,7 +81,7 @@ struct WatchHomeView: View {
 
     private var waiting: some View {
         VStack(spacing: 10) {
-            BrandMark(width: 70, palette: .dark)
+            SealMark(width: 70, style: SealInk.Style(tone: .dark))
                 .padding(.bottom, 6)
             Text("等待 iPhone")
                 .font(.headline)

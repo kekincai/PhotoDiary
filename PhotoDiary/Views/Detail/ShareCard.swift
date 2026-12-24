@@ -1,12 +1,15 @@
+import SealKit
 import SwiftUI
 import Photos
 import UniformTypeIdentifiers
 
-/// 两张分享图（单篇、一年回顾）共用的相纸：宽度、边距、纸色、标签行、右下角的字标。固定浅色，不跟深色模式。
+/// 两张分享图（单篇、一年回顾）共用的相纸：宽度、边距、纸色、标签行、右下角的落款印。固定浅色，不跟深色模式。
 enum SharePaper {
     static let width: CGFloat = 390
     static let margin: CGFloat = 18
     static let color = Color(red: 0.99, green: 0.985, blue: 0.975)
+    /// 导出时按 3 倍渲染。
+    static let scale: CGFloat = 3
 
     /// 一行标签，主题色。
     struct Tags: View {
@@ -20,12 +23,31 @@ enum SharePaper {
         }
     }
 
-    /// 右下角一个字标，代替 App 名。
+    /// 右下角的落款：日期（一年回顾是年份），一枚印骑在它末尾，代替 App 名。
+    /// 印的左边三成压住最后一个字，叠在字上、正片叠底：被盖住的字透过朱砂是一笔深红。浅色纸配色。
     struct Signature: View {
+        static let width: CGFloat = 26
+        let text: String
+
         var body: some View {
-            BrandMark(width: 20)
-                .opacity(0.8)
+            Text(text)
+                .font(.footnote.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Color.meta)
+                .overlay(alignment: .trailing) {
+                    SealMark(width: Self.width)
+                        .offset(x: Self.width * 0.7)
+                        .blendMode(.multiply)
+                }
+                // 印露在字右边的七成留在相纸里。
+                .padding(.trailing, Self.width * 0.7)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+
+        /// 导出前先把印画好放进缓存。`ImageRenderer` 是同步渲染的，等不到后台生成；
+        /// 26 pt 本来就在当场生成的阈值以内，这里是保险：阈值以后变了，导出的图里也照样有印。
+        /// `face` 是设置里的印面：导出时 `ImageRenderer` 不在 App 的环境里，要显式传（内容上也 `.environment(\.sealFace, face)`）。
+        static func prepare(scale: CGFloat, face: SealFace) async {
+            await SealMark.prepare(width: width, scale: scale, face: face)
         }
     }
 }
@@ -48,7 +70,7 @@ struct ShareCard: View {
             article
                 .padding(.horizontal, 6)
                 .padding(.top, 22)
-            SharePaper.Signature()
+            SharePaper.Signature(text: DiaryDates.fullWithWeekday(entry.displayDate))
                 .padding(.top, 16)
         }
         .padding(SharePaper.margin)
@@ -60,9 +82,12 @@ struct ShareCard: View {
     private var article: some View {
         let segments = entry.displaySegments
         return VStack(alignment: .leading, spacing: 0) {
-            Text(metaLine)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.meta)
+            // 日期在右下角的落款里，这里只留地点。
+            if let place = entry.placeName {
+                Text(place)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.meta)
+            }
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 if index == 0 {
                     let split = CaptionFormat.splitTitle(segment.text)
@@ -95,11 +120,6 @@ struct ShareCard: View {
         }
         .fixedSize(horizontal: false, vertical: true)
     }
-
-    /// 2023年10月31日 周二 · 杉并区
-    private var metaLine: String {
-        [DiaryDates.fullWithWeekday(entry.displayDate), entry.placeName].compactMap { $0 }.joined(separator: " · ")
-    }
 }
 
 /// 分享面板里的“照片 + 日记”图片：分享时才取照片、排版、渲染。
@@ -122,8 +142,12 @@ nonisolated struct SharedDiary: Transferable, Sendable {
             photo = image
         }
         guard let photo else { throw CocoaError(.fileReadUnknown) }
-        let renderer = ImageRenderer(content: ShareCard(entry: entry, photo: photo).environment(\.brand, brand))
-        renderer.scale = 3
+        let face = SealPreference.current
+        await SharePaper.Signature.prepare(scale: SharePaper.scale, face: face)
+        let renderer = ImageRenderer(content: ShareCard(entry: entry, photo: photo)
+            .environment(\.brand, brand)
+            .environment(\.sealFace, face))
+        renderer.scale = SharePaper.scale
         renderer.proposedSize = ProposedViewSize(width: SharePaper.width, height: nil)
         guard let data = renderer.uiImage?.jpegData(compressionQuality: 0.9) else { throw CocoaError(.fileWriteUnknown) }
         return data

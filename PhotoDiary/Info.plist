@@ -20,9 +20,7 @@
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
 		<key>UIImageName</key>
-		<string>LaunchMark</string>
+		<string>LaunchSeal</string>
 	</dict>
-	<key>UIStatusBarHidden</key>
-	<true/>
 </dict>
 </plist>

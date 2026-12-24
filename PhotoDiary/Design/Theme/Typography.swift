@@ -10,6 +10,8 @@ final class DiaryFonts {
 
     static let regularName = "STSongti-SC-Regular"
     static let boldName = "STSongti-SC-Bold"
+    /// 印面用的最粗一档（`SealInk.faceFont`）。
+    static let blackName = "STSongti-SC-Black"
 
     private(set) var songtiReady: Bool = DiaryFonts.isInstalled(DiaryFonts.regularName)
 
@@ -18,8 +20,9 @@ final class DiaryFonts {
     }
 
     func prepare() {
-        guard !songtiReady else { return }
-        Self.download([Self.regularName, Self.boldName])
+        let missing = [Self.regularName, Self.boldName, Self.blackName].filter { !Self.isInstalled($0) }
+        guard !missing.isEmpty else { return }
+        Self.download(missing)
     }
 
     /// 进度回调在 CoreText 的后台队列上执行，不能继承主线程隔离。
@@ -31,6 +34,8 @@ final class DiaryFonts {
             if state == .didFinish {
                 Task { @MainActor in
                     DiaryFonts.shared.songtiReady = DiaryFonts.isInstalled(DiaryFonts.regularName)
+                    // 宋体到之前画的文字印面用的是回退字体，换一代重画。
+                    if DiaryFonts.isInstalled(DiaryFonts.blackName) { SealMark.fontsDidChange() }
                 }
             }
             return true

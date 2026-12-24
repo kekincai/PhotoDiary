@@ -113,9 +113,9 @@ struct EntryCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 10月30日 · 杉并区（星期在左栏）
+    /// 10月30日 · 杉并区（星期在左栏）。标签页、地点页里几年的日记排在一起：不是今年的带上年份。
     private var metaLine: String {
-        [DiaryDates.short(entry.day), entry.placeName]
+        [DiaryDates.dated(entry.day), entry.placeName]
             .compactMap { $0 }
             .joined(separator: " · ")
     }

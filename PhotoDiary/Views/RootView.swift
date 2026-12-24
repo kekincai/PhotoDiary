@@ -5,26 +5,36 @@ struct RootView: View {
     @Environment(DiaryStore.self) private var store
     /// 只在冷启动时出现一次；切换语言重建界面时不再出现。
     @State private var splash = !LaunchSplash.finished
+    /// 开屏整屏盖着的时候底下不挂界面（第一次：盖章前；每天：石头抬走前）。
+    @State private var covered = !LaunchSplash.finished && LaunchSplash.coversAtStart
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     var body: some View {
-        Group {
-            if store.canRead {
-                MainTabs()
-            } else {
-                PermissionView()
+        ZStack {
+            // 开屏盖着时不挂载底层界面：首次盖章前旁白和键盘都只能操作印章；每天启动时日记界面第一次画要占主线程半秒，
+            // 挂早了石头那一拍就卡住，等石头抬走再挂，正好落在只剩印的停顿里。索引照常在后台加载。
+            if !covered {
+                Group {
+                    if store.canRead {
+                        MainTabs()
+                    } else {
+                        PermissionView()
+                    }
+                }
+                // 日记正文的宋体不会自己跟着“粗体文本”变粗：这个设置一变就重建界面（导航位置在 Router 里，不会丢）。
+                .id(legibilityWeight == .bold)
+                .allowsHitTesting(!splash)
+                .accessibilityHidden(splash)
+                .animation(.move, value: store.canRead)
             }
-        }
-        // 日记正文的宋体不会自己跟着“粗体文本”变粗：这个设置一变就重建界面（导航位置在 Router 里，不会丢）。
-        .id(legibilityWeight == .bold)
-        // 开屏盖在上面时，下面的界面不让 VoiceOver 读到。
-        .accessibilityHidden(splash)
-        .animation(.move, value: store.canRead)
-        .overlay {
             if splash {
-                LaunchSplash(ready: store.hasLoaded || !store.canRead) { splash = false }
+                LaunchSplash(ready: store.hasLoaded || !store.canRead, onUncover: { covered = false }) {
+                    splash = false
+                }
             }
         }
+        // 全 App 的“記”印用设置里选的印面（设置 → 印章），改了立刻换。
+        .sealFaceFromSettings()
     }
 }
 
@@ -95,7 +105,7 @@ private struct MainTabs: View {
                     .padding(.bottom, Metrics.Spacing.l)
                     .transition(.opacity)
             } else if showsTabBar {
-                FloatingTabBar(mode: $mode)
+                FloatingTabBar(mode: $mode, current: router.tab, collapsed: router.tabBarCollapsed)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -163,13 +173,17 @@ struct WideAddButton: ToolbarContent {
 /// 日记收起时小胶囊只留图标，中间空出来的地方是视图切换［列表 · 日历 · 照片 · 地图］。
 private struct FloatingTabBar: View {
     @Binding var mode: JournalMode
+    /// 当前标签和收起状态由 RootView 传进来，不在这里读 Router：标签栏刚收起（搜索页点“搜索”）又马上换出来（点 🔍）时，
+    /// SwiftUI 会把还在退场动画里的这一份直接拿回来用，它对 Router 的观察已经断了，之后切标签不再重画，
+    /// 内容到了日记、标签栏还亮着“搜索”。作为参数传进来，父视图一重画它就跟着更新。
+    let current: AppTab
+    let collapsed: Bool
     @Environment(Router.self) private var router
     @Environment(\.brand) private var brand
     @Namespace private var selection
     @Namespace private var glass
     @Namespace private var modePill
 
-    private var collapsed: Bool { router.tabBarCollapsed }
 
     var body: some View {
         GlassEffectContainer(spacing: 10) {
@@ -180,12 +194,12 @@ private struct FloatingTabBar: View {
                             guard !router.quickMenu.swallowsTap else { return }
                             router.expandTabBar()
                         } label: {
-                            compactItem(router.tab, iconOnly: showsModes)
+                            compactItem(current, iconOnly: showsModes)
                         }
                         .buttonStyle(.press)
-                        .quickMenuTrigger(.journal, menu: router.quickMenu, enabled: router.tab == .journal, accessibilityName: "视图")
-                        .accessibilityLabel(Text("展开标签栏，当前是\(router.tab.title)"))
-                        .largeContent(router.tab.title, systemImage: router.tab.symbol)
+                        .quickMenuTrigger(.journal, menu: router.quickMenu, enabled: current == .journal, accessibilityName: "视图")
+                        .accessibilityLabel(Text("展开标签栏，当前是\(current.title)"))
+                        .largeContent(current.title, systemImage: current.symbol)
                     } else {
                         HStack(spacing: 0) {
                             ForEach(AppTab.allCases, id: \.self) { tab in
@@ -193,12 +207,12 @@ private struct FloatingTabBar: View {
                             }
                         }
                         .padding(Metrics.Spacing.xs)
-                        .animation(.snappy, value: router.tab)
+                        .animation(.snappy, value: current)
                     }
                 }
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .glassEffectID("tabs", in: glass)
-                .sensoryFeedback(.selection, trigger: router.tab)
+                .sensoryFeedback(.selection, trigger: current)
 
                 // 收起时小胶囊留在左边，“+”留在右边，和系统标签栏收起后的布局一样；日记的中间是视图切换。
                 if showsModes {
@@ -238,11 +252,11 @@ private struct FloatingTabBar: View {
         .accessibilityAddTraits(.isTabBar)
     }
 
-    private var showsModes: Bool { collapsed && router.tab == .journal }
+    private var showsModes: Bool { collapsed && current == .journal }
 
     /// 视图切换：和小胶囊一样高；再点当前视图回到顶部（标签栏随之展开）。
     private var modeBar: some View {
-        HStack(spacing: 0) {
+        FittedRow {
             ForEach(JournalMode.allCases) { option in
                 let selected = option == mode
                 Button {
@@ -253,7 +267,7 @@ private struct FloatingTabBar: View {
                         .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, 8)
                         .frame(maxWidth: .infinity)
                         .frame(height: 46 - Metrics.Spacing.xs * 2)
                         .background {
@@ -270,6 +284,7 @@ private struct FloatingTabBar: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .frame(maxWidth: .infinity)
         .padding(Metrics.Spacing.xs)
         .animation(.snappy, value: mode)
         .sensoryFeedback(.selection, trigger: mode)
@@ -282,7 +297,7 @@ private struct FloatingTabBar: View {
     private var plusSize: CGFloat { collapsed ? 46 : Metrics.primaryAction }
 
     private func item(_ tab: AppTab) -> some View {
-        let selected = router.tab == tab
+        let selected = current == tab
         return Button {
             // 内容立即切换，只有选中的滑块做动画；点当前标签回到根页面或顶部。
             guard !router.quickMenu.swallowsTap else { return }
@@ -334,5 +349,29 @@ private struct FloatingTabBar: View {
         .padding(.horizontal, iconOnly ? 0 : Metrics.Spacing.l)
         .frame(minWidth: 46, minHeight: 46)
         .contentShape(.capsule)
+    }
+}
+
+/// 一行排开，各取所需：每项先拿到自己文字的宽度，剩下的平分；放不下才一起按比例缩。
+/// 平分的话，“Calendar”“カレンダー”这样长的名字会被单独缩小，挤在选中的胶囊里。
+private struct FittedRow: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let total = ideal.reduce(0) { $0 + $1.width }
+        let width = proposal.width.map { $0.isFinite ? $0 : total } ?? total
+        return CGSize(width: width, height: ideal.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let total = ideal.reduce(0, +)
+        guard !subviews.isEmpty, total > 0 else { return }
+        let spare = (bounds.width - total) / CGFloat(subviews.count)
+        var x = bounds.minX
+        for (subview, natural) in zip(subviews, ideal) {
+            let width = spare >= 0 ? natural + spare : natural * bounds.width / total
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width
+        }
     }
 }
