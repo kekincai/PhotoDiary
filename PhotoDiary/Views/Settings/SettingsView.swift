@@ -50,7 +50,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成", systemImage: "checkmark") { dismiss() }
+                    Button("完成", glyph: "checkmark") { dismiss() }
                 }
             }
             .confirmationDialog("重建索引？", isPresented: $confirmRebuild, titleVisibility: .visible) {
@@ -110,6 +110,13 @@ struct SettingsView: View {
                 .listRowSeparator(.hidden, edges: .top)
             }
 
+            Picker("字体", selection: Binding { DiaryFonts.shared.typeface } set: { DiaryFonts.shared.typeface = $0 }) {
+                ForEach(DiaryTypeface.allCases) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.menu)
+            .tint(Color.inkSecondary)
+            .accessibilityIdentifier("settings.typeface")
+
             themeRow
             if paletteOpen {
                 palette
@@ -158,7 +165,7 @@ struct SettingsView: View {
                     .accessibilityHidden(true)
                 Text(currentPreset?.name ?? String(localized: "自定义", bundle: .app, locale: .app))
                     .foregroundStyle(Color.inkSecondary)
-                Image(systemName: paletteOpen ? "chevron.up" : "chevron.down")
+                Image(paletteOpen ? "glyph.chevron.up" : "glyph.chevron.down")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.meta)
                     .accessibilityHidden(true)
@@ -193,7 +200,7 @@ struct SettingsView: View {
                 Circle()
                     .fill(option.color)
                     .overlay {
-                        Image(systemName: "checkmark")
+                        Image("glyph.checkmark")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(Self.checkColor(on: option.rawValue))
                             .opacity(selected ? 1 : 0)
@@ -272,7 +279,7 @@ struct SettingsView: View {
                 Button {
                     LimitedLibrary.present(store: store)
                 } label: {
-                    TrailingSymbolRow(title: Text("选择更多照片"), symbol: "plus")
+                    TrailingSymbolRow(title: Text("选择更多照片"), symbol: "glyph.plus")
                 }
             }
             NavigationLink {
@@ -290,8 +297,8 @@ struct SettingsView: View {
                 Text("说明格式").foregroundStyle(Color.ink)
             }
             let export = MarkdownExport(store: store, filename: String(localized: "照片日记", bundle: .app, locale: .app) + ".md")
-            ShareLink(item: export, preview: SharePreview(export.filename, image: Image(systemName: "doc.text"))) {
-                TrailingSymbolRow(title: Text("导出全部日记"), value: Text(verbatim: "Markdown"), symbol: "square.and.arrow.up")
+            ShareLink(item: export, preview: SharePreview(export.filename, image: Image.bridged("doc"))) {
+                TrailingSymbolRow(title: Text("导出全部日记"), value: Text(verbatim: "Markdown"), symbol: "glyph.share")
             }
         } header: {
             Text("照片与日记")
@@ -310,7 +317,7 @@ struct SettingsView: View {
             Button {
                 openURL(url)
             } label: {
-                TrailingSymbolRow(title: Text("照片访问"), value: Text(accessText), symbol: "arrow.up.forward")
+                TrailingSymbolRow(title: Text("照片访问"), value: Text(accessText), symbol: "glyph.arrow.out")
             }
         } else {
             LabeledContent {
@@ -346,7 +353,7 @@ struct SettingsView: View {
                         Task { await bridge.syncNow() }
                     } label: {
                         TrailingSymbolRow(title: bridge.isSending ? Text("正在发送…") : Text("立即同步到手表"),
-                                          symbol: "arrow.clockwise")
+                                          symbol: "glyph.refresh")
                     }
                     .disabled(bridge.isSending)
                 }
@@ -380,13 +387,13 @@ struct SettingsView: View {
 
     private var helpSection: some View {
         Section {
-            ShareLink(item: DiagnosticLog(), preview: SharePreview(DiagnosticLog.filename, image: Image(systemName: "doc.text"))) {
-                TrailingSymbolRow(title: Text("导出诊断日志"), symbol: "square.and.arrow.up")
+            ShareLink(item: DiagnosticLog(), preview: SharePreview(DiagnosticLog.filename, image: Image.bridged("doc"))) {
+                TrailingSymbolRow(title: Text("导出诊断日志"), symbol: "glyph.share")
             }
             Button {
                 confirmRebuild = true
             } label: {
-                TrailingSymbolRow(title: Text("重建索引"), symbol: "arrow.clockwise")
+                TrailingSymbolRow(title: Text("重建索引"), symbol: "glyph.refresh")
             }
         } header: {
             Text("帮助")
@@ -477,7 +484,7 @@ private struct TrailingSymbolRow: View {
             title.foregroundStyle(Color.ink)
             Spacer(minLength: 12)
             if let value { value.foregroundStyle(Color.inkSecondary) }
-            Image(systemName: symbol)
+            Image(symbol)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.meta)
                 .accessibilityHidden(true)

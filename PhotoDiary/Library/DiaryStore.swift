@@ -76,6 +76,10 @@ final class DiaryStore {
     private(set) var weekEntries: [DiaryEntry] = []
     /// 本月写了几段（同上，按写作日期行计数）。
     private(set) var writtenThisMonth = 0
+    /// 今年有几天写过（按写作日期，一天写几段也只算一天）。回顾页那幅画下面的数。
+    private(set) var daysWrittenThisYear = 0
+    /// 今天写了没有：写了，回顾页的太阳才升起来。
+    private(set) var wroteToday = false
     private var byDay: [DayStamp: [DiaryEntry]] = [:]
     private var byPlace: [String: [DiaryEntry]] = [:]
     /// 每篇在 diaries 里的位置（列表预取后面几张时用，不必每次从头找）。
@@ -607,6 +611,8 @@ final class DiaryStore {
         update(\.weekEntries, weekEntries)
         update(\.writtenThisWeek, writtenThisWeek)
         update(\.writtenThisMonth, writtenThisMonth)
+        update(\.daysWrittenThisYear, writing.count { $0.year == today.year })
+        update(\.wroteToday, writing.contains(today))
         update(\.hiddenIDs, hiddenIDs)
     }
 

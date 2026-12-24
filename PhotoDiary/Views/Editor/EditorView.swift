@@ -261,7 +261,7 @@ struct EditorView: View {
         Label {
             Text("这张照片在共享图库中，其他成员可能看到这段日记")
         } icon: {
-            Image(systemName: "person.2")
+            Image("glyph.people")
         }
         .font(.footnote)
         .foregroundStyle(Self.sharedWarningColor)
@@ -272,7 +272,7 @@ struct EditorView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("取消", systemImage: "xmark") {
+            Button("取消", glyph: "xmark") {
                 if isDirty { confirmDiscard = true } else { close(saved: false) }
             }
             .tint(Color.ink)
@@ -303,7 +303,7 @@ struct EditorView: View {
                 if saving {
                     ProgressView()
                 } else {
-                    Label("完成", systemImage: "checkmark")
+                    GlyphIcon("完成", "checkmark")
                 }
             }
             .buttonStyle(.glassProminent)
@@ -342,7 +342,7 @@ struct EditorView: View {
             }
             .buttonStyle(.press)
             .accessibilityLabel("插入标签")
-            .largeContent(String(localized: "插入标签", bundle: .app, locale: .app), systemImage: "number")
+            .largeContent(String(localized: "插入标签", bundle: .app, locale: .app), image: "glyph.hashtag")
 
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
@@ -375,14 +375,14 @@ struct EditorView: View {
 
             if controller.isEditing {
                 Button { controller.dismissKeyboard() } label: {
-                    Image(systemName: "keyboard.chevron.compact.down")
+                    Image("glyph.keyboard.down")
                         .font(.system(size: 18))
                         .foregroundStyle(Color.ink)
                         .frame(width: 40, height: 40)
                 }
                 .buttonStyle(.press)
                 .accessibilityLabel("收起键盘")
-                .largeContent(String(localized: "收起键盘", bundle: .app, locale: .app), systemImage: "keyboard.chevron.compact.down")
+                .largeContent(String(localized: "收起键盘", bundle: .app, locale: .app), image: "glyph.keyboard.down")
             }
         }
         .padding(.horizontal, 4)

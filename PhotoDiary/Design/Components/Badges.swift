@@ -29,10 +29,10 @@ struct MediaBadge: View {
         switch kind {
         case .photo: EmptyView()
         case .video:
-            Image(systemName: "video.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2)
+            Image("glyph.video").font(.caption2).foregroundStyle(.white).shadow(radius: 2)
                 .accessibilityHidden(true)
         case .livePhoto:
-            Image(systemName: "livephoto").font(.caption).foregroundStyle(.white).shadow(radius: 2)
+            Image("glyph.live").font(.caption).foregroundStyle(.white).shadow(radius: 2)
                 .accessibilityHidden(true)
         }
     }
@@ -80,7 +80,7 @@ struct SegmentDivider: View {
                 Text(primary).fontWeight(.semibold).foregroundStyle(Color.inkSecondary)
                 if let secondary, !secondary.isEmpty { Text(secondary).foregroundStyle(Color.meta) }
             }
-            .font(.caption.monospacedDigit())
+            .font(.caption.monospacedDigit()).fontDesign(.rounded)
             .fixedSize()
             line
         }
@@ -101,11 +101,11 @@ struct SegmentDateLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(primary)
-                .font(.footnote.weight(.semibold).monospacedDigit())
+                .font(.footnote.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.inkSecondary)
             if let secondary, !secondary.isEmpty {
                 Text(secondary)
-                    .font(.footnote.monospacedDigit())
+                    .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                     .foregroundStyle(Color.meta)
             }
         }

@@ -140,7 +140,7 @@ struct AddFromPhotosView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭", systemImage: "xmark") { dismiss() }
+                    Button("关闭", glyph: "xmark") { dismiss() }
                         .tint(Color.ink)
                 }
             }
@@ -260,7 +260,7 @@ struct AddFromPhotosView: View {
             Spacer()
             if loaded {
                 Text("\(filteredPhotos.count) 张")
-                    .font(.footnote.monospacedDigit())
+                    .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                     .foregroundStyle(Color.meta)
             }
         }
@@ -326,7 +326,7 @@ struct AddFromPhotosView: View {
     }
 
     private var diaryBadge: some View {
-        Image(systemName: "text.alignleft")
+        Image("glyph.text")
             .font(.system(size: 10, weight: .semibold))
             // 白底上固定用黑色：跟随深色模式的 label 会变成白字白底。
             .foregroundStyle(.black)
@@ -340,15 +340,15 @@ struct AddFromPhotosView: View {
 
     private var quickActions: some View {
         HStack(spacing: 10) {
-            actionTile(String(localized: "拍照", bundle: .app, locale: .app), systemImage: "camera.fill") {
+            actionTile(String(localized: "拍照", bundle: .app, locale: .app), image: "glyph.camera") {
                 startCamera()
             }
-            actionTile(String(localized: "相册", bundle: .app, locale: .app), systemImage: "photo.on.rectangle.angled") {
+            actionTile(String(localized: "相册", bundle: .app, locale: .app), image: "glyph.album") {
                 showSystemPicker = true
             }
             if !onlyLarge {
                 actionTile(expanded ? String(localized: "收起", bundle: .app, locale: .app) : String(localized: "展开", bundle: .app, locale: .app),
-                           systemImage: expanded ? "chevron.compact.down" : "square.grid.2x2") {
+                           image: expanded ? "glyph.collapse" : "glyph.photos") {
                     withAnimation(.drawer) { detent = expanded ? Self.halfDetent : .large }
                 }
             }
@@ -358,10 +358,10 @@ struct AddFromPhotosView: View {
         .padding(.bottom, 18)
     }
 
-    private func actionTile(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+    private func actionTile(_ title: String, image systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: systemImage)
+                Image(systemImage)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.ink)
                     .frame(width: 32, height: 32)

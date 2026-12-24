@@ -18,16 +18,16 @@ struct EntryContextMenu: ViewModifier {
                 router.editor = EditorRequest(assetID: entry.id, mode: .edit)
             }
             .contextMenu {
-            Button("追加感想", systemImage: "plus.bubble") {
+            Button("追加感想", menuGlyph: "append") {
                 router.editor = EditorRequest(assetID: entry.id, mode: .append)
             }
-            Button("编辑", systemImage: "square.and.pencil") {
+            Button("编辑", menuGlyph: "edit") {
                 router.editor = EditorRequest(assetID: entry.id, mode: .edit)
             }
             Divider()
             let shared = SharedDiary(entry: entry, brand: brand)
             ShareLink(item: shared, preview: SharePreview(entry.title, image: shared)) {
-                Label("分享", systemImage: "square.and.arrow.up")
+                Label { Text("分享") } icon: { Image.bridged("share") }
             }
         } preview: {
             EntryPreview(entry: entry)

@@ -264,9 +264,9 @@ struct QuickMenuOverlay: View {
                             date: photo.date, accessibilityLabel: label)
             }
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                out.append(Item(id: "camera", title: String(localized: "拍照", bundle: .app, locale: .app), symbol: "camera"))
+                out.append(Item(id: "camera", title: String(localized: "拍照", bundle: .app, locale: .app), symbol: "glyph.camera"))
             } else {
-                out.append(Item(id: "album", title: String(localized: "相册", bundle: .app, locale: .app), symbol: "photo.on.rectangle.angled"))
+                out.append(Item(id: "album", title: String(localized: "相册", bundle: .app, locale: .app), symbol: "glyph.album"))
             }
             return out
         }
@@ -346,7 +346,7 @@ struct QuickMenuOverlay: View {
                     .frame(width: 32, height: 32)
                     .clipShape(.rect(cornerRadius: 8, style: .continuous))
             } else if let symbol = item.symbol {
-                Image(systemName: symbol)
+                Image(symbol)
                     .symbolVariant(item.selected ? .fill : .none)
                     .font(.system(size: 19, weight: .medium))
                     .frame(width: 32, height: 32)
@@ -366,8 +366,8 @@ private struct CloseButton: View {
     var body: some View {
         let size = min(anchor.height, Metrics.primaryAction)
         Button(action: action) {
-            Image(systemName: "plus")
-                .font(.system(size: size > 50 ? 24 : 20, weight: .semibold))
+            Image("glyph.plus")
+                .font(.system(size: size > 50 ? 28 : 23, weight: .semibold))
                 .foregroundStyle(Color.ink)
                 .rotationEffect(.degrees(shown || !spins || reduceMotion ? 45 : 0))
                 .frame(width: size, height: size)

@@ -120,7 +120,7 @@ struct YearReviewView: View {
                 Button {
                     dismiss()
                 } label: {
-                    Image(systemName: "xmark")
+                    Image("glyph.xmark")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 44, height: 44)
@@ -129,7 +129,7 @@ struct YearReviewView: View {
                 .glassEffect(.regular.interactive(), in: .circle)
                 .accessibilityLabel("关闭")
                 .accessibilityIdentifier("yearReviewClose")
-                .largeContent(String(localized: "关闭", bundle: .app, locale: .app), systemImage: "xmark")
+                .largeContent(String(localized: "关闭", bundle: .app, locale: .app), image: "glyph.xmark")
             }
         }
         .padding(.horizontal, Metrics.page)
@@ -295,7 +295,7 @@ private struct MonthsCard: View {
                         .frame(height: max(4, 72 * CGFloat(count) / CGFloat(top)))
                         .frame(maxHeight: 72, alignment: .bottom)
                     Text(verbatim: symbols[i])
-                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .font(.caption2.weight(.medium).monospacedDigit()).fontDesign(.rounded)
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
                         .fixedSize()
@@ -351,7 +351,7 @@ private struct RankedCard: View {
                             .lineLimit(1)
                         Spacer(minLength: 12)
                         Text("\(item.count) 篇")
-                            .font(.subheadline.monospacedDigit())
+                            .font(.subheadline.monospacedDigit()).fontDesign(.rounded)
                             .foregroundStyle(.white.opacity(0.7))
                     }
                     .accessibilityElement(children: .combine)
@@ -365,7 +365,7 @@ private struct RankedCard: View {
     }
 }
 
-/// 挑出来的一篇：照片铺满，底部压日期和第一行（宋体）。
+/// 挑出来的一篇：照片铺满，底部压日期和第一行（日记字体）。
 private struct EntryCardPage: View {
     let entry: DiaryEntry
     let active: Bool
@@ -419,7 +419,7 @@ private struct ShareCardPage: View {
                 .accessibilityHidden(true)
             let shared = SharedYear(review: review, brand: brand)
             ShareLink(item: shared, preview: SharePreview(String(review.year), image: shared)) {
-                Label("分享", systemImage: "square.and.arrow.up")
+                Label("分享", image: "glyph.share")
                     .font(.headline)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 24)

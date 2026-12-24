@@ -87,7 +87,7 @@ private struct MonthTitle: View {
                 .foregroundStyle(Color.ink)
             Spacer(minLength: 0)
             Text("\(count) 篇")
-                .font(.footnote.monospacedDigit())
+                .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.meta)
                 .fixedSize()
         }
@@ -163,7 +163,7 @@ struct ExcerptText: View {
             }
             if let later = excerpt.later {
                 Text(later.when)
-                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .font(.footnote.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                     .foregroundStyle(Color.inkSecondary)
                     .padding(.top, 14)
                 Text(later.text)
@@ -234,7 +234,7 @@ struct EntryLine: View {
             if let later = excerpt.later {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(later.when)
-                        .font(.footnote.weight(.semibold).monospacedDigit())
+                        .font(.footnote.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                         .fixedSize()
                     Text(later.text)
                         .font(.diary(15, relativeTo: .subheadline))

@@ -16,9 +16,9 @@ enum AppTab: Hashable, CaseIterable {
     /// 标签栏图标。选中时用实心变体（系统标签栏的惯例）。
     var symbol: String {
         switch self {
-        case .journal: "book.pages"
-        case .review: "sparkles.rectangle.stack"
-        case .search: "magnifyingglass"
+        case .journal: "glyph.journal"
+        case .review: "glyph.review"
+        case .search: "glyph.search"
         }
     }
 }

@@ -65,9 +65,9 @@ extension DiaryEntry {
 
 extension View {
     /// 浮动的玻璃按钮只有图标、字号固定：开了大字时长按显示大号的图标和名字（系统标签栏的做法）。
-    func largeContent(_ title: String, systemImage: String) -> some View {
+    func largeContent(_ title: String, image: String) -> some View {
         accessibilityShowsLargeContentViewer {
-            Label(title, systemImage: systemImage)
+            Label { Text(title) } icon: { Image.bridged(image) }
         }
     }
 }
@@ -82,5 +82,43 @@ struct AssistiveTechnology {
 extension EnvironmentValues {
     var assistiveTechnology: AssistiveTechnology {
         AssistiveTechnology(voiceOver: accessibilityVoiceOverEnabled, switchControl: accessibilitySwitchControlEnabled)
+    }
+}
+
+extension Image {
+    /// 自己画的那套图标（`Tools/Glyphs`），给系统菜单、工具栏、标签栏、分享面板用：这些地方由 UIKit 画，
+    /// 只认按 UIImage 加载的符号；SwiftUI 自己画的地方直接写 `Image("glyph.xxx")`，跟着字号缩放。
+    static func bridged(_ glyph: String, large: Bool = false) -> Image {
+        let image = UIImage(named: glyph.hasPrefix("glyph.") ? glyph : "glyph.\(glyph)") ?? UIImage()
+        return Image(uiImage: large ? image.withConfiguration(UIImage.SymbolConfiguration(textStyle: .body, scale: .large)) : image)
+    }
+}
+
+/// 只有图标的按钮面：工具栏里直接放图，名字交给旁白。
+struct GlyphIcon: View {
+    let title: LocalizedStringKey
+    let glyph: String
+
+    init(_ title: LocalizedStringKey, _ glyph: String) {
+        self.title = title
+        self.glyph = glyph
+    }
+
+    var body: some View {
+        Image.bridged(glyph, large: true).accessibilityLabel(Text(title))
+    }
+}
+
+extension Button where Label == GlyphIcon {
+    /// 工具栏上只显示图标的按钮。
+    init(_ title: LocalizedStringKey, glyph: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { GlyphIcon(title, glyph) }
+    }
+}
+
+extension Button where Label == SwiftUI.Label<Text, Image> {
+    /// 菜单里的一项：名字加图标。
+    init(_ title: LocalizedStringKey, menuGlyph: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { SwiftUI.Label { Text(title) } icon: { Image.bridged(menuGlyph) } }
     }
 }

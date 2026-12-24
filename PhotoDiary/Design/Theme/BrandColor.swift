@@ -131,35 +131,31 @@ extension Color {
         })
     }
 
-    // 画廊色：暖白画布、纸面卡片、亚麻色块。闭包都是 @Sendable、不捕获主线程状态，SwiftUI 可能在渲染线程上解析。
+    // 邮票的颜色：纸色的底、藏青的字，深色模式是图标的夜色。闭包都是 @Sendable、不捕获主线程状态，SwiftUI 可能在渲染线程上解析。
 
-    /// 页面底色：浅色是暖白，深色是近黑。
-    static let canvas = Color(UIColor { @Sendable trait in
-        let high = trait.accessibilityContrast == .high
-        return trait.userInterfaceStyle == .dark
-            ? (high ? UIColor(white: 0.0, alpha: 1) : UIColor(red: 0.047, green: 0.047, blue: 0.055, alpha: 1))
-            : UIColor(red: 0.980, green: 0.973, blue: 0.957, alpha: 1)
-    })
+    private static func dynamic(light: UInt32, dark: UInt32, lightHigh: UInt32? = nil, darkHigh: UInt32? = nil) -> Color {
+        func rgb(_ hex: UInt32) -> UIColor {
+            UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        let l = rgb(light), d = rgb(dark), lh = rgb(lightHigh ?? light), dh = rgb(darkHigh ?? dark)
+        return Color(UIColor { @Sendable trait in
+            let high = trait.accessibilityContrast == .high
+            return trait.userInterfaceStyle == .dark ? (high ? dh : d) : (high ? lh : l)
+        })
+    }
+
+    /// 页面底色：浅色是邮票的纸色，深色是夜空。
+    static let canvas = dynamic(light: 0xFBF9F4, dark: 0x0B121C, darkHigh: 0x000000)
     /// 卡片纸面：比画布亮一层（深色模式下浮起一层）。
-    static let paperCard = Color(UIColor { @Sendable trait in
-        let high = trait.accessibilityContrast == .high
-        return trait.userInterfaceStyle == .dark
-            ? (high ? UIColor(white: 0.11, alpha: 1) : UIColor(red: 0.086, green: 0.086, blue: 0.098, alpha: 1))
-            : UIColor(red: 1.0, green: 0.999, blue: 0.996, alpha: 1)
-    })
-    /// 暖亚麻色块：那年今日横幅、本周写作、胶囊、照片加载前的底。
-    static let tile = Color(UIColor { @Sendable trait in
-        let high = trait.accessibilityContrast == .high
-        return trait.userInterfaceStyle == .dark
-            ? (high ? UIColor(white: 0.165, alpha: 1) : UIColor(red: 0.122, green: 0.122, blue: 0.137, alpha: 1))
-            : (high ? UIColor(red: 0.918, green: 0.902, blue: 0.875, alpha: 1) : UIColor(red: 0.949, green: 0.937, blue: 0.914, alpha: 1))
-    })
+    static let paperCard = dynamic(light: 0xFFFFFE, dark: 0x131C29, darkHigh: 0x1A2330)
+    /// 色块：那年今日横幅、本周写作、胶囊、照片加载前的底。
+    static let tile = dynamic(light: 0xF1EEE6, dark: 0x1A2433, lightHigh: 0xE8E4DA, darkHigh: 0x26313F)
     /// 卡片、胶囊的 0.5pt 描边。
     static let rim = Color(UIColor { @Sendable trait in
         let high = trait.accessibilityContrast == .high
         return trait.userInterfaceStyle == .dark
             ? UIColor(white: 1.0, alpha: high ? 0.24 : 0.09)
-            : UIColor(red: 0.11, green: 0.09, blue: 0.08, alpha: high ? 0.22 : 0.075)
+            : UIColor(red: 0.078, green: 0.141, blue: 0.227, alpha: high ? 0.24 : 0.085)
     })
     /// 照片内侧的 0.5pt 描边：浅色照片贴着浅底时也有边。
     static let photoRim = Color(UIColor { @Sendable trait in
@@ -168,32 +164,23 @@ extension Color {
             ? UIColor(white: 1.0, alpha: high ? 0.22 : 0.10)
             : UIColor(white: 0.0, alpha: high ? 0.16 : 0.065)
     })
-    /// 正文：暖炭黑；“增强对比度”时纯黑（纯白）。
-    static let ink = Color(UIColor { @Sendable trait in
-        let high = trait.accessibilityContrast == .high
-        return trait.userInterfaceStyle == .dark
-            ? (high ? UIColor(white: 1.0, alpha: 1) : UIColor(red: 0.961, green: 0.953, blue: 0.937, alpha: 1))
-            : (high ? UIColor(white: 0.0, alpha: 1) : UIColor(red: 0.102, green: 0.098, blue: 0.090, alpha: 1))
-    })
-    /// 正文的次要层：预览、追加的段落。宋体小字要够清楚；“增强对比度”时再深（浅）一层。
-    static let inkSecondary = Color(UIColor { @Sendable trait in
-        let high = trait.accessibilityContrast == .high
-        return trait.userInterfaceStyle == .dark
-            ? (high ? UIColor(white: 0.90, alpha: 1) : UIColor(red: 0.784, green: 0.769, blue: 0.737, alpha: 1))
-            : (high ? UIColor(white: 0.18, alpha: 1) : UIColor(red: 0.290, green: 0.278, blue: 0.259, alpha: 1))
-    })
-    /// 元信息：日期、地点、篇数。暖石灰。
-    static let meta = Color(UIColor { @Sendable trait in
-        let high = trait.accessibilityContrast == .high
-        return trait.userInterfaceStyle == .dark
-            ? (high ? UIColor(white: 0.72, alpha: 1) : UIColor(red: 0.565, green: 0.549, blue: 0.518, alpha: 1))
-            : (high ? UIColor(white: 0.36, alpha: 1) : UIColor(red: 0.522, green: 0.502, blue: 0.471, alpha: 1))
-    })
+    /// 正文：藏青（邮票上最深的那一层山）；“增强对比度”时纯黑（纯白）。
+    static let ink = dynamic(light: 0x14243A, dark: 0xEEF2F6, lightHigh: 0x000000, darkHigh: 0xFFFFFF)
+    /// 正文的次要层：预览、追加的段落；“增强对比度”时再深（浅）一层。
+    static let inkSecondary = dynamic(light: 0x3E4C60, dark: 0xC3CCD6, lightHigh: 0x24303F, darkHigh: 0xE3E8EE)
+    /// 元信息：日期、地点、篇数。
+    static let meta = dynamic(light: 0x727E8D, dark: 0x8794A3, lightHigh: 0x4E5967, darkHigh: 0xB4BEC9)
     /// 分隔细线；“增强对比度”时加深。
     static let hairline = Color(UIColor { @Sendable trait in
         let high = trait.accessibilityContrast == .high
         return trait.userInterfaceStyle == .dark
             ? UIColor(white: 1.0, alpha: high ? 0.28 : 0.11)
-            : UIColor(red: 0.12, green: 0.10, blue: 0.08, alpha: high ? 0.26 : 0.09)
+            : UIColor(red: 0.078, green: 0.141, blue: 0.227, alpha: high ? 0.28 : 0.10)
     })
+    /// 图标里那一块平涂：远山的蓝。
+    /// 整版邮票上票与票之间的齿孔：透过去看到的底。
+    static let perforation = dynamic(light: 0xE4DFD4, dark: 0x060B12)
+    static let glyphTone = dynamic(light: 0x5C9CCB, dark: 0x74A3C8)
+    /// 红日：只表示“这一天写了”和图标里的太阳，不是主题色。
+    static let sun = dynamic(light: 0xE2452F, dark: 0xE65540)
 }

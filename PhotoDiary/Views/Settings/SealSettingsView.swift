@@ -191,7 +191,7 @@ struct SealSettingsView: View {
             RoundedRectangle(cornerRadius: Self.presetSide * SealFace.corner, style: .continuous)
                 .strokeBorder(Color.meta, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 .overlay {
-                    Image(systemName: "plus")
+                    Image("glyph.plus")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Color.meta)
                 }

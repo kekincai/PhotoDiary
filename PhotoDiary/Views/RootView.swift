@@ -7,7 +7,6 @@ struct RootView: View {
     @State private var splash = !LaunchSplash.finished
     /// 开屏整屏盖着的时候底下不挂界面，印按下去那一拍才挂。
     @State private var covered = !LaunchSplash.finished && LaunchSplash.coversAtStart
-    @Environment(\.legibilityWeight) private var legibilityWeight
 
     var body: some View {
         ZStack {
@@ -21,8 +20,6 @@ struct RootView: View {
                         PermissionView()
                     }
                 }
-                // 日记正文的宋体不会自己跟着“粗体文本”变粗：这个设置一变就重建界面（导航位置在 Router 里，不会丢）。
-                .id(legibilityWeight == .bold)
                 .allowsHitTesting(!splash)
                 .accessibilityHidden(splash)
                 .animation(.move, value: store.canRead)
@@ -69,18 +66,24 @@ private struct MainTabs: View {
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
-            Tab(AppTab.journal.title, systemImage: AppTab.journal.symbol, value: AppTab.journal) {
+            Tab(value: AppTab.journal) {
                 NavigationStack(path: $router.journalPath) { JournalView(mode: $mode).routes() }
                     .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
+            } label: {
+                Label { Text(AppTab.journal.title) } icon: { Image.bridged(AppTab.journal.symbol) }
             }
-            Tab(AppTab.review.title, systemImage: AppTab.review.symbol, value: AppTab.review) {
+            Tab(value: AppTab.review) {
                 NavigationStack(path: $router.reviewPath) { ReviewView().routes() }
                     .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
+            } label: {
+                Label { Text(AppTab.review.title) } icon: { Image.bridged(AppTab.review.symbol) }
             }
             // 写明标题：系统默认的“搜索”跟系统语言，App 内切换语言时不会变。
-            Tab(AppTab.search.title, systemImage: AppTab.search.symbol, value: AppTab.search, role: .search) {
+            Tab(value: AppTab.search, role: .search) {
                 NavigationStack(path: $router.searchPath) { SearchView().routes() }
                     .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
+            } label: {
+                Label { Text(AppTab.search.title) } icon: { Image.bridged(AppTab.search.symbol) }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -161,7 +164,7 @@ struct WideAddButton: ToolbarContent {
     var body: some ToolbarContent {
         if wide {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("从照片写日记", systemImage: "plus") { router.showAddFromPhotos = true }
+                Button("从照片写日记", glyph: "plus") { router.showAddFromPhotos = true }
                     .buttonStyle(.glassProminent)
                     .tint(brand)
             }
@@ -199,7 +202,7 @@ private struct FloatingTabBar: View {
                         .buttonStyle(.press)
                         .quickMenuTrigger(.journal, menu: router.quickMenu, enabled: current == .journal, accessibilityName: "视图")
                         .accessibilityLabel(Text("展开标签栏，当前是\(current.title)"))
-                        .largeContent(current.title, systemImage: current.symbol)
+                        .largeContent(current.title, image: current.symbol)
                     } else {
                         HStack(spacing: 0) {
                             ForEach(AppTab.allCases, id: \.self) { tab in
@@ -227,8 +230,8 @@ private struct FloatingTabBar: View {
                     guard !router.quickMenu.swallowsTap else { return }
                     router.showAddFromPhotos = true
                 } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: collapsed ? 20 : 24, weight: .semibold))
+                    Image("glyph.plus")
+                        .font(.system(size: collapsed ? 23 : 28, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: plusSize, height: plusSize)
                         .contentShape(.circle)
@@ -240,7 +243,7 @@ private struct FloatingTabBar: View {
                 // 长按：最近没写的照片、拍照。
                 .quickMenuTrigger(.add, menu: router.quickMenu, accessibilityName: "最近照片")
                 .accessibilityLabel("从照片写日记")
-                .largeContent(String(localized: "从照片写日记", bundle: .app, locale: .app), systemImage: "plus")
+                .largeContent(String(localized: "从照片写日记", bundle: .app, locale: .app), image: "glyph.plus")
                 .sensoryFeedback(.impact(weight: .light), trigger: router.showAddFromPhotos) { _, new in new }
             }
         }
@@ -304,9 +307,10 @@ private struct FloatingTabBar: View {
             router.select(tab)
         } label: {
             VStack(spacing: 2) {
-                Image(systemName: tab.symbol)
-                    .symbolVariant(selected ? .fill : .none)
-                    .font(.system(size: 20, weight: .medium))
+                Image(tab.symbol)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(selected ? brand : Color.ink, Color.glyphTone, Color.sun)
+                    .font(.system(size: 22, weight: .medium))
                     .frame(height: 26)
                     .symbolEffect(.bounce.down.byLayer, value: selected)
                 Text(tab.title)
@@ -329,7 +333,7 @@ private struct FloatingTabBar: View {
         }
         .buttonStyle(.press)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .largeContent(tab.title, systemImage: tab.symbol)
+        .largeContent(tab.title, image: tab.symbol)
         // 长按“日记”直接换视图（快捷方式；主入口在标签栏上方）。从别的标签长按时，选完也切回日记。
         .quickMenuTrigger(.journal, menu: router.quickMenu, enabled: tab == .journal, accessibilityName: "视图")
     }
@@ -337,7 +341,7 @@ private struct FloatingTabBar: View {
     /// 收起时的小胶囊：当前标签的实心图标 + 名字；旁边有视图切换时只留图标。
     private func compactItem(_ tab: AppTab, iconOnly: Bool) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: tab.symbol)
+            Image(tab.symbol)
                 .symbolVariant(.fill)
                 .font(.system(size: 17, weight: .medium))
             if !iconOnly {

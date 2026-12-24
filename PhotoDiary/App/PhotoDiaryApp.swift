@@ -23,7 +23,7 @@ struct PhotoDiaryApp: App {
     init() {
         // 界面测试每次都从默认设置开始（系统语言由测试指定）：上一个测试改过、中途失败没改回来的设置不留下来。
         if Self.isUITesting {
-            for key in [AppLanguage.storageKey, WeekStart.storageKey, Intelligence.storageKey] {
+            for key in [AppLanguage.storageKey, WeekStart.storageKey, Intelligence.storageKey, DiaryTypeface.storageKey] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
@@ -36,6 +36,10 @@ struct PhotoDiaryApp: App {
             // 读索引之前就定下一周从哪天开始，按周归并的数据才对。
             Calendar.diaryFirstWeekday = WeekStart.stored.rawValue
         }
+        // 导航栏的标题也是藏青的墨色，不是系统的纯黑。
+        let ink = UIColor(Color.ink)
+        UINavigationBar.appearance().largeTitleTextAttributes = [.foregroundColor: ink]
+        UINavigationBar.appearance().titleTextAttributes = [.foregroundColor: ink]
         // 点通知启动 App 时，系统在 didFinishLaunching 返回前就要找到通知的代理。
         ReminderScheduler.shared.activate()
         let store = DiaryStore()
@@ -95,7 +99,6 @@ struct PhotoDiaryApp: App {
                 .task {
                     // 作为单元测试宿主启动时不读照片库：测试用自己的假照片库，不能改到模拟器里的照片。
                     guard !Self.isHostingUnitTests else { return }
-                    DiaryFonts.shared.prepare()
                     WidgetBridge.shared.start(store: store)
                     updateHomeScreenShortcuts()
                     await store.start()

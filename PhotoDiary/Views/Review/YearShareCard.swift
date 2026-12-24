@@ -30,7 +30,7 @@ struct YearShareCard<Photo: View>: View {
                 .padding(.top, 8)
         }
         .padding(SharePaper.margin)
-        .background(SharePaper.color)
+        .stampPaper()
         .environment(\.colorScheme, .light)
         .dynamicTypeSize(.large)
     }

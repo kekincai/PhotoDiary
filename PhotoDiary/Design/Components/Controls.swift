@@ -55,7 +55,7 @@ struct SectionTitle: View {
                 .font(.diary(22, bold: true, relativeTo: .title2))
                 .foregroundStyle(Color.ink)
             if chevron {
-                Image(systemName: "chevron.right")
+                Image("glyph.chevron.right")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.meta)
                     .accessibilityHidden(true)

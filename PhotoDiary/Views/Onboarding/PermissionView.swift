@@ -48,9 +48,9 @@ struct PermissionView: View {
                 .padding(.bottom, Metrics.Spacing.xxl)
 
             VStack(alignment: .leading, spacing: Metrics.Spacing.xl) {
-                point("photo.on.rectangle.angled", "落笔", "日记就写在原照片的「说明」里，无需另存一份。")
-                point("arrow.triangle.2.circlepath", "续写", "在「照片」里起个头，回到这里慢慢写。")
-                point("icloud", "重读", "日记随 iCloud 照片同步。在「照片」里搜几个字，就能找回那一天。")
+                point("glyph.album", "落笔", "日记就写在原照片的「说明」里，无需另存一份。")
+                point("glyph.pencil", "续写", "在「照片」里起个头，回到这里慢慢写。")
+                point("glyph.cloud", "重读", "日记随 iCloud 照片同步。在「照片」里搜几个字，就能找回那一天。")
             }
             Spacer(minLength: 0)
             Spacer(minLength: 0)
@@ -99,7 +99,7 @@ struct PermissionView: View {
 
     private func point(_ symbol: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: Metrics.Spacing.l) {
-            Image(systemName: symbol)
+            Image(symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Color.ink)
                 .frame(width: 42, height: 42)

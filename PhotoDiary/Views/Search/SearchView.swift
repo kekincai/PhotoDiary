@@ -263,7 +263,7 @@ struct SearchView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         if option == .custom {
-                            Image(systemName: "calendar").font(.subheadline.weight(.semibold))
+                            Image("glyph.calendar").font(.subheadline.weight(.semibold))
                         }
                         Text(option.title)
                             .font(.callout.weight(.semibold))
@@ -302,7 +302,7 @@ struct SearchView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(brand)
             Text("\(count)")
-                .font(.footnote.weight(.medium).monospacedDigit())
+                .font(.footnote.weight(.medium).monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(brand.opacity(0.7))
         }
         .accessibilityElement(children: .ignore)
@@ -434,14 +434,14 @@ struct SearchView: View {
                     FilterToken(label: "#\(tag)#", spoken: Spoken.tag(tag)) { tags.removeAll { $0 == tag } }
                 }
                 if let place {
-                    FilterToken(label: place, spoken: Spoken.place(place), symbol: "mappin.and.ellipse") { self.place = nil }
+                    FilterToken(label: place, spoken: Spoken.place(place), symbol: "glyph.place") { self.place = nil }
                 }
                 if range != .any {
-                    FilterToken(label: range == .custom ? customRangeTitle : range.title, symbol: "calendar",
+                    FilterToken(label: range == .custom ? customRangeTitle : range.title, symbol: "glyph.calendar",
                                 edit: { focused = false; showCustom = true }) { range = .any }
                 } else {
                     Button { focused = false; showCustom = true } label: {
-                        Image(systemName: "calendar.badge.plus")
+                        Image("glyph.calendar.plus")
                             .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(Color.ink)
                             .frame(width: 46, height: 38)
@@ -461,12 +461,12 @@ struct SearchView: View {
                         }
                     }
                     if let suggested = intent.place {
-                        IntentToken(label: suggested, spoken: Spoken.place(suggested), symbol: "mappin.and.ellipse") {
+                        IntentToken(label: suggested, spoken: Spoken.place(suggested), symbol: "glyph.place") {
                             place = suggested
                         }
                     }
                     if let days = intent.days {
-                        IntentToken(label: DiaryDates.range(days.lowerBound, days.upperBound), symbol: "calendar") {
+                        IntentToken(label: DiaryDates.range(days.lowerBound, days.upperBound), symbol: "glyph.calendar") {
                             customFrom = days.lowerBound.date
                             customTo = days.upperBound.date
                             range = .custom
@@ -517,7 +517,7 @@ struct SearchView: View {
                 // iPad 有系统标签栏，左边不需要 🔍。
                 if !wide {
                     Button(action: tapSearchTab) {
-                        Image(systemName: AppTab.search.symbol)
+                        Image(AppTab.search.symbol)
                             .font(.system(size: 20, weight: .semibold))
                             .foregroundStyle(brand)
                             .frame(width: 54, height: 54)
@@ -529,7 +529,7 @@ struct SearchView: View {
                         ? Text("展开标签栏，当前是\(AppTab.search.title)")
                         : Text("回到搜索首页"))
                     .accessibilityIdentifier("search-dock-tab")
-                    .largeContent(AppTab.search.title, systemImage: AppTab.search.symbol)
+                    .largeContent(AppTab.search.title, image: AppTab.search.symbol)
                 }
 
                 HStack(spacing: 10) {
@@ -541,7 +541,7 @@ struct SearchView: View {
                     if !query.isEmpty {
                         // 清除只清空文字，键盘保留，方便接着输入（系统搜索框的做法）。
                         Button { query = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
+                            Image("glyph.xmark.circle.fill")
                                 .foregroundStyle(Color(.tertiaryLabel))
                                 .frame(width: 44, height: 44)
                                 .contentShape(.rect)
@@ -657,7 +657,7 @@ private struct FilterToken: View {
                     .accessibilityLabel(spoken ?? label)
             }
             Button(action: remove) {
-                Image(systemName: "xmark")
+                Image("glyph.xmark")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(brand)
                     .frame(width: 24, height: 24)
@@ -676,7 +676,7 @@ private struct FilterToken: View {
     private var content: some View {
         HStack(spacing: 5) {
             if let symbol {
-                Image(systemName: symbol).font(.footnote.weight(.semibold))
+                Image(symbol).font(.footnote.weight(.semibold))
             }
             Text(verbatim: label)
                 .font(.subheadline.weight(.semibold))
@@ -702,7 +702,7 @@ private struct IntentToken: View {
         Button(action: accept) {
             HStack(spacing: 5) {
                 if let symbol {
-                    Image(systemName: symbol).font(.footnote.weight(.semibold))
+                    Image(symbol).font(.footnote.weight(.semibold))
                 }
                 Text(verbatim: label)
                     .font(.subheadline.weight(.semibold))

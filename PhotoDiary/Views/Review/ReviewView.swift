@@ -13,8 +13,9 @@ struct ReviewView: View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                OnThisDaySection()
+                SceneCard()
                     .id("review-top")
+                OnThisDaySection()
                 WeekSection()
                 YearsSection()
                 UnwrittenSection()
@@ -135,7 +136,7 @@ private struct OnThisDayPage: View {
         Button {
             router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id))
         } label: {
-            Image(systemName: "plus")
+            Image("glyph.plus")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(brand)
                 .frame(width: 44, height: 44)
@@ -144,7 +145,7 @@ private struct OnThisDayPage: View {
         .buttonStyle(.press)
         .zoomSource(EditorRequest.appendButton(entry.id), in: namespace, cornerRadius: 22)
         .accessibilityLabel("追加感想")
-        .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), systemImage: "plus")
+        .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), image: "glyph.plus")
     }
 }
 
@@ -200,7 +201,7 @@ private struct WeekSection: View {
                                          style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
                             } else {
                                 Text("\(item.day.day)")
-                                    .font(.callout.weight(isToday ? .semibold : .regular).monospacedDigit())
+                                    .font(.callout.weight(isToday ? .semibold : .regular).monospacedDigit()).fontDesign(.rounded)
                                     .foregroundStyle(isToday ? .white : (item.day > today ? Color(.tertiaryLabel) : Color.ink))
                                     .frame(width: circle, height: circle)
                                     .background(isToday ? brand : .clear, in: .circle)
@@ -238,7 +239,7 @@ private struct WeekSection: View {
     }
 }
 
-/// 本周回顾：模型按这周的日记写两三句，宋体，像日记本身；逐字流出来。
+/// 本周回顾：模型按这周的日记写两三句，日记字体，像日记本身；逐字流出来。
 /// 每次打开重新生成，只在内存里按“这周 + 这些日记”缓存，不写进照片。
 private struct WeeklyReviewText: View {
     let entries: [DiaryEntry]
@@ -472,7 +473,7 @@ private struct SuggestionsSection: View {
         #if canImport(JournalingSuggestions) && JOURNALING_SUGGESTIONS
         Button { picking = true } label: {
             HStack(spacing: 14) {
-                Image(systemName: "sparkles")
+                Image("glyph.suggestion")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
@@ -484,7 +485,7 @@ private struct SuggestionsSection: View {
                     .font(.headline)
                     .foregroundStyle(Color.ink)
                 Spacer()
-                Image(systemName: "chevron.right")
+                Image("glyph.chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color(.tertiaryLabel))
             }

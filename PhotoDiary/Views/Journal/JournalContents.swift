@@ -99,7 +99,7 @@ struct FirstScanView: View {
                         Text("正在打开照片库…")
                     }
                 }
-                .font(.footnote.monospacedDigit())
+                .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.meta)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: progress?.done)
@@ -152,7 +152,7 @@ struct MonthHeading: View {
                 .font(.diary(24, bold: true, relativeTo: .title2))
                 .foregroundStyle(Color.ink)
             Text(DiaryDates.year(date))
-                .font(.subheadline.weight(.medium).monospacedDigit())
+                .font(.subheadline.weight(.medium).monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.meta)
                 .fixedSize()
         }
@@ -161,7 +161,7 @@ struct MonthHeading: View {
     @ViewBuilder private var countText: some View {
         if let count {
             Text("\(count) 篇")
-                .font(.footnote.weight(.medium).monospacedDigit())
+                .font(.footnote.weight(.medium).monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.meta)
                 .fixedSize()
         }
@@ -174,7 +174,7 @@ struct MonthHeading: View {
 struct WeekdayHeader: View {
     var body: some View {
         let names = DiaryDates.weekdaySymbols
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             ForEach(Array(names.enumerated()), id: \.offset) { i, name in
                 Text(name)
                     .font(.caption.weight(.medium))
@@ -182,7 +182,8 @@ struct WeekdayHeader: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, 4)
+        // 和下面整版邮票的七列对齐（版面的边距加纸边）。
+        .padding(.horizontal, Metrics.page + 3)
         .padding(.vertical, 8)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background(Color.canvas)
@@ -214,6 +215,8 @@ struct CalendarContent: View {
 /// 一个月：标题（有日记时带篇数）+ 七列格子，月初前面空出一周起始日之前的格子。日记的日历和选日期的日历共用。
 struct MonthFrame<Cell: View>: View {
     let firstDay: Date
+    /// 日记的日历是一整版邮票：纸上打着齿孔，写过的日子各是一枚票。选日期的日历不是。
+    var sheet = false
     @ViewBuilder let cell: (DayStamp) -> Cell
     @Environment(DiaryStore.self) private var store
 
@@ -230,6 +233,19 @@ struct MonthFrame<Cell: View>: View {
             // 月份标题跟刊头“日记”和它下面的细线同一条左右边（文字边距，不是卡片边距）。
             MonthHeading(date: firstDay, count: total == 0 ? nil : total)
                 .padding(.horizontal, Metrics.text)
+            if sheet {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
+                    ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
+                    ForEach(days, id: \.self) { day in cell(day) }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .overlay { PerforationLines(columns: 7, rows: (leading + count + 6) / 7) }
+                .padding(7)
+                .background(Color.paperCard, in: StampEdge(radius: 3.5))
+                .compositingGroup()
+                .shadow(color: Color.ink.opacity(0.08), radius: 6, y: 2)
+                .padding(.horizontal, Metrics.page - 4)
+            } else {
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
                 ForEach(days, id: \.self) { day in cell(day) }
@@ -237,6 +253,7 @@ struct MonthFrame<Cell: View>: View {
             // 七列的格子不能变宽：日期字号封顶，读不清的靠 VoiceOver 和大字查看。
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.horizontal, 4)
+            }
         }
     }
 }
@@ -249,7 +266,7 @@ private struct MonthGrid: View {
     @Environment(\.zoomNamespace) private var namespace
 
     var body: some View {
-        MonthFrame(firstDay: firstDay) { day in
+        MonthFrame(firstDay: firstDay, sheet: true) { day in
             cell(day: day, entries: store.entries(on: day))
         }
     }
@@ -277,10 +294,10 @@ private struct MonthGrid: View {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
-                    .editorialPhotoFrame(cornerRadius: Metrics.Radius.thumb)
+                    .clipShape(.rect(cornerRadius: 2, style: .continuous))
                     .overlay(alignment: .topLeading) {
                         Text("\(day.day)")
-                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .font(.caption.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.55), radius: 4)
                             .padding(.leading, 4)
@@ -289,7 +306,7 @@ private struct MonthGrid: View {
                     .overlay(alignment: .bottomTrailing) {
                         if entries.count > 1 {
                             Text("\(entries.count)")
-                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .font(.caption2.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 4)
                                 .background(.black.opacity(0.4), in: .capsule)
@@ -298,10 +315,12 @@ private struct MonthGrid: View {
                     }
                     .overlay {
                         if day == today {
-                            RoundedRectangle(cornerRadius: Metrics.Radius.thumb, style: .continuous).strokeBorder(brand, lineWidth: 2)
+                            RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(brand, lineWidth: 2)
                         }
                     }
-                    .zoomSource(first.id, in: entries.count == 1 ? namespace : nil, cornerRadius: Metrics.Radius.thumb)
+                    .zoomSource(first.id, in: entries.count == 1 ? namespace : nil, cornerRadius: 2)
+                    // 票面四周留一圈纸边，齿孔打在纸边上。
+                    .padding(4)
             }
             .buttonStyle(.press)
             .modifier(OptionalEntryMenu(entry: entries.count == 1 ? first : nil))
@@ -312,7 +331,7 @@ private struct MonthGrid: View {
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
                     Text("\(day.day)")
-                        .font(.body.weight(.semibold).monospacedDigit())
+                        .font(.body.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                         .background(brand, in: .circle)
@@ -324,7 +343,7 @@ private struct MonthGrid: View {
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
                     Text("\(day.day)")
-                        .font(.body.monospacedDigit())
+                        .font(.body.monospacedDigit()).fontDesign(.rounded)
                         .foregroundStyle(day > today ? Color(.tertiaryLabel) : Color.inkSecondary)
                         .fixedSize()
                 }
@@ -427,7 +446,7 @@ struct MapContent: View {
             .overlay(alignment: .bottomTrailing) {
                 if cluster.count > 1 {
                     Text("\(cluster.count)")
-                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .font(.caption2.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 4)
                         .background(.black.opacity(0.5), in: .capsule)

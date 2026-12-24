@@ -39,7 +39,7 @@ struct TagsView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if !store.tagCounts.isEmpty {
                     // 和设置、选日期的“完成”一样用图标；读屏照样读“选择”“完成”。
-                    Button(selecting ? "完成" : "选择", systemImage: selecting ? "checkmark" : "checkmark.circle") {
+                    Button(selecting ? "完成" : "选择", glyph: selecting ? "checkmark" : "check.circle") {
                         withAnimation(.snappy) {
                             selecting.toggle()
                             selection.removeAll()
@@ -88,7 +88,7 @@ struct TagsView: View {
             } label: {
                 TagCover(name: tag.name, detail: detail)
                     .overlay(alignment: .topTrailing) {
-                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        Image(selected ? "glyph.check.circle.fill" : "glyph.circle")
                             .font(.system(size: 24, weight: .medium))
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color.white, selected ? brand : Color.black.opacity(0.15))
@@ -108,7 +108,7 @@ struct TagsView: View {
             }
             .buttonStyle(.press)
             .contextMenu {
-                Button("改名", systemImage: "pencil") { startRename([tag.name]) }
+                Button("改名", menuGlyph: "pencil") { startRename([tag.name]) }
             }
             .accessibilityAction(named: Text("改名")) { startRename([tag.name]) }
         }

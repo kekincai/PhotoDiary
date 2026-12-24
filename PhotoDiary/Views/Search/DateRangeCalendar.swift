@@ -43,17 +43,17 @@ struct DateRangeCalendar: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消", systemImage: "xmark") { dismiss() }
+                    Button("取消", glyph: "xmark") { dismiss() }
                         .tint(Color.ink)
                 }
                 ToolbarItem(placement: .principal) {
                     Text(title)
-                        .font(.headline.monospacedDigit())
+                        .font(.headline.monospacedDigit()).fontDesign(.rounded)
                         .contentTransition(.numericText())
                         .animation(.snappy, value: title)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成", systemImage: "checkmark") {
+                    Button("完成", glyph: "checkmark") {
                         guard let start else { return }
                         onDone(start, end ?? start)
                         dismiss()
@@ -154,20 +154,20 @@ private struct RangeMonthGrid: View {
             .overlay(alignment: first == nil ? .center : .topLeading) {
                 if first != nil {
                     Text("\(day.day)")
-                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .font(.caption.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.55), radius: 4)
                         .padding(.leading, 4)
                         .padding(.top, 4)
                 } else if day == today && !selected {
                     Text("\(day.day)")
-                        .font(.body.weight(.semibold).monospacedDigit())
+                        .font(.body.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                         .background(brand, in: .circle)
                 } else {
                     Text("\(day.day)")
-                        .font(.body.weight(endpoint ? .semibold : .regular).monospacedDigit())
+                        .font(.body.weight(endpoint ? .semibold : .regular).monospacedDigit()).fontDesign(.rounded)
                         .foregroundStyle(endpoint ? .white : (day > today ? Color(.tertiaryLabel) : Color.inkSecondary))
                         .fixedSize()
                 }

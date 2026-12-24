@@ -17,10 +17,10 @@ enum JournalMode: String, CaseIterable, Identifiable {
     /// 长按“日记”标签弹出的浮层里每一项的图标。
     var symbol: String {
         switch self {
-        case .list: "rectangle.grid.1x2"
-        case .calendar: "calendar"
-        case .media: "square.grid.3x3"
-        case .map: "map"
+        case .list: "glyph.list"
+        case .calendar: "glyph.calendar"
+        case .media: "glyph.photos"
+        case .map: "glyph.map"
         }
     }
 }
@@ -186,11 +186,11 @@ struct JournalView: View {
 
     private var moreMenu: some View {
         Menu {
-            Button("标签", systemImage: "tag") { router.push(.tags) }
+            Button("标签", menuGlyph: "tag") { router.push(.tags) }
             Divider()
-            Button("设置", systemImage: "gearshape") { router.showSettings = true }
+            Button("设置", menuGlyph: "settings") { router.showSettings = true }
         } label: {
-            Label("更多选项", systemImage: "ellipsis")
+            GlyphIcon("更多选项", "more")
         }
         // 导航栏上的图标用墨色，不跟主题色（主题色留给“+”和选中的标签页）。
         .tint(Color.ink)

@@ -10,6 +10,10 @@ enum SharePaper {
     static let color = Color(red: 0.99, green: 0.985, blue: 0.975)
     /// 导出时按 3 倍渲染。
     static let scale: CGFloat = 3
+    /// 相纸底下垫的那层：邮票天空里最浅的蓝。
+    static let ground = Color(red: 0.875, green: 0.915, blue: 0.95)
+    /// 相纸四周露出多少底。
+    static let border: CGFloat = 14
 
     /// 一行标签，主题色。
     struct Tags: View {
@@ -31,7 +35,7 @@ enum SharePaper {
         var body: some View {
             HStack(spacing: 7) {
                 Text(text)
-                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .font(.footnote.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                     .foregroundStyle(Color.meta)
                 SealMark(width: Self.width)
             }
@@ -63,7 +67,7 @@ struct ShareCard: View {
         }
         .padding(SharePaper.margin)
         .frame(width: SharePaper.width)
-        .background(SharePaper.color)
+        .stampPaper()
         .environment(\.colorScheme, .light)
     }
 
@@ -138,5 +142,16 @@ nonisolated struct SharedDiary: Transferable, Sendable {
         renderer.proposedSize = ProposedViewSize(width: SharePaper.width, height: nil)
         guard let data = renderer.uiImage?.jpegData(compressionQuality: 0.9) else { throw CocoaError(.fileWriteUnknown) }
         return data
+    }
+}
+
+extension View {
+    /// 分享图的相纸是一枚邮票：齿孔边的纸，平放在一层浅蓝上。
+    func stampPaper() -> some View {
+        background(SharePaper.color, in: StampEdge(radius: 4.5))
+            .compositingGroup()
+            .shadow(color: Color(red: 0.08, green: 0.14, blue: 0.23).opacity(0.10), radius: 4, y: 2)
+            .padding(SharePaper.border)
+            .background(SharePaper.ground)
     }
 }

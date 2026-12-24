@@ -72,6 +72,11 @@ struct DerivedDataTests {
         #expect(store.weekWriting.filter(\.wrote).map(\.day.day) == [26, 30])
         #expect(store.writtenThisWeek == 2)
         #expect(store.writtenThisMonth == 2)
+        // 回顾页那幅画：今年写了几天（一天写几段只算一天），今天写了没有。
+        let days = Set(store.diaries.flatMap(\.writingDays).filter { $0.year == 2026 })
+        #expect(store.daysWrittenThisYear == days.count)
+        #expect(store.daysWrittenThisYear > 0)
+        #expect(store.wroteToday == days.contains(DayStamp(year: 2026, month: 10, day: 31)!))
     }
 
     @Test func tagsAndPlaces() async {
@@ -104,6 +109,7 @@ struct DerivedDataTests {
         // 11 月 1 日是周日，仍属于 10 月 26 日开始的那一周。
         #expect(store.weekWriting.first?.day == DayStamp(year: 2026, month: 10, day: 26))
         #expect(store.writtenThisMonth == 0)
+        #expect(!store.wroteToday)
     }
 
     // MARK: 搜索

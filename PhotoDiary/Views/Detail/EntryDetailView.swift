@@ -64,15 +64,15 @@ struct EntryDetailView: View {
                     .accessibilityHidden(!pastPhoto)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("编辑", systemImage: "square.and.pencil") {
+                    Button("编辑", glyph: "edit") {
                         router.editor = EditorRequest(assetID: id, mode: .edit)
                     }
                     // 导航栏上的图标和系统的返回按钮一样用墨色：主题色留给“追加感想”。
                     .tint(Color.ink)
                     Menu {
-                        Button("删除照片…", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                        Button("删除照片…", menuGlyph: "trash", role: .destructive) { confirmDelete = true }
                     } label: {
-                        Label("更多选项", systemImage: "ellipsis")
+                        GlyphIcon("更多选项", "more")
                     }
                     .tint(Color.ink)
                     // 确认挂在“更多”上：从按钮长出来，不在屏幕中间凭空弹出。
@@ -272,7 +272,7 @@ struct EntryDetailView: View {
             if let written = segment.date, written != entry.day {
                 // 第一段是今天写的（拍的是以前的照片）：印盖在这一行上。
                 Text("写于 \(DiaryDates.full(written))")
-                    .font(.footnote.monospacedDigit())
+                    .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                     .foregroundStyle(Color.meta)
                     .modifier(RidingSeal(seal: sealed ? todaySeal : nil))
                     .padding(.top, 10)
@@ -289,7 +289,7 @@ struct EntryDetailView: View {
                     // 点地点看同一地点的其他日记（只有一篇时不跳转）。
                     Button { router.push(.place(place)) } label: {
                         Chip(height: 34, fill: Color.paperCard, border: Color.rim) {
-                            Image(systemName: "mappin.and.ellipse").font(.footnote.weight(.semibold))
+                            Image("glyph.place").font(.footnote.weight(.semibold))
                             Text(place)
                         }
                         .font(.subheadline.weight(.semibold))
@@ -366,7 +366,7 @@ struct EntryDetailView: View {
             // 分享一张图：照片和日记排在一起。
             let shared = SharedDiary(entry: entry, brand: brand)
             ShareLink(item: shared, preview: SharePreview(entry.title, image: shared)) {
-                Image(systemName: "square.and.arrow.up")
+                Image("glyph.share")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(Color.ink)
                     .frame(width: 52, height: 52)
@@ -374,7 +374,7 @@ struct EntryDetailView: View {
             }
             .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("分享")
-            .largeContent(String(localized: "分享", bundle: .app, locale: .app), systemImage: "square.and.arrow.up")
+            .largeContent(String(localized: "分享", bundle: .app, locale: .app), image: "glyph.share")
 
             Spacer()
 
@@ -382,7 +382,7 @@ struct EntryDetailView: View {
                 router.editor = EditorRequest(assetID: entry.id, mode: .append, zoomSource: EditorRequest.appendButton(entry.id),
                                               landsInDetail: true)
             } label: {
-                Label("追加感想", systemImage: "plus")
+                Label("追加感想", image: "glyph.plus")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.leading, 16)
@@ -393,7 +393,7 @@ struct EntryDetailView: View {
             .buttonStyle(.press)
             .glassEffect(.regular.tint(brand).interactive(), in: .capsule)
             .zoomSource(EditorRequest.appendButton(entry.id), in: namespace, cornerRadius: 26)
-            .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), systemImage: "plus")
+            .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), image: "glyph.plus")
         }
         .padding(.horizontal, Metrics.page)
         .padding(.bottom, 4)
@@ -499,7 +499,7 @@ private struct MediaHeader: View {
             case .livePhoto:
                 LivePhotoView(id: entry.id, size: size)
                     .overlay(alignment: .topLeading) {
-                        Label("实况", systemImage: "livephoto")
+                        Label("实况", image: "glyph.live")
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .glassEffect(.regular, in: .capsule)

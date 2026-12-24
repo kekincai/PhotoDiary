@@ -65,9 +65,14 @@ struct SealPlacesTests {
         renderer.scale = SharePaper.scale
         renderer.proposedSize = ProposedViewSize(width: SharePaper.width, height: nil)
         let image = try #require(renderer.cgImage)
-        let s = SharePaper.scale, side = SharePaper.Signature.width, margin = SharePaper.margin
+        let s = SharePaper.scale, side = SharePaper.Signature.width, margin = SharePaper.margin + SharePaper.border
+        // 相纸是一枚邮票，平放在一层浅蓝上：图比相纸宽出两条边，四个角是底色不是纸。
+        #expect(image.width == Int((SharePaper.width + SharePaper.border * 2) * s))
+        let bytes = try SealInkTests.pixels(image)
+        let center = (20 * image.width + 20) * 4
+        #expect(Int(bytes[center + 2]) > Int(bytes[center]) + 8, "分享图的角上应该是浅蓝的底：\(bytes[center]) \(bytes[center + 1]) \(bytes[center + 2])")
         // 落款的印跟在日期后面、右边贴着相纸的边距。
-        let corner = CGRect(x: (SharePaper.width - margin - side) * s, y: CGFloat(image.height) - (margin + side + 4) * s,
+        let corner = CGRect(x: (SharePaper.width + SharePaper.border * 2 - margin - side) * s, y: CGFloat(image.height) - (margin + side + 4) * s,
                             width: side * s, height: (side + 8) * s)
         #expect(try Self.vermilionShare(image, in: corner) > 0.25, "分享图右下角没有印")
         // 别处没有朱砂：印只在落款处（左下角是相纸，日期的字是灰的）。
