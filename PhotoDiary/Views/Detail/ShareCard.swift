@@ -114,6 +114,21 @@ struct ShareCard: View {
     }
 }
 
+/// 哪些日记的分享图正在排：详情页的分享按钮据此转圈。
+@Observable
+final class ShareProgress {
+    static let shared = ShareProgress()
+    /// 分享面板可能同时要预览和原图，同一篇会排两次：记个数。
+    private var counts: [String: Int] = [:]
+
+    func isRendering(_ id: String) -> Bool { counts[id] != nil }
+    func begin(_ id: String) { counts[id, default: 0] += 1 }
+    func end(_ id: String) {
+        let left = counts[id, default: 0] - 1
+        counts[id] = left > 0 ? left : nil
+    }
+}
+
 /// 分享面板里的“照片 + 日记”图片：分享时才取照片、排版、渲染。
 nonisolated struct SharedDiary: Transferable, Sendable {
     let entry: DiaryEntry
@@ -126,7 +141,9 @@ nonisolated struct SharedDiary: Transferable, Sendable {
         .suggestedFileName { $0.entry.title.isEmpty ? String(localized: "照片日记", bundle: .app, locale: .app) : $0.entry.title }
     }
 
-    @MainActor private func jpegData() async throws -> Data {
+    @MainActor func jpegData() async throws -> Data {
+        ShareProgress.shared.begin(entry.id)
+        defer { ShareProgress.shared.end(entry.id) }
         var photo: UIImage?
         // 卡片宽 390pt，按 3 倍渲染，照片取 1600px 足够。
         let size = CGSize(width: 1600, height: 1600)

@@ -56,6 +56,8 @@ struct PermissionView: View {
             Spacer(minLength: 0)
 
             Button {
+                // 请求中不用 disabled：按钮会变灰，白色的转圈就看不见了。
+                guard !requesting else { return }
                 if denied {
                     if let url = URL.photoAccessSettings { openURL(url) }
                 } else {
@@ -65,13 +67,14 @@ struct PermissionView: View {
             } label: {
                 (denied ? Text("前往“设置”允许访问照片") : Text("允许访问照片"))
                     .font(.headline)
+                    .opacity(requesting ? 0 : 1)
+                    .overlay { if requesting { InkSpinner(.small, color: .white) } }
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 54)
             }
             .buttonStyle(.glassProminent)
             .buttonBorderShape(.capsule)
             .tint(brand)
-            .disabled(requesting)
 
             // 第一次请求时系统弹窗自带用途说明；只有被拒绝后才说明需要什么权限。
             if denied {

@@ -9,7 +9,10 @@ struct TagsView: View {
     @State private var selection = Set<String>()
     @State private var renaming: Set<String>?
     @State private var newName = ""
-    @State private var working = false
+    /// 正在改名、合并：要改几张照片的说明。
+    @State private var working: Int?
+    /// 改完几次，配触感用。
+    @State private var renamed = 0
     @State private var errorMessage: String?
 
     @Environment(\.isWide) private var wide
@@ -20,7 +23,7 @@ struct TagsView: View {
     var body: some View {
         ScrollView {
             if store.tagCounts.isEmpty {
-                EmptyHint(title: "还没有标签")
+                EmptyStamp(glyph: "tag", title: "还没有标签")
             }
             LazyVGrid(columns: columns, spacing: 20) {
                 ForEach(store.tagCounts, id: \.name) { tag in
@@ -58,7 +61,7 @@ struct TagsView: View {
                 }
             }
         }
-        .overlay { if working { ProgressView().controlSize(.large) } }
+        .overlay { if let working { progress(working) } }
         .alert(renameTitle, isPresented: .constant(renaming != nil)) {
             TextField("标签名", text: $newName)
             Button("取消", role: .cancel) { renaming = nil }
@@ -71,6 +74,23 @@ struct TagsView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+        .sensoryFeedback(.success, trigger: renamed)
+        .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
+    }
+
+    /// 浮在封面上：垫一层玻璃，压在照片上也看得清。
+    private func progress(_ count: Int) -> some View {
+        VStack(spacing: Metrics.Spacing.m) {
+            InkSpinner(.large).accessibilityHidden(true)
+            Text("正在改 \(count) 张照片的说明")
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .foregroundStyle(Color.ink)
+                .multilineTextAlignment(.center)
+        }
+        .padding(Metrics.Spacing.xl)
+        .glassEffect(.regular, in: .rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
+        .padding(.horizontal, Metrics.page)
+        .accessibilityElement(children: .combine)
     }
 
     private var subtitle: String {
@@ -138,13 +158,14 @@ struct TagsView: View {
             errorMessage = String(localized: "标签不能为空、不能包含 # 或换行，最多 \(CaptionFormat.maxTagLength) 个字。", bundle: .app, locale: .app)
             return
         }
-        working = true
+        working = store.diaries.count { !olds.isDisjoint(with: $0.tags) }
         Task {
-            defer { working = false }
+            defer { working = nil }
             do {
                 try await store.renameTags(olds, to: name)
                 selecting = false
                 selection.removeAll()
+                renamed += 1
             } catch {
                 if !error.isUserCancellation { errorMessage = error.localizedDescription }
             }
@@ -220,7 +241,7 @@ struct TagEntriesView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .overlay {
-            if entries.isEmpty { EmptyHint(title: "这个标签下没有日记了") }
+            if entries.isEmpty { EmptyStamp(glyph: "tag", title: "这个标签下没有日记了") }
         }
         .navigationTitle(Text(verbatim: "#\(tag)#"))
         .navigationSubtitle(Text("\(entries.count) 篇"))
@@ -242,7 +263,7 @@ struct PlaceEntriesView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .overlay {
-            if entries.isEmpty { EmptyHint(title: "这个地点没有日记了") }
+            if entries.isEmpty { EmptyStamp(glyph: "place", title: "这个地点没有日记了") }
         }
         .navigationTitle(place)
         .navigationSubtitle(Text("\(entries.count) 篇"))

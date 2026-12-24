@@ -209,6 +209,7 @@ final class SettingsTests: DiaryUITestCase {
         tap(hidden)
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), "取消隐藏后它们没有回到日记里")
         XCTAssertFalse(hidden.exists)
+        XCTAssertTrue(app.staticTexts["没有隐藏的说明"].waitForExistence(timeout: 5), "一条都没有时“已隐藏”下面是空的")
         assertAlive()
     }
 

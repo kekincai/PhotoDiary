@@ -9,6 +9,7 @@ import UIKit
 /// 行首不放图标，只用行尾符号说明动作：› 进下一页，↗ 去系统设置，分享符号是导出。
 struct SettingsView: View {
     @Environment(DiaryStore.self) private var store
+    @Environment(Router.self) private var router
     @Environment(Intelligence.self) private var intelligence
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -54,7 +55,11 @@ struct SettingsView: View {
                 }
             }
             .confirmationDialog("重建索引？", isPresented: $confirmRebuild, titleVisibility: .visible) {
-                Button(store.isLimited ? "重新读取允许访问的照片" : "重新读取整个照片库") { store.rebuildIndex(); dismiss() }
+                Button(store.isLimited ? "重新读取允许访问的照片" : "重新读取整个照片库") {
+                    store.rebuildIndex()
+                    router.warn()
+                    dismiss()
+                }
                 Button("取消", role: .cancel) {}
             }
             .alert("通知未允许", isPresented: $notificationsDenied) {
@@ -353,7 +358,7 @@ struct SettingsView: View {
                         Task { await bridge.syncNow() }
                     } label: {
                         TrailingSymbolRow(title: bridge.isSending ? Text("正在发送…") : Text("立即同步到手表"),
-                                          symbol: "glyph.refresh")
+                                          symbol: "glyph.refresh", working: bridge.isSending)
                     }
                     .disabled(bridge.isSending)
                 }
@@ -393,7 +398,7 @@ struct SettingsView: View {
             Button {
                 confirmRebuild = true
             } label: {
-                TrailingSymbolRow(title: Text("重建索引"), symbol: "glyph.refresh")
+                TrailingSymbolRow(title: Text("重建索引"), symbol: "glyph.refresh", working: isReading)
             }
         } header: {
             Text("帮助")
@@ -401,6 +406,11 @@ struct SettingsView: View {
             Text("联系开发者时附上诊断日志，里面没有日记正文。")
         }
         .listRowBackground(Color.paperCard)
+    }
+
+    /// 正在整库读取（重建索引，或第一次读取）。
+    private var isReading: Bool {
+        if case .scanning = store.syncState { true } else { false }
     }
 
     /// 页尾一行：App 名和版本（构建号）。
@@ -478,16 +488,24 @@ private struct TrailingSymbolRow: View {
     let title: Text
     var value: Text? = nil
     let symbol: String
+    /// 这一行的事正在做：行尾的符号转起来。
+    var working = false
 
     var body: some View {
         HStack(spacing: 8) {
             title.foregroundStyle(Color.ink)
             Spacer(minLength: 12)
             if let value { value.foregroundStyle(Color.inkSecondary) }
-            Image(symbol)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.meta)
-                .accessibilityHidden(true)
+            Group {
+                if working {
+                    InkSpinner(.small, color: .meta)
+                } else {
+                    Image(symbol)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.meta)
+                }
+            }
+            .accessibilityHidden(true)
         }
         .contentShape(.rect)
     }

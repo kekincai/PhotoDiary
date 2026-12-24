@@ -86,34 +86,6 @@ struct Chip<Content: View>: View {
     }
 }
 
-/// 空状态：一句话说清楚是什么空了，最多给一个动作。不放大图标，也不再加一行解释。
-struct EmptyHint: View {
-    let title: LocalizedStringKey
-    var action: (label: LocalizedStringKey, perform: () -> Void)? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // 一小段细线压在标题上方，像书里的空白页；不加字。
-            Capsule()
-                .fill(Color.hairline)
-                .frame(width: 24, height: 1.5)
-                .padding(.bottom, 4)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.diary(18, bold: true, relativeTo: .headline))
-                .foregroundStyle(Color.ink)
-            if let action {
-                Button(action.label, action: action.perform)
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.top, Metrics.Spacing.s)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Metrics.text)
-        .padding(.vertical, 40)
-    }
-}
-
 /// 自动换行排列的标签。
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8

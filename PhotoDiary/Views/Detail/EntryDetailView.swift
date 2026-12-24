@@ -16,6 +16,8 @@ struct EntryDetailView: View {
     @Environment(\.zoomNamespace) private var namespace
     /// 没有标签的日记：模型建议的标签，点一下写进说明。
     @State private var suggested: [String] = []
+    /// 点了几次建议标签，配触感用。
+    @State private var adoptedTags = 0
     @Environment(\.dismiss) private var dismiss
     @State private var showViewer = false
     @State private var confirmDelete = false
@@ -39,7 +41,7 @@ struct EntryDetailView: View {
             if let entry = store.entry(id) {
                 content(entry)
             } else {
-                EmptyHint(title: "这张照片已经不在了")
+                EmptyStamp(glyph: "empty.photo", title: "这张照片已经不在了")
             }
         }
         .zoomDestination(id, in: namespace)
@@ -53,7 +55,7 @@ struct EntryDetailView: View {
             if let entry = store.entry(id) {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 1) {
-                        Text(DiaryDates.dayTitle(entry.displayDate)).font(.headline)
+                        Text(DiaryDates.dayTitle(entry.displayDate)).font(.headline).foregroundStyle(Color.ink)
                         Text(DiaryDates.year(entry.displayDate))
                             .font(.caption.weight(.medium))
                             .foregroundStyle(Color.meta)
@@ -90,6 +92,8 @@ struct EntryDetailView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+        .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
+        .sensoryFeedback(.selection, trigger: adoptedTags)
     }
 
     /// 照片的大小只看它自己的比例和窗口：完整显示，最高占可用高度的 55%，正文短时下面留白。
@@ -351,6 +355,7 @@ struct EntryDetailView: View {
 
     private func accept(_ tag: String) {
         suggested.removeAll { $0 == tag }
+        adoptedTags += 1
         Task {
             do {
                 try await store.addTag(tag, to: id)
@@ -366,11 +371,18 @@ struct EntryDetailView: View {
             // 分享一张图：照片和日记排在一起。
             let shared = SharedDiary(entry: entry, brand: brand)
             ShareLink(item: shared, preview: SharePreview(entry.title, image: shared)) {
-                Image("glyph.share")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Color.ink)
-                    .frame(width: 52, height: 52)
-                    .contentShape(.circle)
+                Group {
+                    // 图还在排（照片可能要从 iCloud 下载）：转着，不像卡住了。
+                    if ShareProgress.shared.isRendering(entry.id) {
+                        InkSpinner(.small)
+                    } else {
+                        Image("glyph.share")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(Color.ink)
+                    }
+                }
+                .frame(width: 52, height: 52)
+                .contentShape(.circle)
             }
             .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("分享")
@@ -409,6 +421,7 @@ struct EntryDetailView: View {
             do {
                 try await store.delete(id: id)
                 dismiss()
+                router.warn()
             } catch {
                 // 用户在系统确认里取消也会走到这里，不提示。
                 if !error.isUserCancellation { errorMessage = error.localizedDescription }
@@ -494,7 +507,7 @@ private struct MediaHeader: View {
                     VideoPlayer(player: player)
                 } else {
                     AssetImage(id: entry.id, allowNetwork: true)
-                        .overlay { ProgressView().tint(.white) }
+                        .overlay { InkSpinner(.large, color: .white) }
                 }
             case .livePhoto:
                 LivePhotoView(id: entry.id, size: size)

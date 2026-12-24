@@ -12,6 +12,11 @@ struct HiddenCaptionsView: View {
         let suggestions = store.frequentShortCaptions()
         Form {
             Section {
+                if captions.isEmpty {
+                    Text("没有隐藏的说明")
+                        .font(.footnote)
+                        .foregroundStyle(Color.meta)
+                }
                 ForEach(captions, id: \.self) { caption in
                     row(caption, count: counts[CaptionFilter.normalized(caption)] ?? 0, hidden: true)
                         // 自己写左滑按钮：系统 onDelete 的“删除”跟系统语言，App 内切换语言时不会变。

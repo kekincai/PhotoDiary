@@ -43,8 +43,9 @@ struct LaunchSplash: View {
             SealMark(width: DiarySeal.launchSize, style: SealInk.Style(tone: palette.inkTone, face: SealPreference.current))
                 .scaleEffect(pressed ? 0.9 : 1)
             if slow && !leaving {
-                ProgressView()
-                    .offset(y: DiarySeal.launchSize)
+                // 印的下沿往下 28 pt。
+                InkSpinner(.medium)
+                    .offset(y: DiarySeal.launchSize / 2 + 28 + InkSpinner.Size.medium.rawValue / 2)
                     .transition(.opacity)
             }
         }

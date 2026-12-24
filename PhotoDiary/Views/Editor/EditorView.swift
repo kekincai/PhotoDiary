@@ -24,6 +24,8 @@ struct EditorView: View {
     @State private var confirmClear = false
     @State private var errorMessage: String?
     @State private var savedCount = 0
+    /// 点“#”、点联想或建议的标签，配触感用。
+    @State private var tagTaps = 0
     /// 保存了，或者用户明确放弃了。没走到这一步就被收起（zoom 手势）时，没保存的字留成草稿。
     @State private var finished = false
     /// 参照区展开：完整的照片和以前写的字。开始输入就收回成一行。
@@ -72,6 +74,8 @@ struct EditorView: View {
                 Text(errorMessage ?? "")
             }
             .sensoryFeedback(.success, trigger: savedCount)
+            .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
+            .sensoryFeedback(.selection, trigger: tagTaps)
             // 有没保存的字时，从外面来的链接（小组件、快捷指令）先不顶掉编辑器。
             .onChange(of: isDirty, initial: true) { router.editorIsDirty = isDirty }
             .onAppear {
@@ -286,6 +290,7 @@ struct EditorView: View {
             VStack(spacing: 1) {
                 Text(DiaryDates.full(DayStamp(photoDate)))
                     .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.ink)
                 Text(subtitle)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Color.meta)
@@ -294,6 +299,8 @@ struct EditorView: View {
         }
         ToolbarItem(placement: .confirmationAction) {
             Button {
+                // 保存中不用 disabled：按钮会变灰，白色的转圈就看不见了。
+                guard !saving else { return }
                 if mode == .edit && controller.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     confirmClear = true
                 } else {
@@ -301,14 +308,14 @@ struct EditorView: View {
                 }
             } label: {
                 if saving {
-                    ProgressView()
+                    InkSpinner(.small, color: .white)
                 } else {
                     GlyphIcon("完成", "checkmark")
                 }
             }
             .buttonStyle(.glassProminent)
             .tint(brand)
-            .disabled(!canSave || saving)
+            .disabled(!canSave)
             .confirmationDialog("清除这张照片的说明？", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("清除说明", role: .destructive) { save() }
                 Button("取消", role: .cancel) {}
@@ -333,7 +340,10 @@ struct EditorView: View {
         let typing = controller.tagQuery != nil
         let suggestions = typing ? tagSuggestions : suggested
         return HStack(spacing: 6) {
-            Button { controller.insertHash() } label: {
+            Button {
+                controller.insertHash()
+                tagTaps += 1
+            } label: {
                 Text(verbatim: "#")
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(brand)
@@ -357,6 +367,7 @@ struct EditorView: View {
                             } else {
                                 adoptSuggestion(tag)
                             }
+                            tagTaps += 1
                         } label: {
                             chipLabel(tag)
                         }

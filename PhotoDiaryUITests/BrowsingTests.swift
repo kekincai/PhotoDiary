@@ -194,6 +194,24 @@ final class BrowsingTests: DiaryUITestCase {
         XCTAssertTrue(currentTab("日记").waitForExistence(timeout: 10), "没有回到日记")
     }
 
+    /// 搜不到时是一枚空票和“清除条件”，点了回到搜索首页；输入 # 没有匹配的标签时说一句。
+    @MainActor func testSearchWithoutResultsClearsConditions() {
+        openTab("搜索")
+        let field = app.textFields.firstMatch
+        focus(field)
+        field.typeText("不会有人写过这句\n")
+        XCTAssertTrue(app.staticTexts["没有找到"].waitForExistence(timeout: 10), "搜不到时没有空状态")
+        tap(app.buttons["清除条件"])
+        XCTAssertTrue(app.staticTexts["没有找到"].waitForNonExistence(timeout: 5), "清除条件后还是没有找到")
+        XCTAssertEqual(field.value as? String ?? "", field.placeholderValue ?? "", "清除条件后输入还在")
+
+        focus(field)
+        field.typeText("#没有这种标签")
+        XCTAssertTrue(app.staticTexts["没有这个标签"].waitForExistence(timeout: 5), "没有匹配的标签时是一片空白")
+        leaveSearch()
+        XCTAssertTrue(currentTab("日记").waitForExistence(timeout: 10), "没有回到日记")
+    }
+
     /// 搜索页左下角的 🔍：有输入时点它回到搜索首页；已在首页再点换出标签栏，点“搜索”换回搜索框，点“日记”离开。
     @MainActor func testSearchDockTabReturnsHomeThenShowsTabBar() {
         openTab("搜索")

@@ -165,7 +165,7 @@ struct SearchView: View {
 
     @ViewBuilder private var browse: some View {
         if store.diaries.isEmpty {
-            EmptyHint(title: "搜索日记")
+            EmptyStamp(glyph: "search", title: "搜索日记")
         } else {
             if !store.tagCounts.isEmpty {
                 groupTitle(String(localized: "标签", bundle: .app, locale: .app)).padding(.top, 16)
@@ -347,17 +347,28 @@ struct SearchView: View {
     private var tagSuggestions: some View {
         let q = String(trimmed.dropFirst()).trimmingCharacters(in: CharacterSet(charactersIn: "#＃"))
         let matches = store.tagCounts.filter { q.isEmpty || $0.name.localizedStandardContains(q) }
-        return FlowLayout(spacing: 8) {
-            ForEach(matches, id: \.name) { tag in
-                Button {
-                    if !tags.contains(tag.name) { tags.append(tag.name) }
-                    query = ""
-                    focused = false
-                } label: { tagChip(tag.name, count: tag.count) }
-                    .buttonStyle(.press)
+        return Group {
+            if matches.isEmpty {
+                // 一个标签都没有时说没有标签，不说没有“这个”。
+                (store.tagCounts.isEmpty ? Text("还没有标签") : Text("没有这个标签"))
+                    .font(.footnote)
+                    .foregroundStyle(Color.meta)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Metrics.text)
+            } else {
+                FlowLayout(spacing: 8) {
+                    ForEach(matches, id: \.name) { tag in
+                        Button {
+                            if !tags.contains(tag.name) { tags.append(tag.name) }
+                            query = ""
+                            focused = false
+                        } label: { tagChip(tag.name, count: tag.count) }
+                            .buttonStyle(.press)
+                    }
+                }
+                .padding(.horizontal, Metrics.page)
             }
         }
-        .padding(.horizontal, Metrics.page)
         .padding(.top, 16)
     }
 
@@ -398,7 +409,7 @@ struct SearchView: View {
         let results = self.results
         if results.isEmpty {
             // 不用系统的 ContentUnavailableView.search：它的文字跟系统语言，App 内切换语言时不会变。
-            EmptyHint(title: "没有找到")
+            EmptyStamp(glyph: "empty.search", title: "没有找到", action: ("清除条件", clearFilters))
         } else {
             ForEach(Array(months(of: results).enumerated()), id: \.element.start) { index, month in
                 MonthHeading(date: month.start, count: month.entries.count)

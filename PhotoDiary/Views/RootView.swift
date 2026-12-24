@@ -119,6 +119,7 @@ private struct MainTabs: View {
         .animation(.move, value: router.searchShowsTabBar)
         .animation(.snappy, value: router.tab == .journal)
         .animation(.move, value: router.tabBarCollapsed)
+        .sensoryFeedback(.warning, trigger: router.warnings)
         .sheet(isPresented: $router.showAddFromPhotos) {
             AddFromPhotosView()
         }

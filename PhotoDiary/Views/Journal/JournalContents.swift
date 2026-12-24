@@ -55,8 +55,8 @@ struct ListContent: View {
         if !store.hasSynced && store.diaries.isEmpty {
             FirstScanView()
         } else {
-            EmptyHint(title: "还没有写过说明的照片",
-                      action: ("从照片开始", { router.showAddFromPhotos = true }))
+            EmptyStamp(glyph: "journal", title: "还没有写过说明的照片",
+                       action: ("从照片开始", { router.showAddFromPhotos = true }))
         }
     }
 }
@@ -400,6 +400,8 @@ struct MapContent: View {
     @State private var width: CGFloat = 390
     /// 第一次知道地图多大时定过一次开场范围了（之后镜头归用户）。
     @State private var framed = false
+    /// 点了几次标注，配触感用。
+    @State private var pinTaps = 0
 
     var body: some View {
         let located = store.diaries.filter { $0.coordinate != nil }
@@ -427,6 +429,7 @@ struct MapContent: View {
             }
         }
         .mapControls { MapCompass(); MapScaleView() }
+        .sensoryFeedback(.selection, trigger: pinTaps)
         .overlay {
             if located.isEmpty {
                 Text("写过说明的照片里，还没有带位置的")
@@ -465,6 +468,7 @@ struct MapContent: View {
     }
 
     private func open(_ cluster: MapCluster) {
+        pinTaps += 1
         switch cluster.action {
         case .open(let id): router.push(.entry(id))
         case .place(let name): router.push(.place(name))
@@ -497,7 +501,7 @@ struct DayEntriesView: View {
         .background(Color.canvas.ignoresSafeArea())
         // “打开今天的日记”（小组件、快捷指令）在今天还没写时也会到这里。
         .overlay {
-            if entries.isEmpty { EmptyHint(title: "这一天还没写日记") }
+            if entries.isEmpty { EmptyStamp(glyph: "calendar", title: "这一天还没写日记") }
         }
         .navigationTitle(DiaryDates.full(day))
         .navigationBarTitleDisplayMode(.inline)

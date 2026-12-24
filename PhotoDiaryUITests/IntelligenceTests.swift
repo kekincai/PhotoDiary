@@ -74,7 +74,8 @@ final class IntelligenceTests: DiaryUITestCase {
         tap(button(containing: "更多选项"))
         tap(app.buttons["设置"])
         let toggle = app.switches["Apple Intelligence"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "设置里没有 Apple Intelligence 开关")
+        XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 10), "设置没有打开")
+        scrollTo(toggle)
         toggle.tap()
         tap(app.buttons["完成"], "设置的完成按钮")
         openEntry("寺里的苔藓")
@@ -89,7 +90,8 @@ final class IntelligenceTests: DiaryUITestCase {
         goToJournalRoot()
         tap(button(containing: "更多选项"))
         tap(app.buttons["设置"])
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 10), "设置没有打开")
+        scrollTo(toggle)
         toggle.tap()
         tap(app.buttons["完成"], "设置的完成按钮")
     }

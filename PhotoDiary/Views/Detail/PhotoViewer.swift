@@ -23,7 +23,7 @@ struct PhotoViewer: View {
                     .accessibilityLabel(Text("照片"))
                     .accessibilityAddTraits(.isImage)
             } else {
-                ProgressView().tint(.white)
+                InkSpinner(.large, color: .white)
             }
         }
         .overlay(alignment: .topTrailing) {

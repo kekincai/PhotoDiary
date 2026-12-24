@@ -70,6 +70,8 @@ struct JournalView: View {
                 // 列表用系统的行内标题，一直在；日历、照片的大标题滚走后才出现。
                 Text("日记")
                     .font(.headline)
+                    // 自己画的标题不跟 UINavigationBar 的 titleTextAttributes 走，墨色要自己给。
+                    .foregroundStyle(Color.ink)
                     .opacity(showsInlineTitle ? 1 : 0)
                     .animation(.easeOut(duration: 0.15), value: pastTitle)
                     .accessibilityHidden(!showsInlineTitle)

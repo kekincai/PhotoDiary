@@ -56,6 +56,8 @@ struct AddFromPhotosView: View {
     @State private var editorSettled = false
     @State private var showCamera = false
     @State private var showSystemPicker = false
+    /// 点了几次拍照、相册、展开收起，配触感用。
+    @State private var tileTaps = 0
 
     /// 拍照、相册没能接着写的原因：在原处说清楚，不静默消失、不进空编辑器。
     enum Failure: Identifiable {
@@ -135,7 +137,7 @@ struct AddFromPhotosView: View {
             }
             .background(Color.canvas)
             .containerBackground(Color.canvas, for: .navigation)
-            .overlay { if !loaded { ProgressView() } }
+            .overlay { if !loaded { InkSpinner(.large) } }
             .navigationTitle("从照片添加")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -200,6 +202,8 @@ struct AddFromPhotosView: View {
             }
             Button(String(localized: "好", bundle: .app, locale: .app), role: .cancel) {}
         }
+        .sensoryFeedback(.selection, trigger: tileTaps)
+        .sensoryFeedback(.error, trigger: failure) { _, new in new != nil }
         .task {
             await reload()
             loaded = true
@@ -208,12 +212,14 @@ struct AddFromPhotosView: View {
         .onChange(of: store.diaries.count) { rebuildSections() }
     }
 
-    private func startCamera() {
-        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-            showCamera = true
-        } else {
+    /// 没有相机时提示，返回 false。
+    @discardableResult private func startCamera() -> Bool {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
             failure = .noCamera
+            return false
         }
+        showCamera = true
+        return true
     }
 
     /// 长按“+”选了拍照、相册：表单升上来后直接接着打开（同时弹会被吞掉）。
@@ -246,9 +252,9 @@ struct AddFromPhotosView: View {
 
     @ViewBuilder private var emptyHint: some View {
         if filter == .unwritten {
-            EmptyHint(title: "最近的照片都写过了")
+            EmptyStamp(glyph: "checkmark", title: "最近的照片都写过了", stamped: true)
         } else {
-            EmptyHint(title: "照片库是空的")
+            EmptyStamp(glyph: "empty.photo", title: "照片库是空的")
         }
     }
 
@@ -339,15 +345,18 @@ struct AddFromPhotosView: View {
     private var quickActions: some View {
         HStack(spacing: 10) {
             actionTile(String(localized: "拍照", bundle: .app, locale: .app), image: "glyph.camera") {
-                startCamera()
+                // 没有相机时只有弹窗那一下 error，不叠两次。
+                if startCamera() { tileTaps += 1 }
             }
             actionTile(String(localized: "相册", bundle: .app, locale: .app), image: "glyph.album") {
                 showSystemPicker = true
+                tileTaps += 1
             }
             if !onlyLarge {
                 actionTile(expanded ? String(localized: "收起", bundle: .app, locale: .app) : String(localized: "展开", bundle: .app, locale: .app),
                            image: expanded ? "glyph.collapse" : "glyph.photos") {
                     withAnimation(.drawer) { detent = expanded ? Self.halfDetent : .large }
+                    tileTaps += 1
                 }
             }
         }

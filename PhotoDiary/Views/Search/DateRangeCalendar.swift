@@ -49,6 +49,7 @@ struct DateRangeCalendar: View {
                 ToolbarItem(placement: .principal) {
                     Text(title)
                         .font(.headline.monospacedDigit()).fontDesign(.rounded)
+                        .foregroundStyle(Color.ink)
                         .contentTransition(.numericText())
                         .animation(.snappy, value: title)
                 }

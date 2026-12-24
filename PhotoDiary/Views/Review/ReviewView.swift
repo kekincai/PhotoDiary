@@ -8,6 +8,7 @@ import Photos
 /// 回顾：参照照片 App 的精选集。那年今日、本周写作、一年回顾、还没写的照片、手记建议、标签。
 struct ReviewView: View {
     @Environment(Router.self) private var router
+    @Environment(DiaryStore.self) private var store
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -15,6 +16,10 @@ struct ReviewView: View {
             VStack(alignment: .leading, spacing: 32) {
                 SceneCard()
                     .id("review-top")
+                // 照片库读完一遍才下结论：第一次读取还没读到时不说没有。
+                if store.hasSynced, store.diaries.isEmpty {
+                    EmptyStamp(glyph: "review", title: "写下第一篇，这里就有东西可看了")
+                }
                 OnThisDaySection()
                 WeekSection()
                 YearsSection()
@@ -49,6 +54,7 @@ private struct OnThisDaySection: View {
 
     var body: some View {
         let memories = store.onThisDay
+        let index = memories.firstIndex { $0.id == page } ?? 0
         // 没有往年的今天：整节不出现，回顾直接从本周开始。
         if !memories.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
@@ -73,9 +79,11 @@ private struct OnThisDaySection: View {
                 .scrollPosition(id: $page)
                 .scrollIndicators(.hidden)
                 .scrollDisabled(memories.count < 2)
+                // 按第几张比，不按 id：第一次排好版时 page 从空变成第一张，不算翻页。
+                .sensoryFeedback(.selection, trigger: index)
 
                 if memories.count > 1 {
-                    PageDots(count: memories.count, index: memories.firstIndex { $0.id == page } ?? 0)
+                    PageDots(count: memories.count, index: index)
                 }
             }
         }
