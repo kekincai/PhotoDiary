@@ -196,7 +196,7 @@ struct PhotoDiaryApp: App {
     /// 进入后台时立即保存索引、重排晚间提醒，并向系统要一点时间保证做完。
     private func saveInBackground() {
         let task = BackgroundTask()
-        task.id = UIApplication.shared.beginBackgroundTask(withName: "保存索引") { task.end() }
+        task.id = UIApplication.shared.beginBackgroundTask(withName: "保存索引") { task.end() }  // lint:allow 给系统看的任务名，不是界面文字
         Task {
             await store.saveNow()
             if !LaunchOptions.isHostingUnitTests { await reminders.reschedule(store: store) }

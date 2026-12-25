@@ -69,7 +69,7 @@ nonisolated struct TagRailLayout: Equatable {
         return min(18 * scale(count), box.height / (CGFloat(max(columns[0].count, 1)) * Self.line), box.width / (CGFloat(columns.count) * 1.08))
     }
     /// 长音、省略号这些横着的，竖写时跟着转。
-    static func turns(_ letter: Character) -> Bool { "ー〜～…—".contains(letter) }
+    static func turns(_ letter: Character) -> Bool { "ー〜～…—".contains(letter) }  // lint:allow 竖排时要转向的符号，不是界面文字
 }
 
 // MARK: 画法

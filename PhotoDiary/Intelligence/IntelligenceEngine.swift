@@ -75,10 +75,10 @@ nonisolated struct FakeIntelligenceEngine: IntelligenceEngine {
     func interpret(_ query: String, context: SearchContext) async -> SearchIntent? {
         var intent = SearchIntent(keywords: [], tags: [], place: nil, from: nil, to: nil)
         for word in query.split(whereSeparator: \.isWhitespace).map(String.init) {
-            if word == "去年" {
+            if word == "去年" {  // lint:allow 测试用的假引擎
                 intent.from = "\(context.today.year - 1)-01-01"
                 intent.to = "\(context.today.year - 1)-12-31"
-            } else if word == "今年" {
+            } else if word == "今年" {  // lint:allow 测试用的假引擎
                 intent.from = "\(context.today.year)-01-01"
                 intent.to = "\(context.today.year)-12-31"
             } else if context.tags.contains(word) {
@@ -93,14 +93,14 @@ nonisolated struct FakeIntelligenceEngine: IntelligenceEngine {
     }
 
     func suggestTags(for text: String, existing: [String]) async -> [String] {
-        let known = ["散步", "旅行", "咖啡", "京都"]
+        let known = ["散步", "旅行", "咖啡", "京都"]  // lint:allow 测试用的假引擎
         let found = TagSuggestions.refine(known.filter { text.contains($0) }, text: text, existing: existing)
-        return found.isEmpty ? TagSuggestions.refine(["随笔"], text: text, existing: existing) : found
+        return found.isEmpty ? TagSuggestions.refine(["随笔"], text: text, existing: existing) : found  // lint:allow 测试用的假引擎
     }
 
     func weeklyReview(_ input: WeeklyReviewInput) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
-            continuation.yield("这一周写了 \(input.items.count) 篇。")
+            continuation.yield("这一周写了 \(input.items.count) 篇。")  // lint:allow 测试用的假引擎
             continuation.finish()
         }
     }

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # 约定检查：CLAUDE.md 里能机械检查的界面约束，加上 docs/architecture 里定下的“唯一出处”和依赖方向。
-# 只用 grep，一两秒跑完；不编译、不碰模拟器。有违反就列出来，退出码 1。
+# 只用 grep（文字表那一段是 Tools/lint-strings.py），一两秒跑完；不编译、不碰模拟器。有违反就列出来，退出码 1。
 #
 #   Tools/lint.sh
 #
@@ -102,6 +102,38 @@ for name in $(grep -rhoE '"-[A-Za-z]+"' PhotoDiaryUITests | tr -d '"' | sort -u)
         failed=1
     fi
 done
+
+# —— 工程设置 ——
+# 开发语言必须是 zh-Hans：源语言的文字编译后不单独成表，改成 en 的话中文界面里 SwiftUI 的文字会变成英文。
+if grep -hE 'DEVELOPMENT_LANGUAGE' project.yml PhotoDiary.xcodeproj/project.pbxproj | grep -qv 'zh-Hans' \
+        || ! grep -q 'DEVELOPMENT_LANGUAGE' project.yml; then
+    print -r -- "✘ DEVELOPMENT_LANGUAGE 必须是 zh-Hans（project.yml 和 pbxproj）"
+    failed=1
+fi
+
+# —— 图标 ——
+# 图标名字写错了不报错，界面上是一块空白：提到 glyph / bridged 的那些行里，名字都得是画出来的图标。
+# （名字经别的函数转一手的，比如键盘上方那一排的 key("hashtag", …)，这里查不到。）
+for name in $(grep -rnE '[Gg]lyph|bridged\(' --include='*.swift' $all \
+        | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' | grep -v 'lint:allow' \
+        | grep -oE '"(glyph\.)?[a-z][a-z0-9]*(\.[a-z0-9]+)*"' | tr -d '"' | sed 's/^glyph\.//' | sort -u); do
+    if [[ ! -d PhotoDiary/Assets.xcassets/Glyphs/glyph.$name.symbolset ]]; then
+        print -r -- "✘ 没有 glyph.$name 这个图标（Tools/Glyphs/make-glyphs.swift 里画了才有）"
+        grep -rnE "\"(glyph\.)?${name//./\\.}\"" --include='*.swift' $all | grep -E '[Gg]lyph|bridged\(' | cut -c1-160 | sed 's/^/    /'
+        failed=1
+    fi
+done
+# 三个目标的图标是同一个脚本写出来的三份，手改其中一份就对不上了。
+for copy in PhotoDiaryWatch PhotoDiaryWidgets; do
+    if ! diff -rq PhotoDiary/Assets.xcassets/Glyphs $copy/Assets.xcassets/Glyphs >/dev/null; then
+        print -r -- "✘ $copy 的图标和 App 的不一样：跑 Tools/Glyphs/generate.sh 重新写，别手改"
+        failed=1
+    fi
+done
+
+# —— 文字表 ——
+# 代码里的字都进了表、表里的词条都还有人用、英文日文都翻了：单独一个脚本（要解析 JSON）。
+python3 Tools/lint-strings.py || failed=1
 
 if (( failed )); then
     print "有违反约定的地方。确实要破例的，在那一行行尾写 // lint:allow <理由>。"

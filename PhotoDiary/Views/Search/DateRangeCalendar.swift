@@ -80,9 +80,9 @@ struct DateRangeCalendar: View {
     private var firstYear: Int { Calendar.diary.component(.year, from: store.calendarMonths.last ?? .now) }
 
     /// 睦月、如月……十二个月的和风月名。
-    private static let oldNames = ["睦月", "如月", "弥生", "卯月", "皐月", "水無月", "文月", "葉月", "長月", "神無月", "霜月", "師走"]
+    private static let oldNames = ["睦月", "如月", "弥生", "卯月", "皐月", "水無月", "文月", "葉月", "長月", "神無月", "霜月", "師走"]  // lint:allow 历注，各语言都用原字
     /// 六曜：旧历的月加日除以六的余数。
-    private static let rokuyo = ["大安", "赤口", "先勝", "友引", "先負", "仏滅"]
+    private static let rokuyo = ["大安", "赤口", "先勝", "友引", "先負", "仏滅"]  // lint:allow 历注，各语言都用原字
     private static let lunar = Calendar(identifier: .chinese)
     private static func rokuyo(_ date: Date) -> String {
         let c = lunar.dateComponents([.month, .day], from: date)
@@ -93,20 +93,20 @@ struct DateRangeCalendar: View {
         let f = DateFormatter()  // lint:allow 挂历上的日本年号，固定日文
         f.calendar = Calendar(identifier: .japanese)
         f.locale = Locale(identifier: "ja_JP")
-        f.dateFormat = "Gy年"
+        f.dateFormat = "Gy年"  // lint:allow 挂历上的日本年号，固定日文
         return f
     }()
     private static let saturday = Color(red: 0.22, green: 0.45, blue: 0.70)
 
     /// 干支：丙午。
     private static func zodiac(_ year: Int) -> String {
-        let stems = Array("甲乙丙丁戊己庚辛壬癸"), branches = Array("子丑寅卯辰巳午未申酉戌亥"), n = ((year - 4) % 60 + 60) % 60
+        let stems = Array("甲乙丙丁戊己庚辛壬癸"), branches = Array("子丑寅卯辰巳午未申酉戌亥"), n = ((year - 4) % 60 + 60) % 60  // lint:allow 历注，各语言都用原字
         return String([stems[n % 10], branches[n % 12]])
     }
 
     /// 二十四节气，从春分（太阳黄经 0°）起每 15° 一个。
-    private static let terms = ["春分", "清明", "穀雨", "立夏", "小満", "芒種", "夏至", "小暑", "大暑", "立秋", "処暑", "白露",
-                                "秋分", "寒露", "霜降", "立冬", "小雪", "大雪", "冬至", "小寒", "大寒", "立春", "雨水", "啓蟄"]
+    private static let terms = ["春分", "清明", "穀雨", "立夏", "小満", "芒種", "夏至", "小暑", "大暑", "立秋", "処暑", "白露",  // lint:allow 历注，各语言都用原字
+                                "秋分", "寒露", "霜降", "立冬", "小雪", "大雪", "冬至", "小寒", "大寒", "立春", "雨水", "啓蟄"]  // lint:allow 历注，各语言都用原字
     private static let tokyo: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current

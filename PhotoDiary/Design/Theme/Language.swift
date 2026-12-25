@@ -17,8 +17,8 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .system: String(localized: "跟随系统", bundle: .app, locale: .app)
-        case .chinese: "简体中文"
-        case .japanese: "日本語"
+        case .chinese: "简体中文"  // lint:allow 语言用它自己的名字，不翻译
+        case .japanese: "日本語"  // lint:allow 语言用它自己的名字，不翻译
         case .english: "English"
         }
     }

@@ -36,7 +36,7 @@ nonisolated struct PlaceStampLayout: Equatable {
     /// 不像明信片上那样只留第一个词：“San Luis Obispo County”剩一个“San”，认不出是哪里。
     @MainActor static func legend(_ name: String, year: String) -> String {
         let head = name.split(whereSeparator: { ",，、".contains($0) }).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? name
-        let town = name.dropFirst().firstIndex(where: { "市区县町村郡區縣".contains($0) }).map { String(name[...$0]) }
+        let town = name.dropFirst().firstIndex(where: { "市区县町村郡區縣".contains($0) }).map { String(name[...$0]) }  // lint:allow 切地名用的字，不是界面文字
         return [name, head, town].compactMap { $0 }.first { Postmark.fit($0, year: nil)?.text == $0 } ?? year
     }
 
