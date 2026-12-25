@@ -99,11 +99,17 @@ final class Router {
     var searchRequest: String?
 
     /// 有编辑器开着、里面写了还没保存的字（表单里的和“从照片添加”里推入的都算）。
-    /// 这时从外面来的链接不顶掉编辑器，等它关掉（保存或放弃）再打开。
+    /// 这时从外面来的（链接、晚间提醒）不顶掉编辑器，等它关掉（保存或放弃）再打开。
     var editorIsDirty = false {
-        didSet { if oldValue, !editorIsDirty { openDeferredLink() } }
+        didSet { if oldValue, !editorIsDirty { openWaiting() } }
     }
-    private var deferredLink: (link: DeepLink, latestPhoto: LatestPhoto?)?
+    /// 从外面来、要打开的东西：一个链接，或者一个现成的编辑器（晚间提醒，带着通知里回复的字）。
+    private enum Arrival {
+        case link(DeepLink, LatestPhoto?)
+        case editor(EditorRequest)
+    }
+    /// 等编辑器关掉再打开的那一个；等的时候又来了新的，只留最后来的。
+    private var waiting: Arrival?
     /// 没保存就被收起的编辑器留下的字（zoom 转场的下拉、捏合返回不经过“放弃这次修改？”）。
     /// 下次打开同一张照片的同一种编辑器时放回去；只在内存里。
     private var drafts: [String: String] = [:]
@@ -191,30 +197,16 @@ final class Router {
     /// 编辑器里有没保存的字时先记下，等编辑器关掉再打开（程序关掉编辑器不经过“放弃这次修改？”，字会丢）。
     func open(_ link: DeepLink, latestPhoto: LatestPhoto? = nil) {
         if editorIsDirty {
-            deferredLink = (link, latestPhoto)
+            waiting = .link(link, latestPhoto)
             return
         }
         // 照片库里一张照片都没有：“写最新一张”什么也不做，开着的东西也不动。
         if link == .writeLatest, latestPhoto == nil { return }
-        let hadSheet = showAddFromPhotos || showSettings || editor != nil
-        quickMenu.close()
-        PaperMenus.shared.dismiss()
-        showAddFromPhotos = false
-        showSettings = false
+        let hadSheet = closeSheets()
         switch link {
         case .writeLatest:
             guard let latestPhoto else { return }
-            let request = EditorRequest(assetID: latestPhoto.id, mode: latestPhoto.hasDiary ? .append : .new)
-            if !hadSheet {
-                editor = request
-            } else {
-                // 已经开着一个面板：等它收起再弹编辑器，同时换会被 SwiftUI 吞掉。
-                editor = nil
-                Task {
-                    try? await Task.sleep(for: .milliseconds(600))
-                    editor = request
-                }
-            }
+            present(EditorRequest(assetID: latestPhoto.id, mode: latestPhoto.hasDiary ? .append : .new), afterSheet: hadSheet)
         case .camera:
             // 和长按“+”里的“拍照”同一条路：选图页升上来后直接进相机。没有相机就停在选图页。
             editor = nil
@@ -251,13 +243,49 @@ final class Router {
         }
     }
 
-    private func openDeferredLink() {
-        guard let deferred = deferredLink else { return }
-        deferredLink = nil
+    /// 从外面来的一个现成的编辑器（晚间提醒：点了通知，或者在通知里回了一句）。和链接是同一套规矩：
+    /// 编辑器里有没保存的字就等它关掉，请求（连同带来的字）留着不丢；别的面板先收起。
+    func open(_ request: EditorRequest) {
+        if editorIsDirty {
+            waiting = .editor(request)
+            return
+        }
+        present(request, afterSheet: closeSheets())
+    }
+
+    /// 收起开着的面板和浮层（编辑器留给调用的地方换）。返回原来有没有面板开着。
+    private func closeSheets() -> Bool {
+        let hadSheet = showAddFromPhotos || showSettings || editor != nil
+        quickMenu.close()
+        PaperMenus.shared.dismiss()
+        showAddFromPhotos = false
+        showSettings = false
+        return hadSheet
+    }
+
+    private func present(_ request: EditorRequest, afterSheet: Bool) {
+        guard afterSheet else {
+            editor = request
+            return
+        }
+        // 已经开着一个面板：等它收起再弹编辑器，同时换会被 SwiftUI 吞掉。
+        editor = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            editor = request
+        }
+    }
+
+    private func openWaiting() {
+        guard let arrival = waiting else { return }
+        waiting = nil
         Task {
             // 编辑器正在收起：等它收完再开别的面板，同时换会被 SwiftUI 吞掉。
             try? await Task.sleep(for: .milliseconds(600))
-            open(deferred.link, latestPhoto: deferred.latestPhoto)
+            switch arrival {
+            case .link(let link, let latestPhoto): open(link, latestPhoto: latestPhoto)
+            case .editor(let request): open(request)
+            }
         }
     }
 

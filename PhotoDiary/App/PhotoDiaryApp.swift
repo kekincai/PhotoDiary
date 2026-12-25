@@ -208,16 +208,9 @@ struct PhotoDiaryApp: App {
         guard let response = reminders.pending, store.hasLoaded else { return }
         reminders.pending = nil
         Task {
-            // 正在写的编辑器不顶掉，免得丢字（表单里的，和“从照片添加”里推入的）。
-            guard router.editor == nil, !router.editorIsDirty,
-                  let request = await reminders.editorRequest(for: response, store: store) else { return }
-            // 别的面板开着时先收起，编辑器才弹得出来。
-            if router.showSettings || router.showAddFromPhotos {
-                router.showSettings = false
-                router.showAddFromPhotos = false
-                try? await Task.sleep(for: .milliseconds(600))
-            }
-            router.editor = request
+            // 和链接走同一个入口：编辑器里有没保存的字就等它关掉再开，通知里回的那句跟着请求一起等。
+            guard let request = await reminders.editorRequest(for: response, store: store) else { return }
+            router.open(request)
         }
     }
 }

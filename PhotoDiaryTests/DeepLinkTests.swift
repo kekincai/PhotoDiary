@@ -148,6 +148,57 @@ struct DeepLinkRoutingTests {
         #expect(await eventually(timeout: .seconds(3)) { router.editor?.assetID == "P/L0/001" })
     }
 
+    /// 晚间提醒带来的编辑器（可能带着通知里回的那句）走同一个入口：没有别的东西开着就直接弹；
+    /// 设置之类的面板开着，先收起再弹。
+    @Test func reminderEditorOpensLikeALink() async {
+        let router = Router()
+        let reply = EditorRequest(assetID: "P/L0/001", mode: .new, seed: "回的那句")
+        router.open(reply)
+        #expect(router.editor == reply)
+
+        let behindSettings = Router()
+        behindSettings.showSettings = true
+        behindSettings.open(reply)
+        #expect(!behindSettings.showSettings && behindSettings.editor == nil)
+        #expect(await eventually(timeout: .seconds(3)) { behindSettings.editor == reply })
+
+        // 开着但没写字的编辑器：和链接一样直接换掉，没有字可丢。
+        let clean = Router()
+        clean.editor = EditorRequest(assetID: "x", mode: .append)
+        clean.open(reply)
+        #expect(await eventually(timeout: .seconds(3)) { clean.editor == reply })
+    }
+
+    /// 编辑器里有没保存的字：提醒不顶掉它，也不丢——等编辑器关掉再弹出来，回的那句还在。
+    @Test func reminderEditorWaitsWhileEditorHasUnsavedText() async {
+        let router = Router()
+        let editing = EditorRequest(assetID: "x", mode: .append)
+        router.editor = editing
+        router.editorIsDirty = true
+        let reply = EditorRequest(assetID: "P/L0/001", mode: .new, seed: "回的那句")
+        router.open(reply)
+        #expect(router.editor == editing)
+
+        router.editor = nil
+        router.editorIsDirty = false
+        #expect(await eventually(timeout: .seconds(3)) { router.editor == reply })
+        #expect(router.editor?.seed == "回的那句")
+    }
+
+    /// 等着的只有一个：提醒之后又来了链接，编辑器关掉后去的是后来的那个。
+    @Test func latestArrivalWinsWhileWaiting() async {
+        let router = Router()
+        router.editor = EditorRequest(assetID: "x", mode: .append)
+        router.editorIsDirty = true
+        router.open(EditorRequest(assetID: "P/L0/001", mode: .new, seed: "回的那句"))
+        router.open(.entry("A/L0/001"))
+
+        router.editor = nil
+        router.editorIsDirty = false
+        #expect(await eventually(timeout: .seconds(3)) { router.journalPath == [.entry("A/L0/001")] })
+        #expect(router.editor == nil)
+    }
+
     /// 没保存就被手势收起的编辑器：字留成草稿，再打开同一张照片的同一种编辑器时放回去，只放一次。
     @Test func draftsAreKeptPerPhotoAndMode() {
         let router = Router()
