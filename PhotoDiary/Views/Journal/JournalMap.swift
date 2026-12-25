@@ -33,6 +33,8 @@ struct JournalMap<More: View>: View {
         DiaryMap(eye: eye, bottom: insets.bottom + (places.isEmpty ? 0 : stripBottom(collapsed: router.tabBarCollapsed) + tickets.cell.height),
                  touches: MapTouches(hit: { hit($0, pins) }, press: { pressed = $0 }, tap: { id in pins.first { $0.id == id }.map { tap($0, places) } }))
             .ignoresSafeArea()
+            // 一处都没有时地图退到后面，小票和那句话读得清；地图照样能拖。
+            .overlay { if places.isEmpty, store.hasLoaded { Color.canvas.opacity(0.8).ignoresSafeArea().allowsHitTesting(false) } }
             .overlay {
                 // 票叠在地图上面，触摸让给地图：从票上也能开始拖。
                 MapPins(eye: eye, pins: pins, pressed: pressed, namespace: namespace) { tap($0, places) }
@@ -101,15 +103,7 @@ struct JournalMap<More: View>: View {
     }
 
     private var empty: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image("glyph.place").accessibilityHidden(true)
-            Text("写过说明的照片里，还没有带位置的")
-                .multilineTextAlignment(.center)
-        }
-        .font(.footnote)
-        .padding(.horizontal, Metrics.page).padding(.vertical, 12)
-        .paperChip(radius: 6, framed: true)
-        .padding(.horizontal, Metrics.page)
+        EmptyStamp(glyph: "place", title: "写过说明的照片里，还没有带位置的").allowsHitTesting(false)
     }
 
     @ViewBuilder private func ticket(_ places: [MapPlace], _ located: [DiaryEntry]) -> some View {

@@ -60,6 +60,16 @@ struct Postmark: View {
     static let diameter: CGFloat = 54
     static let tilt: Angle = .degrees(-12)
 
+    /// 邮戳的墨只有这一份，不用朱红：压在照片上的看照片亮不亮，压在邮票上的看票面是不是夜里，落在纸上的跟纸上的字一个颜色。
+    enum Ink {
+        /// 照片上：亮的地方用墨，暗的地方用白。
+        static func onPhoto(bright: Bool) -> Color { bright ? Color.navy.opacity(0.72) : Color.white.opacity(0.9) }
+        /// 邮票上：夜里的票面是深的，换成月白。
+        static func onStamp(night: Bool) -> Color { (night ? Color(red: 0.86, green: 0.91, blue: 0.95) : Color.navy).opacity(0.68) }
+        /// 纸上：`ink` 是这张纸上的字色（深色下纸是暗的，字是浅的）。
+        static func onPaper(_ ink: Color) -> Color { ink.opacity(0.72) }
+    }
+
     var body: some View {
         Canvas { context, canvas in
             // 按 54 见方的尺寸画，整个放大：字和线还是矢量，不糊。

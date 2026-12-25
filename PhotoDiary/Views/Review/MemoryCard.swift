@@ -132,15 +132,15 @@ struct MemoryCard<Photo: View>: View {
 
     /// 压在照片上的看照片亮不亮，压在邮票上的看票面是不是夜里。
     private func ink(_ layout: MemoryCardLayout, night: Bool) -> some View {
-        let dark = Color.navy, side = layout.mark.width * 1.1
+        let side = layout.mark.width * 1.1
         let stamp = Rectangle()
             .frame(width: MemoryCardLayout.stamp.width * layout.scale, height: MemoryCardLayout.stamp.height * layout.scale)
             .rotationEffect(PostageStamp.tilt)
             .offset(x: layout.stampCenter.x - layout.markCenter.x, y: layout.stampCenter.y - layout.markCenter.y)
         return ZStack {
-            bright ? dark.opacity(0.78) : Color.white.opacity(0.94)
+            Postmark.Ink.onPhoto(bright: bright)
             stamp.blendMode(.destinationOut)
-            (night ? Color(red: 0.86, green: 0.91, blue: 0.95) : dark).opacity(0.62).mask { stamp }
+            Postmark.Ink.onStamp(night: night).mask { stamp }
         }
         .compositingGroup()
         .frame(width: side, height: side)

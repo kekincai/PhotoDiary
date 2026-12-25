@@ -179,14 +179,14 @@ struct PlaceStamp: View {
         .accessibilityLabel(Text("\(name)，\(count) 篇"))
     }
 
-    /// 纸上是浅墨；压在照片上的那一角看照片亮不亮：亮的用墨，暗的用白，和明信片上的戳一样。
+    /// 纸上是纸上的墨；压在照片上的那一角看照片亮不亮（`Postmark.Ink`）。
     private func mark(_ layout: PlaceStampLayout, ink: Color) -> some View {
         let onPhoto: Color = switch picture {
-        case .photo(let image): Postmark.isBright(image, in: layout.markOnPicture) ? Color.navy.opacity(0.72) : .white.opacity(0.9)
-        case .loading, .missing: ink.opacity(0.62)
+        case .photo(let image): Postmark.Ink.onPhoto(bright: Postmark.isBright(image, in: layout.markOnPicture))
+        case .loading, .missing: Postmark.Ink.onPaper(ink)
         }
         return ZStack(alignment: .topLeading) {
-            ink.opacity(0.62)
+            Postmark.Ink.onPaper(ink)
             // 照片那一块换一种墨：先挖掉再填。
             Group { Color.black.blendMode(.destinationOut); onPhoto }
                 .frame(width: layout.picture.width, height: layout.picture.height)

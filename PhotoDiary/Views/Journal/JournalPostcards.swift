@@ -347,8 +347,8 @@ struct ReplyCard<Photo: View>: View {
     /// 戳在纸上和在票上是两种墨：深色下纸是暗的，票还是白的。
     private func mark(ink: Color) -> some View {
         ZStack(alignment: .topLeading) {
-            ink.opacity(0.78)
-            Group { Color.black.blendMode(.destinationOut); Color.navy.opacity(0.8) }
+            Postmark.Ink.onPaper(ink)
+            Group { Color.black.blendMode(.destinationOut); Postmark.Ink.onStamp(night: false) }
                 .frame(width: layout.stamp.width, height: layout.stamp.height)
                 .offset(x: layout.stamp.minX, y: layout.stamp.minY)
         }

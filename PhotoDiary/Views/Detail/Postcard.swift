@@ -223,7 +223,7 @@ private struct TitleSlip: View {
     }
 }
 
-/// 邮戳的颜色：压在票上的是墨；压在照片上的看照片，亮的地方用墨，暗的地方用白。不用朱红。
+/// 邮戳的颜色（`Postmark.Ink`）：照片上的一种，压到邮票上的那一角换一种。
 private struct PostmarkInk: ViewModifier {
     let night: Bool
     let bright: Bool
@@ -232,14 +232,14 @@ private struct PostmarkInk: ViewModifier {
     func body(content: Content) -> some View {
         let side = Postmark.diameter * layout.scale * 1.1
         ZStack {
-            bright ? Color.navy.opacity(0.72) : Color.white.opacity(0.9)
+            Postmark.Ink.onPhoto(bright: bright)
             Rectangle()
                 .fill(.black)
                 .frame(width: PostageStamp.size.width * layout.scale, height: PostageStamp.size.height * layout.scale)
                 .rotationEffect(PostageStamp.tilt)
                 .offset(x: layout.stampCenter.x - layout.markCenter.x, y: layout.stampCenter.y - layout.markCenter.y)
                 .blendMode(.destinationOut)
-            (night ? Color(red: 0.86, green: 0.91, blue: 0.95) : Color.navy).opacity(0.68)
+            Postmark.Ink.onStamp(night: night)
                 .mask {
                     Rectangle()
                         .frame(width: PostageStamp.size.width * layout.scale, height: PostageStamp.size.height * layout.scale)
