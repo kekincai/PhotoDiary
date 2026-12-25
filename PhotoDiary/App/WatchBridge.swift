@@ -140,8 +140,10 @@ final class WatchBridge: NSObject {
         return data
     }
 
-    private func buildSnapshot(store: DiaryStore) async -> WatchSnapshot {
-        let today = DayStamp.today
+    func buildSnapshot(store: DiaryStore) async -> WatchSnapshot {
+        // App 可能是昨天进的后台、过了零点被表叫醒：先让 Store 按今天重算，日期和那年今日、本周才是同一天的。
+        store.refreshDay()
+        let today = store.today
         let recent = Array(store.diaries.prefix(WatchSnapshot.maxEntries))
         let memories = Array(store.onThisDay.prefix(WatchSnapshot.maxOnThisDay))
         // 往后几天的那年今日：表上过了零点、iPhone 没来得及发新快照时用。

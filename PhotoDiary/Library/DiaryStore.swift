@@ -151,6 +151,9 @@ final class DiaryStore {
     private var removedIDs = Set<String>()
     private var dirtyPlaces: [String: (name: String, timeZone: String?, postal: String?)] = [:]
     private var tokenDirty = false
+    /// 换了界面语言、旧地名已经从内存里清掉，还没从库里清掉：值是新的语言。库里清掉了（persist）才把它记成“地名的语言”——
+    /// 先记语言的话，没写进去就被结束，下次启动库里还是旧语言的地名，却不会再重查了。
+    private var placesClearedFor: String?
     /// 最近一次保存写了多少行（测试用来确认只写了变化的行；日志在 IndexDatabase.apply 里）。
     private(set) var lastSaveStats: IndexDatabase.Stats?
 
@@ -160,7 +163,14 @@ final class DiaryStore {
         derivedDay = DayStamp(dependencies.now())
     }
 
-    private var today: DayStamp { DayStamp(deps.now()) }
+    /// 今天是哪一天。
+    var today: DayStamp { DayStamp(deps.now()) }
+
+    /// 过了零点：那年今日、本周这些派生数据按新的一天重算。回前台时调用；在后台被叫醒、要拿派生数据出快照之前也调用，
+    /// 不然快照是新的日期配昨天的那年今日。
+    func refreshDay() {
+        if today != derivedDay { rebuildDerived() }
+    }
 
     var isLimited: Bool { authorization == .limited }
 
@@ -219,7 +229,7 @@ final class DiaryStore {
     }
 
     func refreshAuthorization() {
-        if today != derivedDay { rebuildDerived() }
+        refreshDay()
         let status = library.authorizationStatus()
         guard status != authorization else { return }
         Log.app.notice("照片权限变为 \(status.rawValue, privacy: .public)")
@@ -739,7 +749,8 @@ final class DiaryStore {
     /// 地名跟着界面语言：语言和查地名时用的不一样时，丢掉旧地名，按新语言重新查（时区不变）。
     func placeLanguageChanged() {
         let language = deps.placeLanguage()
-        let stored = deps.defaults.string(forKey: Self.placeLanguageKey)
+        // 正在换的那种语言算数：换到一半又换回去，也要重查。
+        let stored = placesClearedFor ?? deps.defaults.string(forKey: Self.placeLanguageKey)
         guard stored != language else { return }
         // 还没记过语言（第一次查、或旧版本查到一半）：已有的地名就是按现在的语言查的，记下来，不重查。
         guard let stored else {
@@ -756,18 +767,22 @@ final class DiaryStore {
         placeTask = nil
         placeCache.removeAll()
         placeFailures.removeAll()
+        // 库里的也要清：没重查到的地方（断网、查到一半被结束）不能留着旧语言的名字，下次启动会被当成现成的补回去。
+        dirtyPlaces.removeAll()
+        placesClearedFor = language
         var copy = entries
         for id in copy.keys { copy[id]?.placeName = nil }
         entries = copy
+        scheduleSave()
         resolvePlaces()
     }
 
     private func resolvePlaces() {
         guard placeTask == nil else { return }
         let generation = placeGeneration
-        // 先记下这一轮按哪种语言查：中途被结束，下次启动只补查缺的。
+        // 先记下这一轮按哪种语言查：中途被结束，下次启动只补查缺的。换语言的那一轮等旧地名从库里清掉了再记（见 persist）。
         let language = deps.placeLanguage()
-        deps.defaults.set(language, forKey: Self.placeLanguageKey)
+        if placesClearedFor == nil { deps.defaults.set(language, forKey: Self.placeLanguageKey) }
         placeTask = Task {
             // 一次列出还缺地名的坐标；同一坐标只查一次。
             var pending: [String: CLLocationCoordinate2D] = [:]
@@ -947,15 +962,37 @@ final class DiaryStore {
         await persist()
     }
 
-    /// 只把上次保存以来变化的行写进数据库。
+    /// 正在写库的那一批。
+    private var writing: Task<Void, Never>?
+
+    /// 只把上次保存以来变化的行写进数据库。一次只写一批：上一批还在写，就等它写完再取这一批的变化。
+    /// 两批交错的话，后一批取变化时前一批的结果还没回来——换语言后“清掉旧地名”会被带两次，第二次把第一次刚写进去的新地名删掉。
     private func persist() async {
+        while let writing { await writing.value }
         guard let database, hasPendingChanges else { return }
+        // 写库的那一段不跟着调用方取消：防抖的保存被新的一次顶掉时，已经开始写的要写完。
+        let batch = Task {
+            await write(to: database)
+            writing = nil
+        }
+        writing = batch
+        await batch.value
+    }
+
+    private func write(to database: IndexDatabase) async {
         var changes = IndexDatabase.Changes(changeToken: changeToken, tokenAccess: tokenAccess?.rawValue, places: dirtyPlaces)
         changes.upserts = dirtyIDs.compactMap { entries[$0] }
         changes.deletions = removedIDs
+        let cleared = placesClearedFor
+        changes.clearsPlaces = cleared != nil
         clearDirty()
         do {
             lastSaveStats = try await database.apply(changes)
+            // 旧语言的地名确实不在库里了，这时才记下新语言。写的时候又换了语言的话留着，下一次保存再清一遍。
+            if let cleared, placesClearedFor == cleared {
+                placesClearedFor = nil
+                deps.defaults.set(cleared, forKey: Self.placeLanguageKey)
+            }
         } catch {
             Log.index.error("保存索引失败，下次再试：\(error, privacy: .public)")
             // 没写进去的变化放回去（期间又有新变化的以新的为准）。
@@ -967,7 +1004,7 @@ final class DiaryStore {
     }
 
     private var hasPendingChanges: Bool {
-        !dirtyIDs.isEmpty || !removedIDs.isEmpty || !dirtyPlaces.isEmpty || tokenDirty
+        !dirtyIDs.isEmpty || !removedIDs.isEmpty || !dirtyPlaces.isEmpty || tokenDirty || placesClearedFor != nil
     }
 
     private func clearDirty() {

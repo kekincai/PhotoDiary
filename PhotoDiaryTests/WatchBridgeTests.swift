@@ -27,6 +27,26 @@ struct WatchBridgeTests {
         #expect(store.entry("p")?.tags == ["散步"])
     }
 
+    /// App 昨天进的后台，过了零点被表叫醒要快照：日期是新的一天，那年今日也按新的一天算，不是昨天留下的那几篇。
+    @Test func snapshotAfterMidnightUsesTheNewDay() async {
+        let library = FakeLibrary()
+        library.seed("去年今天", caption: "去年 10 月 31 日", date: date(2025, 10, 31))
+        library.seed("去年明天", caption: "去年 11 月 1 日", date: date(2025, 11, 1))
+        let clock = TestClock(date(2026, 10, 31))
+        let store = await startedStore(library, clock: clock)
+        #expect(store.onThisDay.map(\.id) == ["去年今天"])
+        var snapshot = await bridge.buildSnapshot(store: store)
+        #expect(snapshot.today == DayStamp(date(2026, 10, 31)))
+        #expect(snapshot.onThisDay == ["去年今天"])
+        #expect(snapshot.ahead.first?.ids == ["去年明天"], "明天的那年今日该预先带上")
+
+        clock.now = date(2026, 11, 1)
+        snapshot = await bridge.buildSnapshot(store: store)
+        #expect(snapshot.today == DayStamp(date(2026, 11, 1)))
+        #expect(snapshot.onThisDay == ["去年明天"], "过了零点还是昨天的那年今日")
+        #expect(store.onThisDay.map(\.id) == ["去年明天"])
+    }
+
     @Test func appendFromWatchKeepsEarlierText() async throws {
         let library = FakeLibrary()
         library.seed("p", caption: "原来的\n— 2026.10.01", date: date(2026, 10, 1))

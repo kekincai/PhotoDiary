@@ -136,6 +136,8 @@ actor IndexDatabase {
         var changeToken: Data?
         var tokenAccess: Int?
         var places: [String: (name: String, timeZone: String?, postal: String?)] = [:]
+        /// 换了界面语言：地名表里不在 `places` 里的行都删掉，旧语言的地名一个不留。
+        var clearsPlaces = false
     }
 
     struct Stats: Sendable, Equatable {
@@ -285,6 +287,12 @@ actor IndexDatabase {
             modelContext.insert(SyncRecord(changeToken: changes.changeToken, access: changes.tokenAccess))
         }
 
+        if changes.clearsPlaces {
+            // 这次要写的留着（下面原地改），别的删掉。
+            for record in try modelContext.fetch(FetchDescriptor<PlaceRecord>()) where changes.places[record.key] == nil {
+                modelContext.delete(record)
+            }
+        }
         if !changes.places.isEmpty {
             var byKey: [String: PlaceRecord] = [:]
             for chunk in Self.chunks(Array(changes.places.keys)) {

@@ -245,6 +245,102 @@ struct IndexPersistenceTests {
         store.placeLanguageChanged()
         #expect(await eventually { store.entry("a")?.placeName == "Yokohama" })
         #expect(places.languages == ["zh-Hans", "en"])
+        // 旧地名从库里清掉以后才记下新语言。
+        #expect(await eventually { defaults.string(forKey: DiaryStore.placeLanguageKey) == "en" })
+    }
+
+    /// 换了语言，有的地方这次没查到（断网）：库里不留旧语言的名字，下次启动按新语言补查，不拿旧名字补回去。
+    @Test func placesNotFoundAfterLanguageChangeDoNotComeBackInTheOldLanguage() async throws {
+        let dir = temporaryDirectory()
+        let defaults = isolatedDefaults()
+        let library = FakeLibrary()
+        library.seed("a", caption: "港口", date: date(2026, 10, 1), latitude: 35.44, longitude: 139.64)
+        library.seed("b", caption: "寺", date: date(2026, 10, 2), latitude: 35.01, longitude: 135.77)
+        do {
+            let places = FakePlaceNamer()
+            places.set("横滨", timeZone: "Asia/Tokyo", latitude: 35.44, longitude: 139.64)
+            places.set("京都", timeZone: "Asia/Tokyo", latitude: 35.01, longitude: 135.77)
+            let first = await startedStore(library, places: places, directory: dir, defaults: defaults)
+            #expect(await eventually { first.diaries.allSatisfy { $0.placeName != nil } })
+            await first.saveNow()
+        }
+        do {
+            // 换成英语：只查到横滨，京都没查到。
+            let partial = FakePlaceNamer()
+            partial.set("Yokohama", timeZone: "Asia/Tokyo", latitude: 35.44, longitude: 139.64)
+            let second = await startedStore(library, places: partial, directory: dir, defaults: defaults, language: "en")
+            #expect(await eventually { second.entry("a")?.placeName == "Yokohama" && partial.lookups == 2 })
+            #expect(second.entry("b")?.placeName == nil)
+            // 没查到的那一篇，拍摄地的时区还在（日期不能跟着变）。
+            #expect(second.entry("b")?.timeZoneID == "Asia/Tokyo")
+            await second.saveNow()
+            #expect(defaults.string(forKey: DiaryStore.placeLanguageKey) == "en")
+        }
+        #expect(Array(await loadIndex(dir).places.names.values) == ["Yokohama"], "库里还留着旧语言的地名")
+        let online = FakePlaceNamer()
+        online.set("Yokohama", timeZone: "Asia/Tokyo", latitude: 35.44, longitude: 139.64)
+        online.set("Kyoto", timeZone: "Asia/Tokyo", latitude: 35.01, longitude: 135.77)
+        let third = await startedStore(library, places: online, directory: dir, defaults: defaults, language: "en")
+        #expect(await eventually { third.entry("b")?.placeName == "Kyoto" })
+        #expect(third.entry("a")?.placeName == "Yokohama")
+        #expect(online.lookups == 1, "已经按英语查到的不用再查")
+    }
+
+    /// 换了语言、还没重查完 App 就被结束：下次启动接着按新语言查，哪一篇都不会显示旧语言的地名。
+    @Test func interruptedLanguageChangeNeverShowsOldNames() async throws {
+        let dir = temporaryDirectory()
+        let defaults = isolatedDefaults()
+        let library = FakeLibrary()
+        library.seed("a", caption: "港口", date: date(2026, 10, 1), latitude: 35.44, longitude: 139.64)
+        library.seed("b", caption: "寺", date: date(2026, 10, 2), latitude: 35.01, longitude: 135.77)
+        do {
+            let places = FakePlaceNamer()
+            places.set("横滨", latitude: 35.44, longitude: 139.64)
+            places.set("京都", latitude: 35.01, longitude: 135.77)
+            let first = await startedStore(library, places: places, directory: dir, defaults: defaults)
+            #expect(await eventually { first.diaries.allSatisfy { $0.placeName != nil } })
+            await first.saveNow()
+        }
+        do {
+            // 查得慢，也还没轮到保存。
+            let slow = FakePlaceNamer()
+            slow.delay = .seconds(30)
+            let second = makeStore(library: library, places: slow, directory: dir, defaults: defaults, saveDelay: .seconds(60), language: "en")
+            await second.start()
+            #expect(second.diaries.allSatisfy { $0.placeName == nil })
+            // 到这里“结束” App：一个都还没查回来，清掉旧地名这件事也还没写进库。
+        }
+        let english = FakePlaceNamer()
+        english.set("Yokohama", latitude: 35.44, longitude: 139.64)
+        english.set("Kyoto", latitude: 35.01, longitude: 135.77)
+        let third = await startedStore(library, places: english, directory: dir, defaults: defaults, language: "en")
+        #expect(!third.diaries.contains { ["横滨", "京都"].contains($0.placeName ?? "") }, "启动时拿旧语言的地名补回去了")
+        #expect(await eventually { third.entry("a")?.placeName == "Yokohama" && third.entry("b")?.placeName == "Kyoto" })
+    }
+
+    /// 换语言后新地名刚查到，两次保存撞在一起（进后台的立即保存撞上防抖的那一次）：一次只写一批，
+    /// 后一次不会再带一遍“清掉旧地名”，把前一次刚写进去的新地名删掉。
+    @Test func savesThatOverlapAfterLanguageChangeKeepTheNewNames() async throws {
+        let dir = temporaryDirectory()
+        let defaults = isolatedDefaults()
+        let library = FakeLibrary()
+        library.seed("a", caption: "港口", date: date(2026, 10, 1), latitude: 35.44, longitude: 139.64)
+        do {
+            let places = FakePlaceNamer()
+            places.set("横滨", latitude: 35.44, longitude: 139.64)
+            let first = await startedStore(library, places: places, directory: dir, defaults: defaults)
+            #expect(await eventually { first.entry("a")?.placeName == "横滨" })
+            await first.saveNow()
+        }
+        let english = FakePlaceNamer()
+        english.set("Yokohama", latitude: 35.44, longitude: 139.64)
+        let second = makeStore(library: library, places: english, directory: dir, defaults: defaults, saveDelay: .seconds(60), language: "en")
+        await second.start()
+        #expect(await eventually { second.entry("a")?.placeName == "Yokohama" })
+        async let one: Void = second.saveNow()
+        async let two: Void = second.saveNow()
+        _ = await (one, two)
+        #expect(Array(await loadIndex(dir).places.names.values) == ["Yokohama"], "后一次保存把刚写进去的新地名清掉了")
         #expect(defaults.string(forKey: DiaryStore.placeLanguageKey) == "en")
     }
 
