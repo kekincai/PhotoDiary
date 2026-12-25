@@ -21,12 +21,12 @@ struct PhotoDiaryApp: App {
 
     init() {
         // 界面测试每次都从默认设置开始（系统语言由测试指定）：上一个测试改过、中途失败没改回来的设置不留下来。
-        if Self.isUITesting {
+        if LaunchOptions.current.isUITesting {
             for key in [AppLanguage.storageKey, Intelligence.storageKey] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
-        if Self.isHostingUnitTests {
+        if LaunchOptions.isHostingUnitTests {
             // 单元测试不看模拟器的系统语言和设置：一律简体中文、一周从周一开始。
             AppLanguage.apply(.chinese, persist: false)
             Calendar.diaryFirstWeekday = 2
@@ -43,21 +43,16 @@ struct PhotoDiaryApp: App {
         // 点通知启动 App 时，系统在 didFinishLaunching 返回前就要找到通知的代理。
         ReminderScheduler.shared.activate()
         let store = DiaryStore()
-        if !Self.isHostingUnitTests {
+        if !LaunchOptions.isHostingUnitTests {
             // 第一帧还没画就开始读索引。
             store.prepare()
             // 表在后台唤醒 App 时不连场景，界面的 .task 不会跑：这里就要设好 WCSession 的代理，表上的口述才收得到。
             WatchBridge.shared.start(store: store)
         }
-        if Self.isUITesting { UIView.setAnimationsEnabled(false) }
+        if LaunchOptions.current.isUITesting { UIView.setAnimationsEnabled(false) }
         _store = State(initialValue: store)
     }
 
-    static let isHostingUnitTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-    /// 界面测试启动时传 -uiTesting：关掉动画。系统菜单打开后一直等不到“动画结束”，每一步都要白等 60 秒。
-    static let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
-    /// 设置里的“重建索引”平时不出现，界面测试加这个参数把它叫出来。
-    static let showsRebuildForUITests = isUITesting && ProcessInfo.processInfo.arguments.contains("-showRebuildIndex")
     private static var openedTestingLink = false
 
     var body: some Scene {
@@ -98,20 +93,20 @@ struct PhotoDiaryApp: App {
                 }
                 // 系统的地区、一周从哪天开始改了：日历和本周跟着换。
                 .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification).receive(on: RunLoop.main)) { _ in
-                    guard !Self.isHostingUnitTests, Calendar.diaryFirstWeekday != Calendar.systemFirstWeekday else { return }
+                    guard !LaunchOptions.isHostingUnitTests, Calendar.diaryFirstWeekday != Calendar.systemFirstWeekday else { return }
                     Calendar.diaryFirstWeekday = Calendar.systemFirstWeekday
                     store.weekStartChanged()
                     WatchBridge.shared.scheduleSync()
                 }
                 .task {
                     // 作为单元测试宿主启动时不读照片库：测试用自己的假照片库，不能改到模拟器里的照片。
-                    guard !Self.isHostingUnitTests else { return }
+                    guard !LaunchOptions.isHostingUnitTests else { return }
                     WidgetBridge.shared.start(store: store)
                     updateHomeScreenShortcuts()
                     await store.start()
                     // 每次打开都重排：往后几天的通用提醒换成按今天实际情况算的。
                     await reminders.reschedule(store: store)
-                    if Self.isUITesting { await reminders.simulateReplyForUITests(store: store) }
+                    if LaunchOptions.current.isUITesting { await reminders.simulateReplyForUITests(store: store) }
                 }
                 // 点开了晚间提醒：索引读好后打开那张照片的编辑器。
                 .onChange(of: reminders.pending, initial: true) { openPendingReminder() }
@@ -145,7 +140,7 @@ struct PhotoDiaryApp: App {
                 .onChange(of: store.diaries) {
                     WatchBridge.shared.scheduleSync()
                     // 今天写了日记，今晚就不用提醒了。
-                    if !Self.isHostingUnitTests { reminders.rescheduleSoon(store: store) }
+                    if !LaunchOptions.isHostingUnitTests { reminders.rescheduleSoon(store: store) }
                     WidgetBridge.shared.scheduleUpdate()
                 }
                 .onChange(of: store.hasLoaded) {
@@ -160,7 +155,7 @@ struct PhotoDiaryApp: App {
     }
 
     private func openPendingLink() {
-        guard store.canRead, !Self.isHostingUnitTests, let link = DeepLinkInbox.shared.take() else { return }
+        guard store.canRead, !LaunchOptions.isHostingUnitTests, let link = DeepLinkInbox.shared.take() else { return }
         Log.app.info("打开链接 \(link.kind, privacy: .public)")
         guard link == .writeLatest else { router.open(link); return }
         // 最新一张照片在后台查，不在主线程上碰照片库。
@@ -177,16 +172,15 @@ struct PhotoDiaryApp: App {
     /// 桌面长按图标的快捷操作：读好数据后、退到后台时、换界面语言后重设。
     private func updateHomeScreenShortcuts() {
         // 没授权、还没读好时也照样列出（点了先放进 DeepLinkInbox），只是没有“那年今日”。
-        guard !Self.isHostingUnitTests else { return }
+        guard !LaunchOptions.isHostingUnitTests else { return }
         HomeScreenShortcuts.update(yearsAgo: store.onThisDay.first.map { DayStamp.today.year - $0.day.year })
     }
 
     /// 界面测试用 -openURL photodiary://… 启动，当作系统送来的链接（XCUITest 点不了小组件）。
     private func openTestingLink() {
-        guard Self.isUITesting, !Self.openedTestingLink else { return }
+        guard LaunchOptions.current.isUITesting, !Self.openedTestingLink else { return }
         Self.openedTestingLink = true
-        guard let string = UserDefaults.standard.string(forKey: "openURL"),
-              let url = URL(string: string), let link = DeepLink(url: url) else { return }
+        guard let link = LaunchOptions.testingLink else { return }
         DeepLinkInbox.shared.open(link)
     }
 
@@ -205,7 +199,7 @@ struct PhotoDiaryApp: App {
         task.id = UIApplication.shared.beginBackgroundTask(withName: "保存索引") { task.end() }
         Task {
             await store.saveNow()
-            if !Self.isHostingUnitTests { await reminders.reschedule(store: store) }
+            if !LaunchOptions.isHostingUnitTests { await reminders.reschedule(store: store) }
             task.end()
         }
     }

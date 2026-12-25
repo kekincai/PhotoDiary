@@ -32,11 +32,10 @@ final class Intelligence {
 
     /// 界面测试：传 -fakeIntelligence 用固定规则的假模型；没传就当机器不支持，测试结果不受 Mac 是否开了 Apple Intelligence 影响。
     static func forLaunch() -> Intelligence {
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-fakeIntelligence") {
+        if LaunchOptions.current.fakesIntelligence {
             return Intelligence(engine: FakeIntelligenceEngine(), forcedAvailable: true)
         }
-        if PhotoDiaryApp.isUITesting || PhotoDiaryApp.isHostingUnitTests {
+        if LaunchOptions.current.isUITesting || LaunchOptions.isHostingUnitTests {
             return Intelligence(forcedAvailable: false)
         }
         return Intelligence()

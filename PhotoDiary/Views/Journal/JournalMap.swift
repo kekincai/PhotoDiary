@@ -23,7 +23,7 @@ struct JournalMap<More: View>: View {
     /// 选过地方、从“在地图上看”来的：镜头归用户，日记再读进来也不自己框。
     @State private var framed = false
     /// 上次开场时的镜头：日记还没读进来时先照着它画海陆。
-    @AppStorage("mapHome") private var lastHome = ""
+    @AppStorage(JournalMode.mapHomeKey) private var lastHome = ""
     /// 点了几次票，配触感用。
     @State private var taps = 0
 

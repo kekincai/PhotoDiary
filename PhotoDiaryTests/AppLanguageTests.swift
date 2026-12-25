@@ -31,4 +31,24 @@ struct AppLanguageTests {
             #expect(String(localized: "在地图上看", bundle: .app, locale: .app) == map)
         }
     }
+
+    /// 按语言找文字包：有翻译的语言各有一包，包里查得到那种语言的字；没有的语言是 nil，调用方自己退回主包。
+    @Test func languageBundleHoldsThatLanguage() {
+        #expect(Bundle.language("en")?.localizedString(forKey: "设置", value: nil, table: nil) == "Settings")
+        #expect(Bundle.language("ja")?.localizedString(forKey: "设置", value: nil, table: nil) == "設定")
+        #expect(Bundle.language("fr") == nil)
+        #expect(Bundle.language("") == nil)
+    }
+
+    /// 界面的 locale：语言是选的那种，地区跟系统；系统没有地区时只有语言。
+    @Test func interfaceLocaleKeepsTheSystemRegion() {
+        #expect(Locale.interface("en", region: "JP").identifier == "en_JP")
+        #expect(Locale.interface("zh-Hans", region: "CN").language.languageCode == .chinese)
+        #expect(Locale.interface("zh-Hans", region: "CN").region?.identifier == "CN")
+        #expect(Locale.interface("ja", region: nil).identifier == "ja")
+        for language in [AppLanguage.chinese, .japanese, .english] {
+            #expect(language.locale == Locale.interface(language.rawValue))
+            #expect(language.locale.region == Locale.current.region)
+        }
+    }
 }

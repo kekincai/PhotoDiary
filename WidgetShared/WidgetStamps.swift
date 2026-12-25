@@ -20,10 +20,9 @@ struct TabbedStamp: Shape {
     nonisolated func path(in rect: CGRect) -> Path {
         let length = vertical ? rect.width : rect.height
         // 孔距和四边一样；两头正好是半个孔距，不和边上的孔咬在一起。
-        let count = max(2, Int((length / (radius * 3.2)).rounded())), pitch = length / CGFloat(count), r = radius * 0.72
+        let r = radius * 0.72
         var holes = Path()
-        for i in 0..<count {
-            let along = pitch * (CGFloat(i) + 0.5)
+        for along in Perforation.centres(along: length, radius: radius) {
             let c = vertical ? CGPoint(x: rect.minX + along, y: rect.minY + gutter) : CGPoint(x: rect.minX + gutter, y: rect.minY + along)
             holes.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
         }

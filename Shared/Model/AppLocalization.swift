@@ -9,8 +9,20 @@ import Foundation
 
 extension Bundle {
     nonisolated(unsafe) static var app: Bundle = .main
+
+    /// 某种界面语言的文字包（主包里的 .lproj）；主包里没有这种语言时是 nil。按语言找文字包只在这里。
+    nonisolated static func language(_ code: String) -> Bundle? {
+        // 空名字会匹配到随便哪一个 .lproj。
+        guard !code.isEmpty else { return nil }
+        return Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:))
+    }
 }
 
 extension Locale {
     nonisolated(unsafe) static var app: Locale = .autoupdatingCurrent
+
+    /// 界面语言配系统的地区：文字和复数规则跟语言，日期格式、星期起始这些跟地区习惯。
+    nonisolated static func interface(_ code: String, region: String? = Locale.current.region?.identifier) -> Locale {
+        Locale(identifier: region.map { "\(code)_\($0)" } ?? code)
+    }
 }

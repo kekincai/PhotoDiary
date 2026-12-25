@@ -243,23 +243,21 @@ nonisolated struct TicketShape: Shape {
     func path(in rect: CGRect) -> Path {
         var holes = Path()
         func row(_ length: CGFloat, radius: CGFloat, pitch: CGFloat, skip: ClosedRange<CGFloat>? = nil, _ point: (CGFloat) -> CGPoint) {
-            let count = max(2, Int((length / (radius * pitch)).rounded()))
-            for i in 0..<count {
-                let at = length * (CGFloat(i) + 0.5) / CGFloat(count)
+            for at in Perforation.centres(along: length, radius: radius, spacing: pitch) {
                 if let skip, skip.contains(at) { continue }
                 let c = point(at)
                 holes.addEllipse(in: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
             }
         }
         for (y, outer) in [(rect.minY, first), (rect.maxY, last)] {
-            row(rect.width, radius: outer ? Self.tooth : Self.hole, pitch: outer ? 3.2 : 4.2) { CGPoint(x: rect.minX + $0, y: y) }
+            row(rect.width, radius: outer ? Self.tooth : Self.hole, pitch: outer ? Perforation.edge : Perforation.inner) { CGPoint(x: rect.minX + $0, y: y) }
         }
         let clear = Self.punch + Self.tooth + 0.5
-        row(rect.height, radius: Self.tooth, pitch: 3.2) { CGPoint(x: rect.minX, y: rect.minY + $0) }
-        row(rect.height, radius: Self.tooth, pitch: 3.2, skip: punched ? (rect.height / 2 - clear)...(rect.height / 2 + clear) : nil) {
+        row(rect.height, radius: Self.tooth, pitch: Perforation.edge) { CGPoint(x: rect.minX, y: rect.minY + $0) }
+        row(rect.height, radius: Self.tooth, pitch: Perforation.edge, skip: punched ? (rect.height / 2 - clear)...(rect.height / 2 + clear) : nil) {
             CGPoint(x: rect.maxX, y: rect.minY + $0)
         }
-        row(rect.height, radius: Self.hole, pitch: 4.2) { CGPoint(x: rect.minX + stub, y: rect.minY + $0) }
+        row(rect.height, radius: Self.hole, pitch: Perforation.inner) { CGPoint(x: rect.minX + stub, y: rect.minY + $0) }
         if punched {
             holes.addEllipse(in: CGRect(x: rect.maxX - Self.punch, y: rect.midY - Self.punch, width: Self.punch * 2, height: Self.punch * 2))
         }

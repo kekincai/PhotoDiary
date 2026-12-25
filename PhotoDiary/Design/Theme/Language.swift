@@ -40,11 +40,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 
     /// 界面语言 + 系统的地区（日期格式、星期起始等跟随地区习惯）。
-    var locale: Locale {
-        let code = resolved.rawValue
-        guard let region = Locale.current.region?.identifier else { return Locale(identifier: code) }
-        return Locale(identifier: "\(code)_\(region)")
-    }
+    var locale: Locale { .interface(resolved.rawValue) }
 
     static var stored: AppLanguage {
         UserDefaults.standard.string(forKey: storageKey).flatMap(AppLanguage.init(rawValue:)) ?? .system
@@ -65,7 +61,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             }
         }
         current = choice.resolved
-        bundle = Bundle.main.path(forResource: current.rawValue, ofType: "lproj").flatMap(Bundle.init(path:))
+        bundle = .language(current.rawValue)
         DiaryDates.locale = current.locale
         // 代码里的 String(localized:) 用这两个（见 AppLocalization.swift）。
         Bundle.app = bundle ?? .main

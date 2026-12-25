@@ -286,7 +286,7 @@ struct SettingsViewsTests {
         #expect(await eventually { store.indexDoubtful }, "增量读取出错了，没有记下来")
         store.rebuildIndex()
         #expect(!store.indexDoubtful, "重建之后还留着")
-        #expect(PhotoDiaryApp.showsRebuildForUITests == false)
+        #expect(LaunchOptions.current.showsRebuildIndex == false)
     }
 
     /// 照片权限变了，已经有索引：全量读取，同时列出“重建索引”。

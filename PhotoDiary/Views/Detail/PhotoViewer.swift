@@ -107,7 +107,7 @@ final class FullPhoto {
     }
 
     /// 界面测试用 `-failFirstFullPhoto`：第一次打开大图读不出来，点一下重试就好。
-    private static var failsNextLoad = ProcessInfo.processInfo.arguments.contains("-failFirstFullPhoto")
+    private static var failsNextLoad = LaunchOptions.current.failsFirstFullPhoto
 }
 
 private struct ZoomableImage: UIViewRepresentable {

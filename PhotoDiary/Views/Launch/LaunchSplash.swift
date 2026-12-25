@@ -12,10 +12,10 @@ struct LaunchSplash: View {
     let onFinish: () -> Void
     static private(set) var finished = false
     /// `-holdSplash`：开屏多停 6 s，截图用。
-    private static let holds = ProcessInfo.processInfo.arguments.contains("-holdSplash")
+    private static let holds = LaunchOptions.current.holdsSplash
 
     /// 开屏一开始是否整屏盖住、底下先不挂界面。界面测试直接跳过开屏，不盖。
-    static var coversAtStart: Bool { holds || !PhotoDiaryApp.isUITesting }
+    static var coversAtStart: Bool { holds || !LaunchOptions.current.isUITesting }
 
     /// 第一帧至少停这么久再走，免得印一闪就没。
     static let minimumStay: Duration = .milliseconds(280)
@@ -66,7 +66,7 @@ struct LaunchSplash: View {
 
     private func leave() async {
         leaving = true
-        if PhotoDiaryApp.isUITesting && !Self.holds {
+        if LaunchOptions.current.isUITesting && !Self.holds {
             onUncover()
             finish(fade: 0.12)
             return

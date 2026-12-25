@@ -332,7 +332,7 @@ struct SearchView: View {
             let explicit = dateRange
             let extra = store.search(combined).filter { e in explicit.map { $0.contains(e.sortDate) } ?? true }
             let seen = Set(out.map(\.id))
-            out = (out + extra.filter { !seen.contains($0.id) }).sorted { $0.sortDate > $1.sortDate }
+            out = (out + extra.filter { !seen.contains($0.id) }).sorted(by: DiaryEntry.newestFirst)
         }
         if range == .onThisDay {
             let ids = Set(store.onThisDay.map(\.id))

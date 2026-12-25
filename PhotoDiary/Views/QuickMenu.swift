@@ -1,5 +1,4 @@
 import SwiftUI
-import Photos
 import UIKit
 
 /// 长按底栏按钮弹出的浮层：背景模糊变暗，按住的按钮原地变成 ✕，上方升起一列票，票根上是图标或照片。
@@ -85,25 +84,13 @@ final class QuickMenu {
     func prepare(_ kind: Kind) {
         guard kind == .add, fetch == nil else { return }
         fetch = Task {
-            let photos = await Task.detached(priority: .userInitiated) { Self.fetchRecent(limit: 30) }.value
+            let photos = await Task.detached(priority: .userInitiated) {
+                AssetImages.recentAssets(limit: 30).map { RecentPhoto(id: $0.id, date: $0.date) }
+            }.value
             recent = photos
             AssetImages.shared.warm(ids: photos.prefix(6).map(\.id))
             fetch = nil
         }
-    }
-
-    nonisolated private static func fetchRecent(limit: Int) -> [RecentPhoto] {
-        // 没授权时取照片会让系统自己弹出授权框。
-        guard PhotoAccess.canRead else { return [] }
-        let options = PHFetchOptions()
-        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        options.includeAssetSourceTypes = LibraryScanner.sourceTypes
-        options.fetchLimit = limit
-        var out: [RecentPhoto] = []
-        PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
-            out.append(RecentPhoto(id: asset.localIdentifier, date: asset.creationDate))
-        }
-        return out
     }
 }
 
@@ -262,7 +249,7 @@ struct QuickMenuOverlay: View {
                 return Item(id: "photo:\(photo.id)", title: photo.date.map(Self.when) ?? "", photo: photo.id,
                             date: photo.date, accessibilityLabel: label)
             }
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            if router.hasCamera {
                 out.append(Item(id: "camera", title: String(localized: "拍照", bundle: .app, locale: .app), symbol: "glyph.camera"))
             } else {
                 out.append(Item(id: "album", title: String(localized: "相册", bundle: .app, locale: .app), symbol: "glyph.album"))

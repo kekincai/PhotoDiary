@@ -45,7 +45,7 @@ final class DiaryStore {
     private(set) var indexDoubtful = false
 
     /// 所有带说明的照片，按 localIdentifier 索引。
-    private(set) var entries: [String: DiaryEntry] = [:] {
+    private var entries: [String: DiaryEntry] = [:] {
         didSet {
             trackChanges(from: oldValue)
             rebuildDerived()
@@ -542,13 +542,7 @@ final class DiaryStore {
         for entry in entries.values {
             if hidden(entry.caption) { hiddenIDs.insert(entry.id) } else { visible.append(entry) }
         }
-        // 先按照片日期（拍摄地的日历日）再按时刻倒序，同一刻按 id：月份分组要求同一个月的连在一起
-        // （按时刻排，东京凌晨的照片会排到本地前一天深夜的照片后面，月份就断开了）。
-        visible.sort { a, b in
-            if a.day != b.day { return a.day > b.day }
-            if a.sortDate != b.sortDate { return a.sortDate > b.sortDate }
-            return a.id < b.id
-        }
+        visible.sort(by: DiaryEntry.newestFirst)
 
         var counts: [String: Int] = [:]
         var byTag: [String: [DiaryEntry]] = [:]

@@ -70,6 +70,16 @@ check "新写还是追加由 DiaryStore.writeMode(for:) 定" 'entry\([^)]*\) == 
     -- '^PhotoDiary/Library/DiaryStore\.swift:'
 check "日志里公开的只能是种类、数量、错误：地址、说明、标签、搜索词不标 .public" \
     'Log\.[a-z]+\.[a-z]+\(.*\\\(([^)]*(absoluteString|\.url|caption|query|keyword)[^)]*|tag|name|text), privacy: \.public' $all
+check "持久化的键写成挨着类型的常量，不写字面量" '@(AppStorage|SceneStorage)\("' $all
+check "按语言找文字包走 Bundle.language(_:)" 'ofType: "lproj"' $all \
+    -- '^Shared/Model/AppLocalization\.swift:'
+check "一排孔的匀法走 Perforation.centres" 'length / \(radius \*' $all \
+    -- '^Shared/Design/StampEdge\.swift:'
+check "要按月分组的列表用 DiaryEntry.newestFirst 排" 'sorted \{ \$0\.sortDate > \$1\.sortDate \}' PhotoDiary/Views/Search PhotoDiary/Library/DiaryStore.swift
+check "有没有相机问 Router.hasCamera" 'isSourceTypeAvailable' $all \
+    -- '^PhotoDiary/App/HomeScreenShortcuts\.swift:'
+check "启动参数只在 LaunchOptions 里读" 'ProcessInfo\.processInfo\.(arguments|environment)' $all \
+    -- '^PhotoDiary/App/LaunchOptions\.swift:'
 check "日志走 Log，不用 print / NSLog" '(^|[^A-Za-z.])print\(|NSLog\(' $all
 check "Logger 只在 Log.swift 里建（手表自己一个）" '(^|[^A-Za-z])Logger\(' $all \
     -- '^(PhotoDiary/App/Log|PhotoDiaryWatch/WatchStore)\.swift:'
@@ -79,6 +89,16 @@ check "Shared、WidgetShared 不认识 App 里的类型" \
     '(^|[^A-Za-z.])(AppLanguage|BrandColor|DiaryStore|Router|WatchBridge|WidgetBridge|AssetImages|PhotoDiaryApp)([^A-Za-z]|$)' Shared WidgetShared
 check "SealKit 只用 CoreGraphics / CoreText / Foundation" '^import (SwiftUI|UIKit|WatchKit|Photos)' SealKit
 check "Library、Intelligence 不碰 SwiftUI" '^import SwiftUI' PhotoDiary/Library PhotoDiary/Intelligence
+
+# —— 和界面测试的约定 ——
+# 界面测试传的每个启动参数，App 里都得有人认：改了名字、删了读它的代码，测试会悄悄变成没在测那个情形。
+for name in $(grep -rhoE '"-[A-Za-z]+"' PhotoDiaryUITests | tr -d '"' | sort -u); do
+    [[ $name == -Apple* ]] && continue
+    if ! grep -rqE "\"-?${name#-}\"" PhotoDiary --include='*.swift'; then
+        print -r -- "✘ 界面测试传了 $name，App 里没有人读它"
+        failed=1
+    fi
+done
 
 if (( failed )); then
     print "有违反约定的地方。确实要破例的，在那一行行尾写 // lint:allow <理由>。"

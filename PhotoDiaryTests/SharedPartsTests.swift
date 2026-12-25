@@ -189,3 +189,55 @@ struct SharedPartsTests {
         }
     }
 }
+
+/// 一排孔怎么匀开：票边、票和票之间、附票和票根的孔都按这一条算。
+@MainActor
+struct PerforationTests {
+    /// 孔距约是半径的 3.2 倍，凑成整数个；两头各留半个孔距，所以头尾对称、中间等距。
+    @Test func holesAreEvenAndKeepHalfAPitchAtBothEnds() {
+        let holes = Perforation.centres(along: 100, radius: 4)
+        #expect(holes.count == 8)
+        #expect(abs(holes[0] - 6.25) < 0.001 && abs(holes[7] - 93.75) < 0.001)
+        for (a, b) in zip(holes, holes.dropFirst()) { #expect(abs(b - a - 12.5) < 0.001) }
+        for length in [37.0, 64, 211.5, 390] {
+            let row = Perforation.centres(along: length, radius: 2.4)
+            let pitch = length / CGFloat(row.count)
+            #expect(abs(row[0] - pitch / 2) < 0.001 && abs(length - row[row.count - 1] - pitch / 2) < 0.001, "\(length)")
+            #expect(abs(pitch - 2.4 * Perforation.edge) < 2.4 * Perforation.edge / 2, "孔距离 3.2 倍半径太远：\(length)")
+        }
+    }
+
+    /// 再短的边也有两个孔；纸中间的小孔排得稀一点。
+    @Test func shortEdgesStillHaveTwoHolesAndInnerHolesAreSparser() {
+        #expect(Perforation.centres(along: 5, radius: 4) == [1.25, 3.75])
+        #expect(Perforation.centres(along: 0, radius: 4).count == 2)
+        #expect(Perforation.centres(along: 100, radius: 1.3, spacing: Perforation.inner).count == 18)
+        #expect(Perforation.centres(along: 100, radius: 1.3, spacing: Perforation.edge).count == 24)
+    }
+
+    /// 票边照着它咬：孔心那里没有纸，两孔之间和四个角上有纸。
+    @Test func stampEdgeBitesAtTheCentres() {
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 60), path = StampEdge(radius: 4).path(in: rect)
+        for at in Perforation.centres(along: 100, radius: 4) {
+            #expect(!path.contains(CGPoint(x: at, y: 1)) && !path.contains(CGPoint(x: at, y: 59)), "上下边 \(at) 处没咬掉")
+        }
+        for at in Perforation.centres(along: 60, radius: 4) {
+            #expect(!path.contains(CGPoint(x: 1, y: at)) && !path.contains(CGPoint(x: 99, y: at)), "左右边 \(at) 处没咬掉")
+        }
+        #expect(path.contains(CGPoint(x: 12.5, y: 1)), "两孔之间该有纸")
+        for corner in [CGPoint(x: 0.5, y: 0.5), CGPoint(x: 99.5, y: 0.5), CGPoint(x: 0.5, y: 59.5), CGPoint(x: 99.5, y: 59.5)] {
+            #expect(path.contains(corner), "角上该有纸")
+        }
+    }
+
+    /// 附票那排孔和票边的孔数一样、位置对齐（小组件的那年今日）。
+    @Test func tabRowLinesUpWithTheEdge() {
+        let rect = CGRect(x: 0, y: 0, width: 158, height: 158), stamp = TabbedStamp(gutter: 77)
+        let path = stamp.path(in: rect)
+        for at in Perforation.centres(along: 158, radius: stamp.radius) {
+            #expect(!path.contains(CGPoint(x: 77, y: at)), "附票的孔不在 \(at)")
+            #expect(!path.contains(CGPoint(x: 0.5, y: at)), "票边的孔不在 \(at)")
+        }
+        #expect(path.contains(CGPoint(x: 77, y: 158.0 / 21)), "两孔之间该有纸")
+    }
+}

@@ -49,10 +49,10 @@ enum Opening {
     static var finished = false
 
     /// `-playOpening`：强制放全片，测试和截图用。
-    private static let forced = ProcessInfo.processInfo.arguments.contains("-playOpening")
+    private static let forced = LaunchOptions.current.playsOpening
     /// 不算真实启动，不读也不写记录：界面测试、强制放、单元测试的宿主，还有截原来那个开屏用的 `-holdSplash`。
-    private static let isRealLaunch = !PhotoDiaryApp.isUITesting && !forced && !PhotoDiaryApp.isHostingUnitTests
-        && !ProcessInfo.processInfo.arguments.contains("-holdSplash")
+    private static let isRealLaunch = !LaunchOptions.current.isUITesting && !forced && !LaunchOptions.isHostingUnitTests
+        && !LaunchOptions.current.holdsSplash
 
     /// 只在第一次用到时算一次：算完才记下这次启动。
     static let isDueNow: Bool = {
@@ -65,7 +65,7 @@ enum Opening {
         return isDue(lastMajor: defaults.object(forKey: storageKey) == nil ? nil : defaults.integer(forKey: storageKey),
                      version: currentVersion,
                      reduceMotion: UIAccessibility.isReduceMotionEnabled,
-                     isUITesting: PhotoDiaryApp.isUITesting,
+                     isUITesting: LaunchOptions.current.isUITesting,
                      forced: forced)
         #endif
     }()

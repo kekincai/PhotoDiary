@@ -236,7 +236,7 @@ struct AddFromPhotosView: View {
 
     /// 没有相机时提示，返回 false。
     @discardableResult private func startCamera() -> Bool {
-        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+        guard router.hasCamera else {
             failure = .noCamera
             return false
         }

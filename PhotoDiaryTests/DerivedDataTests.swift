@@ -57,6 +57,30 @@ struct DerivedDataTests {
         #expect(store.diaries.map(\.id) == ["十一月", "东边凌晨", "深夜", "十月"])
     }
 
+    /// 列表的顺序只有一条：先照片日期，再时刻，同一刻按 id。搜索把两路结果并起来以后也按这条重排，月份不会被拆成两段。
+    @Test func newestFirstPutsTheDayBeforeTheMoment() {
+        func entry(_ id: String, _ utc: (Int, Int, Int, Int, Int), zone: String?) -> DiaryEntry {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = TimeZone(identifier: "UTC")!
+            let moment = cal.date(from: DateComponents(year: utc.0, month: utc.1, day: utc.2, hour: utc.3, minute: utc.4))!
+            return DiaryEntry(id: id, caption: id, keywords: [], creationDate: moment, latitude: nil, longitude: nil, mediaKind: .photo,
+                              isCloudShared: false, pixelWidth: 4, pixelHeight: 3, timeZoneID: zone)
+        }
+        // 东京 12 月 1 日 00:30、洛杉矶 11 月 30 日中午、东京 12 月 1 日中午：按时刻排是 c、b、a，十二月被十一月隔开。
+        let a = entry("a", (2026, 11, 30, 15, 30), zone: "Asia/Tokyo")
+        let b = entry("b", (2026, 11, 30, 20, 0), zone: "America/Los_Angeles")
+        let c = entry("c", (2026, 12, 1, 3, 0), zone: "Asia/Tokyo")
+        let months: [Int] = [a, b, c].map { $0.day.month }
+        #expect(months == [12, 11, 12])
+        #expect([a, b, c].sorted { $0.sortDate > $1.sortDate }.map(\.id) == ["c", "b", "a"])
+        for shuffled in [[a, b, c], [c, b, a], [b, c, a]] {
+            #expect(shuffled.sorted(by: DiaryEntry.newestFirst).map(\.id) == ["c", "a", "b"])
+        }
+        // 同一天同一刻按 id，自己不排在自己前面。
+        let twin = entry("0", (2026, 12, 1, 3, 0), zone: "Asia/Tokyo")
+        #expect(DiaryEntry.newestFirst(twin, c) && !DiaryEntry.newestFirst(c, twin) && !DiaryEntry.newestFirst(c, c))
+    }
+
     @Test func calendarAlwaysIncludesThisMonth() async {
         clock.now = date(2026, 12, 3)
         let store = await store()

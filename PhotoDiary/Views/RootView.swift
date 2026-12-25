@@ -75,7 +75,7 @@ private struct MainTabs: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @SceneStorage("journalMode") private var mode: JournalMode = .list
+    @SceneStorage(JournalMode.storageKey) private var mode: JournalMode = .list
     @Namespace private var zoom
     /// 状态栏多高：日记页的内容从它下沿排起，不给导航栏留空。
     @State private var statusBar: CGFloat = 0

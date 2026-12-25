@@ -67,7 +67,7 @@ nonisolated struct PhotoKitLibrary: PhotoLibraryClient {
 
     func write(_ captions: [String: String?]) async throws {
         // 界面测试用：模拟写入失败，看编辑器能不能恢复原样并提示。
-        if ProcessInfo.processInfo.arguments.contains("-failCaptionWrites") { throw CocoaError(.fileWriteNoPermission) }
+        if LaunchOptions.current.failsCaptionWrites { throw CocoaError(.fileWriteNoPermission) }
         try await LibraryScanner.write(captions)
     }
 

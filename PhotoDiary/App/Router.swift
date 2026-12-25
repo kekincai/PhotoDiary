@@ -91,8 +91,8 @@ final class Router {
     var addFromPhotosStart: AddFromPhotosStart?
 
     enum AddFromPhotosStart { case camera, album }
-    /// 设备有没有相机（Mac、部分 iPad 和模拟器没有）。测试里改它。
-    var hasCamera = UIImagePickerController.isSourceTypeAvailable(.camera)
+    /// 设备有没有相机（Mac、部分 iPad 和模拟器没有）。界面上问“能不能拍照”都问这里；测试里改它。
+    var hasCamera = HomeScreenShortcuts.deviceHasCamera
     var showSettings = false
     var editor: EditorRequest?
     /// 快捷指令带来的搜索文字，搜索页接过去后清空。

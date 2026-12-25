@@ -16,7 +16,7 @@ struct OpeningFilm: View {
     let onFinish: () -> Void
 
     /// 和 `-holdSplash` 一起用：最后一帧多停 6 s，截图和界面测试用。
-    private static let hold: Duration = ProcessInfo.processInfo.arguments.contains("-holdSplash") ? .seconds(6) : .zero
+    private static let hold: Duration = LaunchOptions.current.holdsSplash ? .seconds(6) : .zero
     /// 这么久还没有第一帧就不放了。
     static let loadLimit: Duration = .seconds(1.5)
     /// 最后十来帧是定住的：从这时起挂底下的界面，主线程忙一下看不出来。

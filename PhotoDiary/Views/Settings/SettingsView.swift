@@ -219,7 +219,7 @@ struct SettingsView: View {
                 SettingsRow(title: Text("导出诊断日志"), value: logCount.map { Text("\($0) 条").font(.formNumber) }, symbol: "glyph.share")
             }
             .buttonStyle(.formRow)
-            if store.indexDoubtful || PhotoDiaryApp.showsRebuildForUITests {
+            if store.indexDoubtful || LaunchOptions.current.showsRebuildIndex {
                 Button {
                     confirmRebuild = true
                 } label: {

@@ -60,8 +60,7 @@ enum HomeScreenShortcut: String, CaseIterable {
 
     private static func text(_ key: String.LocalizationValue, in language: AppLanguage) -> String {
         let resolved = language.resolved
-        let bundle = Bundle.main.path(forResource: resolved.rawValue, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
-        return String(localized: key, bundle: bundle, locale: resolved.locale)
+        return String(localized: key, bundle: .language(resolved.rawValue) ?? .main, locale: resolved.locale)
     }
 
     /// 自己画的那套图标的单色模板图，由 Tools/Glyphs/generate.sh 导出（快捷操作不收自定义符号）。名字写错的话系统画一块空白。
@@ -98,6 +97,7 @@ enum HomeScreenShortcuts {
             .map { Item(shortcut: $0, title: $0.title(in: language), subtitle: $0.subtitle(yearsAgo: yearsAgo, in: language)) }
     }
 
+    /// 这台设备有没有相机。问系统只在这里；界面上的判断走 `Router.hasCamera`。
     static var deviceHasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     /// 按现在的状态重设桌面快捷操作。`yearsAgo`：那年今日最近的一篇是几年前，没有是 nil。
@@ -152,9 +152,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 
     /// 界面测试用 -homeScreenShortcut search 启动，当作从桌面长按图标点了这一项（SpringBoard 上找不到图标时的退路）。
     private static var testingShortcutItem: UIApplicationShortcutItem? {
-        guard PhotoDiaryApp.isUITesting,
-              let name = UserDefaults.standard.string(forKey: "homeScreenShortcut"),
-              let shortcut = HomeScreenShortcut(rawValue: name) else { return nil }
+        guard let name = LaunchOptions.testingShortcut, let shortcut = HomeScreenShortcut(rawValue: name) else { return nil }
         return UIApplicationShortcutItem(type: shortcut.type, localizedTitle: shortcut.rawValue)
     }
 }

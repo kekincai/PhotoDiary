@@ -5,6 +5,12 @@ import PhotosUI
 enum JournalMode: String, CaseIterable, Identifiable {
     case list, calendar, media, map
     var id: String { rawValue }
+
+    /// 上次停在哪种视图，按场景记。
+    static let storageKey = "journalMode"
+    /// 地图上次开场的镜头。
+    static let mapHomeKey = "mapHome"
+
     var title: String {
         switch self {
         case .list: String(localized: "列表", bundle: .app, locale: .app)

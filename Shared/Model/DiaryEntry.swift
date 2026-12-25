@@ -128,6 +128,15 @@ nonisolated struct DiaryEntry: Identifiable, Hashable, Sendable {
 
     var sortDate: Date { creationDate ?? displayDate }
 
+    /// 列表的顺序，新的在前：先按照片日期（拍摄地的日历日）再按时刻，同一刻按 id。
+    /// 按月分组要求同一个月的连在一起；只按时刻排，东京凌晨的照片会排到本地前一天深夜的照片后面，月份就断开了。
+    /// 凡是要按月分组的列表都用这一条排。
+    static func newestFirst(_ a: DiaryEntry, _ b: DiaryEntry) -> Bool {
+        if a.day != b.day { return a.day > b.day }
+        if a.sortDate != b.sortDate { return a.sortDate > b.sortDate }
+        return a.id < b.id
+    }
+
     var coordinate: CLLocationCoordinate2D? {
         guard let latitude, let longitude else { return nil }
         return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
