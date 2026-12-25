@@ -28,7 +28,8 @@ PHPhotoLibrary（照片说明是唯一正本）
       └ PhotoLibraryClient（可换成假照片库）
           └ DiaryStore（@Observable：entries → rebuildDerived → diaries / months / onThisDay / week…）
               ├ IndexDatabase（可重建的索引，只写脏行）
-              ├ PlaceNamer（地名、时区、邮编）
+              ├ PlaceResolver（地名、时区、邮编：缓存、排队补查、换语言重查、等写库的变化；条目经 PlaceHost 写回 DiaryStore）
+              │   └ PlaceNaming（PlaceNamer 真去查，可换成假的）
               ├ 界面：@Environment(DiaryStore.self)；取图走 AssetImages.shared
               ├ WatchBridge → WatchSnapshot → WatchStore（表上用同一套 CaptionFormat 重新解析）
               └ WidgetBridge → WidgetSnapshot → App Group 里的 json 和 jpg → 小组件

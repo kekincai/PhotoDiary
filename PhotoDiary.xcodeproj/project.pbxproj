@@ -129,6 +129,7 @@
 		72510A040C6969B4E8ECF2DC /* IndexDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F1BEAD628F0752376CC2819 /* IndexDatabase.swift */; };
 		740DB7806141AE1666BE88AB /* StampEdge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2E5315439F694BFE896F0C /* StampEdge.swift */; };
 		7622967DD8DBB1D601CAD3A2 /* CoastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBB0C03A459A78D054CC3DF1 /* CoastView.swift */; };
+		776F7218AACDA86EEE81417B /* PlaceResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41B5D439EE8268BE66DC5B24 /* PlaceResolver.swift */; };
 		77A8E024EFFE2FBE8F3A91B2 /* TagsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 521DEBEADDA2BB9672301AD5 /* TagsView.swift */; };
 		7834BD203672B972A68FCA70 /* ReviewViewsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C506DB614E8330F58FBD5C97 /* ReviewViewsTests.swift */; };
 		7894E14AF086E6914D2EEB66 /* MonthSpread.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C971D50F57DA928314C5455 /* MonthSpread.swift */; };
@@ -460,6 +461,7 @@
 		3F5E4F85765B748ADDEFB14E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		402F693C2297E02B450E13A0 /* JournalLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalLayoutTests.swift; sourceTree = "<group>"; };
 		41AB3A57BAE1CC4340BD6B1D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		41B5D439EE8268BE66DC5B24 /* PlaceResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceResolver.swift; sourceTree = "<group>"; };
 		42108EFF2BA086AE31997163 /* PermissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionView.swift; sourceTree = "<group>"; };
 		425D5F94956F03D044C6F6EB /* LaunchSplash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSplash.swift; sourceTree = "<group>"; };
 		42A708B22F682318823F00B1 /* OpeningFilmTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningFilmTests.swift; sourceTree = "<group>"; };
@@ -798,6 +800,7 @@
 				7571F7FC7477DFEB4D9E925E /* LibraryScanner.swift */,
 				4F129E78AF4A1799FC0A02D7 /* PhotoLibraryClient.swift */,
 				2AFE1BB90B9A08FC23F3D15B /* PlaceNamer.swift */,
+				41B5D439EE8268BE66DC5B24 /* PlaceResolver.swift */,
 				8EFEC6889DD7223A1A535C2C /* YearInReview.swift */,
 			);
 			path = Library;
@@ -1653,6 +1656,7 @@
 				A9AB731F91A11C69AD3A92D2 /* PhotoPaper.swift in Sources */,
 				987B75B2193013B9FF6C0AF3 /* PhotoViewer.swift in Sources */,
 				30DBFE59442AF451E2846E68 /* PlaceNamer.swift in Sources */,
+				776F7218AACDA86EEE81417B /* PlaceResolver.swift in Sources */,
 				82F10C26EB685316777710AC /* PlaceStamp.swift in Sources */,
 				3BFB7D30611FD822E5B08B25 /* Postage.swift in Sources */,
 				C76ACB105F63C6DD7E52BD71 /* PostalCode.swift in Sources */,
