@@ -161,7 +161,7 @@ struct PhotoDiaryApp: App {
 
     private func openPendingLink() {
         guard store.canRead, !Self.isHostingUnitTests, let link = DeepLinkInbox.shared.take() else { return }
-        Log.app.info("打开链接 \(link.url.absoluteString, privacy: .public)")
+        Log.app.info("打开链接 \(link.kind, privacy: .public)")
         guard link == .writeLatest else { router.open(link); return }
         // 最新一张照片在后台查，不在主线程上碰照片库。
         Task {

@@ -387,7 +387,7 @@ private struct SuggestionsSection: View {
         let podcasts = await suggestion.content(forType: JournalingSuggestion.Podcast.self)
             .map { [$0.episode, $0.show].compactMap { $0 }.joined(separator: " – ") }
         let lines = (songs + podcasts).filter { !$0.isEmpty }.map { "♪ \($0)" }
-        router.editor = EditorRequest(assetID: id, mode: store.entry(id) == nil ? .new : .append,
+        router.editor = EditorRequest(assetID: id, mode: store.writeMode(for: id),
                                       seed: lines.isEmpty ? nil : lines.joined(separator: "\n") + "\n")
     }
     #endif

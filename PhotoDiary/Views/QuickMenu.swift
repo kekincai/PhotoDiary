@@ -287,7 +287,7 @@ struct QuickMenuOverlay: View {
             router.tab = .journal
         } else if id.hasPrefix("photo:") {
             let asset = String(id.dropFirst(6))
-            router.editor = EditorRequest(assetID: asset, mode: store.entry(asset) == nil ? .new : .append)
+            router.editor = EditorRequest(assetID: asset, mode: store.writeMode(for: asset))
         } else if id == "camera" {
             router.addFromPhotosStart = .camera
             router.showAddFromPhotos = true

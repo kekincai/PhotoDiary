@@ -168,7 +168,7 @@ struct AddFromPhotosView: View {
                 }
             }
             .navigationDestination(for: String.self) { id in
-                EditorView(assetID: id, mode: store.entry(id) == nil ? .new : .append,
+                EditorView(assetID: id, mode: store.writeMode(for: id),
                            existingCaption: store.entry(id)?.caption) { saved in
                     if saved {
                         dismiss()

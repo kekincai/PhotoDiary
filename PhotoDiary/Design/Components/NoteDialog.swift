@@ -38,6 +38,13 @@ extension View {
         noteDialog(Text(title), isPresented: isPresented, message: message, field: field, actions: actions)
     }
 
+    /// 没做成的事：一张“没有完成”的便笺写着原因，出来时震一下。`message` 有字就出，点“好”清掉。
+    func errorNote(_ message: Binding<String?>) -> some View {
+        noteDialog("没有完成", isPresented: .constant(message.wrappedValue != nil), message: Text(message.wrappedValue ?? ""),
+                   actions: [.stay("好") { message.wrappedValue = nil }])
+            .sensoryFeedback(.error, trigger: message.wrappedValue) { _, new in new != nil }
+    }
+
     /// 标题是现成的文字时用。
     func noteDialog(_ title: Text, isPresented: Binding<Bool>, message: Text? = nil, field: NoteField? = nil,
                     actions: [NoteAction]) -> some View {
@@ -284,7 +291,7 @@ struct NoteSlipCard<Field: View>: View {
         Button(role: action.kind == .destructive ? .destructive : nil) { onChoose(action) } label: {
             NoteStub(action: action, strong: action.kind == strong, tears: tears, stacked: stacked)
         }
-        .buttonStyle(NoteStubStyle())
+        .buttonStyle(PiecePressStyle())
     }
 }
 
@@ -298,7 +305,7 @@ private struct NoteStub: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var scale
-    @Environment(\.stubPressed) private var pressed
+    @Environment(\.piecePressed) private var pressed
 
     var body: some View {
         let dark = scheme == .dark, high = contrast == .increased
@@ -320,20 +327,6 @@ private struct NoteStub: View {
             }
         }
         .contentShape(.rect)
-    }
-}
-
-extension EnvironmentValues {
-    @Entry fileprivate var stubPressed = false
-}
-
-/// 按住时那截票根下沉一点，颜色深一档。
-private struct NoteStubStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .environment(\.stubPressed, configuration.isPressed)
-            .offset(y: configuration.isPressed ? 1 : 0)
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
 

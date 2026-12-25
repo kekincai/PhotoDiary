@@ -64,6 +64,12 @@ check "加几天用 DayStamp.adding(days:)，一天的起止用 start / end" 'Da
     -- '^Shared/Model/DayStamp\.swift:|JournalContents\.swift:|DateRangeCalendar\.swift:'
 check "标签名的清洗是 CaptionFormat.tagName(typed:)" 'charactersIn: "#＃' $all -- '^Shared/Model/CaptionFormat\.swift:'
 check "宽松比较用 matchesLoosely / containsLoosely" 'diacriticInsensitive' $all -- '^PhotoDiary/Intelligence/SearchIntent\.swift:'
+check "出错的便笺用 .errorNote(\$message)，不另拼“没有完成”" 'noteDialog\("没有完成"' $ui \
+    -- '^PhotoDiary/Design/Components/NoteDialog\.swift:'
+check "新写还是追加由 DiaryStore.writeMode(for:) 定" 'entry\([^)]*\) == nil \? \.new : \.append' $ui \
+    -- '^PhotoDiary/Library/DiaryStore\.swift:'
+check "日志里公开的只能是种类、数量、错误：地址、说明、标签、搜索词不标 .public" \
+    'Log\.[a-z]+\.[a-z]+\(.*\\\(([^)]*(absoluteString|\.url|caption|query|keyword)[^)]*|tag|name|text), privacy: \.public' $all
 check "日志走 Log，不用 print / NSLog" '(^|[^A-Za-z.])print\(|NSLog\(' $all
 check "Logger 只在 Log.swift 里建（手表自己一个）" '(^|[^A-Za-z])Logger\(' $all \
     -- '^(PhotoDiary/App/Log|PhotoDiaryWatch/WatchStore)\.swift:'

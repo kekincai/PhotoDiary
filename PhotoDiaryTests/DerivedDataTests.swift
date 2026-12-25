@@ -88,6 +88,14 @@ struct DerivedDataTests {
         #expect(store.entries(at: "镰仓").map(\.id) == ["a", "c"])
     }
 
+    /// 从照片进编辑器：写过的追加感想，没写过的、被过滤规则藏起来的、库里没有的都当新写。
+    @Test func writeModeAppendsOnlyToDiaries() async {
+        let store = await store()
+        #expect(store.writeMode(for: "a") == .append && store.writeMode(for: "b") == .append)
+        #expect(store.writeMode(for: "e") == .new, "被藏起来的说明当成日记追加了")
+        #expect(store.writeMode(for: "没有这张") == .new)
+    }
+
     @Test func captionFilterHidesAndCanBeLifted() async {
         let store = await store()
         #expect(store.entry("e") == nil)

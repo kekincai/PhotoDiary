@@ -49,25 +49,27 @@ nonisolated enum DeepLink: Hashable, Sendable {
         }
     }
 
+    /// 链接的种类，也是地址里的主机名。日志只记它：照片的标识和搜索词不进日志。
+    var kind: String {
+        switch self {
+        case .writeLatest: "write"
+        case .camera: "camera"
+        case .today: "today"
+        case .onThisDay: "onthisday"
+        case .entry: "entry"
+        case .search: "search"
+        }
+    }
+
     var url: URL {
         var components = URLComponents()
         components.scheme = Self.scheme
+        components.host = kind
         switch self {
-        case .writeLatest:
-            components.host = "write"
-            components.path = "/latest"
-        case .camera:
-            components.host = "camera"
-        case .today:
-            components.host = "today"
-        case .onThisDay:
-            components.host = "onthisday"
-        case .entry(let id):
-            components.host = "entry"
-            components.path = "/" + id
-        case .search(let query):
-            components.host = "search"
-            components.queryItems = [URLQueryItem(name: "q", value: query)]
+        case .writeLatest: components.path = "/latest"
+        case .camera, .today, .onThisDay: break
+        case .entry(let id): components.path = "/" + id
+        case .search(let query): components.queryItems = [URLQueryItem(name: "q", value: query)]
         }
         return components.url ?? URL(string: "\(Self.scheme)://")!
     }

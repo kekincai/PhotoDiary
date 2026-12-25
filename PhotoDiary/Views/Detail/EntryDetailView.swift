@@ -73,9 +73,7 @@ struct EntryDetailView: View {
                 }
             }
         }
-        .noteDialog("没有完成", isPresented: .constant(errorMessage != nil), message: Text(errorMessage ?? ""),
-                    actions: [.stay("好") { errorMessage = nil }])
-        .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
+        .errorNote($errorMessage)
         .sensoryFeedback(.selection, trigger: adoptedTags)
     }
 

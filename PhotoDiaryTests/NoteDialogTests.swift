@@ -18,6 +18,7 @@ struct NoteDialogTests {
         var second = false
         var text = "咖啡"
         var done: [String] = []
+        var fault: String?
     }
 
     private func top(_ host: Host) -> UIViewController? {
@@ -110,6 +111,28 @@ struct NoteDialogTests {
         _ = try #require(Element.all(in: next.view).first { $0.label == "好" }).object.accessibilityActivate()
         try await wait { !box.second && top(host) == nil }
         #expect(!box.second && top(host) == nil)
+    }
+
+    /// 出错的便笺（`errorNote`）：原因一来就弹出“没有完成”和原因，点“好”收起，原因也清掉，下次同样的错还会再弹。
+    @Test func errorNoteShowsTheReasonAndClears() async throws {
+        struct Page: View {
+            @Bindable var box: Box
+            var body: some View { Color.white.errorNote($box.fault) }
+        }
+        let box = Box()
+        let host = try await Host(Page(box: box).environment(\.locale, Locale(identifier: "zh-Hans")), settle: .milliseconds(300))
+        defer { host.close() }
+        #expect(top(host) == nil)
+        for _ in 0..<2 {
+            box.fault = "照片库不让写"
+            try await wait { top(host).map { Element.all(in: $0.view).contains { $0.label == "好" } } == true }
+            let note = try #require(top(host), "便笺没有弹出来")
+            let labels = Element.all(in: note.view).map(\.label)
+            #expect(labels.contains { $0.contains("没有完成") } && labels.contains { $0.contains("照片库不让写") }, "\(labels)")
+            _ = try #require(Element.all(in: note.view).first { $0.label == "好" }).object.accessibilityActivate()
+            try await wait { box.fault == nil && top(host) == nil }
+            #expect(box.fault == nil && top(host) == nil)
+        }
     }
 
     /// 表单收起的同一刻说出错（系统照片选择器没给标识）：等表单走完，便笺照样出来。

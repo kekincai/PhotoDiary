@@ -355,7 +355,7 @@ struct PaperMenuCard: View {
                     Button(role: item.destructive ? .destructive : nil) { onChoose(item) } label: { face }
                 }
             }
-            .buttonStyle(TicketStyle())
+            .buttonStyle(PiecePressStyle())
             .disabled(!item.enabled)
             .accessibilityLabel(Text(item.title))
             .accessibilityAddTraits(item.selected == true ? .isSelected : [])
@@ -365,7 +365,7 @@ struct PaperMenuCard: View {
             Button { back?() } label: {
                 TicketFace(title: "返回", glyph: "chevron.right", turned: true, first: slot.first, last: slot.last)
             }
-            .buttonStyle(TicketStyle())
+            .buttonStyle(PiecePressStyle())
         }
     }
 
@@ -407,17 +407,6 @@ private struct TicketMotion: ViewModifier {
 extension EnvironmentValues {
     /// 从这一格长按出来的菜单正开着；一开始收就是 false。
     @Entry var paperMenuOpen = false
-    @Entry fileprivate var ticketPressed = false
-}
-
-/// 按住时那张票下沉一点，票根深一档。
-private struct TicketStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .environment(\.ticketPressed, configuration.isPressed)
-            .offset(y: configuration.isPressed ? 1 : 0)
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
-    }
 }
 
 /// 一张票：左边票根是一整块水色，正中一个图标；右边票面写着做什么。
@@ -432,7 +421,7 @@ private struct TicketFace: View {
     var selected = false
     var enabled = true
     var opens = false
-    @Environment(\.ticketPressed) private var pressed
+    @Environment(\.piecePressed) private var pressed
     @Environment(\.brand) private var brand
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 22
 

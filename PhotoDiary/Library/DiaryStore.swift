@@ -459,7 +459,7 @@ final class DiaryStore {
             Log.library.error("补标签失败：\(error, privacy: .public)")
             throw error
         }
-        Log.library.info("补标签 #\(tag, privacy: .public)# \(id)")
+        Log.library.info("补标签 \(id)")
         writtenInApp.insert(id)
         refresh(ids: [id])
     }
@@ -628,6 +628,9 @@ final class DiaryStore {
         guard let entry = entries[id], !hiddenIDs.contains(id) else { return nil }
         return entry
     }
+
+    /// 给这张照片写：还没有日记是新写，有了是追加感想。
+    func writeMode(for id: String) -> WriteMode { entry(id) == nil ? .new : .append }
 
     /// 设置里改了说明过滤规则后，重新整理列表。
     func captionFilterChanged() { rebuildDerived() }

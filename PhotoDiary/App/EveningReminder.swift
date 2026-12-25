@@ -238,7 +238,7 @@ final class ReminderScheduler {
         }
         guard let id else { return nil }
         let reply = response.reply?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return EditorRequest(assetID: id, mode: store.entry(id) == nil ? .new : .append,
+        return EditorRequest(assetID: id, mode: store.writeMode(for: id),
                              seed: reply?.isEmpty == false ? reply : nil)
     }
 

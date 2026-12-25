@@ -190,6 +190,21 @@ struct TicketPaper: View, Equatable {
     }
 }
 
+extension EnvironmentValues {
+    /// 这一张（菜单的一格、便笺的一截票根）正被按着：票面自己深一档。
+    @Entry var piecePressed = false
+}
+
+/// 按住时那一张下沉一点，并把“正按着”写进环境。
+struct PiecePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .environment(\.piecePressed, configuration.isPressed)
+            .offset(y: configuration.isPressed ? 1 : 0)
+            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+    }
+}
+
 /// 高度取整：两张票的接缝落在整像素上，线不发虚。
 struct WholeHeight: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

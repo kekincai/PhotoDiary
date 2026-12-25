@@ -61,10 +61,8 @@ struct TagsView: View {
         .noteDialog(renameTitle, isPresented: .constant(renaming != nil), message: Text("会修改所有相关照片的说明，并同步照片关键词。"),
                     field: NoteField(prompt: "标签名", text: $newName),
                     actions: [.stay("取消") { renaming = nil }, .primary("确定") { commitRename() }])
-        .noteDialog("没有完成", isPresented: .constant(errorMessage != nil), message: Text(errorMessage ?? ""),
-                    actions: [.stay("好") { errorMessage = nil }])
+        .errorNote($errorMessage)
         .sensoryFeedback(.success, trigger: renamed)
-        .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
         // 改好的那张封面闪一下，告诉眼睛它去了哪。
         .task(id: renamed) {
             guard renamed > 0, !reduceMotion else { return }

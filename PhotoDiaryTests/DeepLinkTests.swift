@@ -8,6 +8,7 @@ struct DeepLinkTests {
     @Test func parsesEveryLink() {
         #expect(DeepLink(url: URL(string: "photodiary://write/latest")!) == .writeLatest)
         #expect(DeepLink(url: URL(string: "photodiary://write")!) == .writeLatest)
+        #expect(DeepLink(url: URL(string: "photodiary://camera")!) == .camera)
         #expect(DeepLink(url: URL(string: "photodiary://today")!) == .today)
         #expect(DeepLink(url: URL(string: "photodiary://onthisday")!) == .onThisDay)
         #expect(DeepLink(url: URL(string: "PhotoDiary://OnThisDay")!) == .onThisDay)
@@ -24,11 +25,19 @@ struct DeepLinkTests {
         #expect(DeepLink(url: URL(string: "photodiary://settings")!) == nil)
     }
 
-    @Test(arguments: [DeepLink.writeLatest, .today, .onThisDay, .entry("A1B2-C3/L0/001"), .entry("有 空格/L0/001"),
+    @Test(arguments: [DeepLink.writeLatest, .camera, .today, .onThisDay, .entry("A1B2-C3/L0/001"), .entry("有 空格/L0/001"),
                       .search("#旅行# 京都"), .search("")])
     func roundTrips(_ link: DeepLink) {
         #expect(DeepLink(url: link.url) == link)
         #expect(link.url.scheme == "photodiary")
+    }
+
+    /// 日志只记链接的种类：种类就是地址里的主机名，照片的标识和搜索词不在里面。
+    @Test(arguments: [DeepLink.writeLatest, .camera, .today, .onThisDay, .entry("A1B2-C3/L0/001"), .search("悄悄话")])
+    func kindNamesTheLinkWithoutItsContents(_ link: DeepLink) {
+        #expect(link.url.host() == link.kind)
+        #expect(link.kind.allSatisfy { $0.isASCII && $0.isLowercase }, "\(link.kind)")
+        #expect(!link.kind.contains("A1B2") && !link.kind.contains("悄悄话"))
     }
 
     /// 快捷指令、控制中心按钮执行后，链接交到收件箱里（App 能读照片库时由 Router 打开）。

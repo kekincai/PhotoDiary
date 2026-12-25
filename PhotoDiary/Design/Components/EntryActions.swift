@@ -76,9 +76,7 @@ private struct EntryDeletion: View {
         Color.clear
             .accessibilityHidden(true)
             .modifier(PhotoDeletion(id: id, kind: kind, ask: ask, onFailure: { errorMessage = $0 }))
-            .noteDialog("没有完成", isPresented: .constant(errorMessage != nil), message: Text(errorMessage ?? ""),
-                        actions: [.stay("好") { errorMessage = nil }])
-            .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
+            .errorNote($errorMessage)
     }
 }
 
