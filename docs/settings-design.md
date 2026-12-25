@@ -1,6 +1,6 @@
 # 设置 · 一间邮局的大厅
 
-[主改版方案](ui-redesign.md) · [项目约束](../CLAUDE.md) · 早先的交互样张 [settings-study.html](settings-study.html) 已经不是现在的样子，只留作参考
+[主改版方案](ui-redesign.md) · [项目约束](../CLAUDE.md)
 
 范围是 `PhotoDiary/Views/Settings/`：根页 `SettingsView`，子页 `SealSettingsView`、`HiddenCaptionsView`、`CaptionFormatView`，件在 `SettingsParts.swift`（单据、行、开关、分段、滚轮）和 `SettingsStationery.swift`（样张、一版小邮票、时间牌、日戳）。
 
