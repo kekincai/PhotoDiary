@@ -216,6 +216,11 @@ nonisolated enum CaptionFormat {
         return lines.joined(separator: "\n")
     }
 
+    /// 人或模型打出来的标签名：去掉两头的 #、＃ 和空白，剩下的才是名字。合不合规另问 `isValidTagName`。
+    static func tagName(typed text: String) -> String {
+        text.trimmingCharacters(in: CharacterSet(charactersIn: "#＃").union(.whitespacesAndNewlines))
+    }
+
     static func isValidTagName(_ name: String) -> Bool {
         let probe = "#\(name)#"
         return tagMatches(in: probe).first.map { $0.name == name && $0.range == probe.startIndex..<probe.endIndex } ?? false

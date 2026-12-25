@@ -146,8 +146,8 @@ final class WatchBridge: NSObject {
         let memories = Array(store.onThisDay.prefix(WatchSnapshot.maxOnThisDay))
         // 往后几天的那年今日：表上过了零点、iPhone 没来得及发新快照时用。
         let ahead: [(day: DayStamp, entries: [DiaryEntry])] = (1...WatchSnapshot.daysAhead).compactMap { offset in
-            let day = DayStamp(Calendar.diary.date(byAdding: .day, value: offset, to: today.date) ?? today.date)
-            let picked = store.diaries.filter { $0.day.month == day.month && $0.day.day == day.day && $0.day.year < day.year }
+            let day = today.adding(days: offset)
+            let picked = store.diaries.filter { $0.day.isOnThisDay(of: day) }
                 .prefix(WatchSnapshot.maxOnThisDay)
             return picked.isEmpty ? nil : (day, Array(picked))
         }

@@ -58,6 +58,12 @@ check "三色图标用 .glyphTones()" 'foregroundStyle\(Color\.ink, Color\.glyph
     -- '^Shared/Design/StampColors\.swift:'
 check "按深浅定色用 ResolvedColors，不另建 UITraitCollection" 'UITraitCollection[[:space:]]*\{' $ui \
     -- '^PhotoDiary/Design/Components/Paper\.swift:'
+check "那年今日的口径是 DayStamp.isOnThisDay(of:)" 'month == [A-Za-z.$0-9]+\.month && .*year < ' $all \
+    -- '^Shared/Model/DayStamp\.swift:'
+check "加几天用 DayStamp.adding(days:)，一天的起止用 start / end" 'DayStamp\(.*date\(byAdding: \.day|byAdding: \.day, value: 1, to: .*addingTimeInterval\(-1\)' $all \
+    -- '^Shared/Model/DayStamp\.swift:|JournalContents\.swift:|DateRangeCalendar\.swift:'
+check "标签名的清洗是 CaptionFormat.tagName(typed:)" 'charactersIn: "#＃' $all -- '^Shared/Model/CaptionFormat\.swift:'
+check "宽松比较用 matchesLoosely / containsLoosely" 'diacriticInsensitive' $all -- '^PhotoDiary/Intelligence/SearchIntent\.swift:'
 check "日志走 Log，不用 print / NSLog" '(^|[^A-Za-z.])print\(|NSLog\(' $all
 check "Logger 只在 Log.swift 里建（手表自己一个）" '(^|[^A-Za-z])Logger\(' $all \
     -- '^(PhotoDiary/App/Log|PhotoDiaryWatch/WatchStore)\.swift:'

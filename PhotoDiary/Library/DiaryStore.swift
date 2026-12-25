@@ -581,18 +581,14 @@ final class DiaryStore {
                 if let p = placeCounts[place] { placeCounts[place] = (p.count + 1, p.cover) }
                 else { placeCounts[place] = (1, entry.id); placeOrder.append(place) }
             }
-            if d.month == today.month && d.day == today.day && d.year < today.year { onThisDay.append(entry) }
+            if d.isOnThisDay(of: today) { onThisDay.append(entry) }
             for w in entry.writingDays {
                 writing.insert(w)
                 if w.year == today.year && w.month == today.month { writtenThisMonth += 1 }
             }
         }
 
-        let weekStart = cal.dateInterval(of: .weekOfYear, for: now)?.start ?? now
-        let week = (0..<7).map { offset in
-            let day = DayStamp(cal.date(byAdding: .day, value: offset, to: weekStart) ?? now)
-            return WeekDay(day: day, wrote: writing.contains(day))
-        }
+        let week = cal.week(containing: now).map { WeekDay(day: $0, wrote: writing.contains($0)) }
         let weekDays = Set(week.map(\.day))
         let writtenThisWeek = visible.reduce(0) { $0 + $1.writingDays.filter(weekDays.contains).count }
         let weekEntries = visible.filter { $0.writingDays.contains(where: weekDays.contains) }
@@ -716,7 +712,7 @@ final class DiaryStore {
             if !tags.allSatisfy(e.tags.contains) { return false }
             if let range, !range.contains(e.sortDate) { return false }
             if needle.isEmpty { return true }
-            return Self.matches(e.caption, needle) || e.placeName.map { Self.matches($0, needle) } == true
+            return e.caption.containsLoosely(needle) || e.placeName?.containsLoosely(needle) == true
         }
     }
 
@@ -729,14 +725,9 @@ final class DiaryStore {
             if let range, !range.contains(e.sortDate) { return false }
             if filter.keywords.isEmpty { return true }
             return filter.keywords.contains { word in
-                Self.matches(e.caption, word) || e.placeName.map { Self.matches($0, word) } == true
+                e.caption.containsLoosely(word) || e.placeName?.containsLoosely(word) == true
             }
         }
-    }
-
-    /// 不分大小写、重音和全角半角（输入法打出的 ＫＡＭＡＫＵＲＡ 也能搜到 Kamakura）。
-    private static func matches(_ text: String, _ needle: String) -> Bool {
-        text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current) != nil
     }
 
     // MARK: 地点

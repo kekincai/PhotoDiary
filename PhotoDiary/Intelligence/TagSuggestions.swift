@@ -18,21 +18,14 @@ nonisolated enum TagSuggestions {
         let present = CaptionFormat.tags(in: text)
         var result: [String] = []
         for raw in topics {
-            var name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                .trimmingCharacters(in: CharacterSet(charactersIn: "#＃"))
-                .trimmingCharacters(in: .whitespaces)
-            name = name.replacingOccurrences(of: "\n", with: " ")
-            if let known = existing.first(where: { same($0, name) }) { name = known }
+            var name = CaptionFormat.tagName(typed: raw).replacingOccurrences(of: "\n", with: " ")
+            if let known = existing.first(where: { $0.matchesLoosely(name) }) { name = known }
             guard CaptionFormat.isValidTagName(name),
-                  !present.contains(where: { same($0, name) }),
-                  !result.contains(where: { same($0, name) }) else { continue }
+                  !present.contains(where: { $0.matchesLoosely(name) }),
+                  !result.contains(where: { $0.matchesLoosely(name) }) else { continue }
             result.append(name)
             if result.count == maxSuggestions { break }
         }
         return result
-    }
-
-    private static func same(_ a: String, _ b: String) -> Bool {
-        a.compare(b, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) == .orderedSame
     }
 }

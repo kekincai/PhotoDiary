@@ -281,7 +281,7 @@ struct SearchView: View {
     // MARK: 输入 # 时：标签联想
 
     private var tagSuggestions: some View {
-        let q = String(trimmed.dropFirst()).trimmingCharacters(in: CharacterSet(charactersIn: "#＃"))
+        let q = CaptionFormat.tagName(typed: trimmed)
         let matches = store.tagCounts.filter { q.isEmpty || $0.name.localizedStandardContains(q) }
         return Group {
             if matches.isEmpty {
@@ -318,7 +318,7 @@ struct SearchView: View {
         intent.tags.removeAll(where: tags.contains)
         if place != nil || intent.place == place { intent.place = nil }
         if range != .any { intent.days = nil }
-        intent.keywords.removeAll { $0.compare(trimmed, options: [.caseInsensitive, .widthInsensitive]) == .orderedSame }
+        intent.keywords.removeAll { $0.matchesLoosely(trimmed) }
         return intent.isEmpty ? nil : intent
     }
 
@@ -462,11 +462,7 @@ struct SearchView: View {
     /// 都是整天：从起始那天的零点到最后一天结束，票面和标签上写的起讫就是筛出来的范围。
     private func dateRange(_ range: Range) -> ClosedRange<Date>? {
         let cal = Calendar.diary, now = Date.now
-        func days(_ a: Date, _ b: Date) -> ClosedRange<Date> {
-            let from = cal.startOfDay(for: min(a, b))
-            let to = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: max(a, b)))!.addingTimeInterval(-1)
-            return from...to
-        }
+        func days(_ a: Date, _ b: Date) -> ClosedRange<Date> { DayStamp(min(a, b)).start...DayStamp(max(a, b)).end }
         switch range {
         case .any, .onThisDay: return nil
         case .month: return days(cal.date(byAdding: .day, value: -30, to: now) ?? now, now)
@@ -474,8 +470,8 @@ struct SearchView: View {
         case .custom:
             // 空着的那一头不设限。
             guard customFrom != nil || customTo != nil else { return nil }
-            let from = customFrom.map { cal.startOfDay(for: $0.date) } ?? .distantPast
-            let to = customTo.map { cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: $0.date))!.addingTimeInterval(-1) } ?? .distantFuture
+            let from = customFrom?.start ?? .distantPast
+            let to = customTo?.end ?? .distantFuture
             return min(from, to)...max(from, to)
         }
     }
@@ -540,7 +536,7 @@ struct SearchView: View {
     /// 输入 “#旅行#” 或 “#旅行” 后回车：变成标签筛选。
     private func submit() {
         guard isTypingTag else { return }
-        let name = trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "#＃ "))
+        let name = CaptionFormat.tagName(typed: trimmed)
         if let tag = store.allTags.first(where: { $0 == name }) ?? store.allTags.first(where: { $0.localizedStandardContains(name) }) {
             if !tags.contains(tag) { tags.append(tag) }
             query = ""

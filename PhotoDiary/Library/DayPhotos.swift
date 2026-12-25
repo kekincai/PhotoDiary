@@ -4,9 +4,7 @@ import Foundation
 nonisolated enum DayPhotos {
     /// 这一天从零点到第二天零点（不含）。
     static func range(of day: DayStamp) -> Range<Date> {
-        let calendar = Calendar.diary
-        let start = calendar.startOfDay(for: day.date)
-        return start..<(calendar.date(byAdding: .day, value: 1, to: start) ?? start)
+        day.start..<day.adding(days: 1).start
     }
 
     /// 这一天还没写日记的照片（日历里点空日子、某一天页要不要给“从照片写”）。

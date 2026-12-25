@@ -21,7 +21,7 @@ nonisolated struct SearchIntent: Sendable, Hashable {
         let place = place.flatMap { Self.match($0, in: context.places) }
         let keywords = keywords.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-            .filter { word in !tags.contains { Self.same($0, word) } }
+            .filter { word in !tags.contains { $0.matchesLoosely(word) } }
             .uniqued()
         var range: ClosedRange<DayStamp>?
         if let a = Self.day(from), let b = Self.day(to) {
@@ -37,13 +37,9 @@ nonisolated struct SearchIntent: Sendable, Hashable {
     }
 
     private static func match(_ name: String, in list: [String]) -> String? {
-        let trimmed = name.trimmingCharacters(in: CharacterSet(charactersIn: "#＃ "))
+        let trimmed = CaptionFormat.tagName(typed: name)
         guard !trimmed.isEmpty else { return nil }
-        return list.first { same($0, trimmed) }
-    }
-
-    private static func same(_ a: String, _ b: String) -> Bool {
-        a.compare(b, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) == .orderedSame
+        return list.first { $0.matchesLoosely(trimmed) }
     }
 
     private static func day(_ text: String?) -> DayStamp? {
@@ -65,12 +61,17 @@ nonisolated struct SearchFilter: Sendable, Hashable {
 
     /// 日期范围换成时刻：起始日的 0 点到结束日的最后一刻。
     var dateRange: ClosedRange<Date>? {
-        guard let days else { return nil }
-        let cal = Calendar.diary
-        let start = cal.startOfDay(for: days.lowerBound.date)
-        let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: days.upperBound.date))?.addingTimeInterval(-1) ?? days.upperBound.date
-        return start...end
+        days.map { $0.lowerBound.start...$0.upperBound.end }
     }
+}
+
+nonisolated extension String {
+    /// 搜索里“算同一个词”的口径：不分大小写、重音和全角半角（输入法打出的 ＫＡＭＡＫＵＲＡ 就是 Kamakura）。
+    private static let loose: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+
+    func matchesLoosely(_ other: String) -> Bool { compare(other, options: Self.loose) == .orderedSame }
+
+    func containsLoosely(_ needle: String) -> Bool { range(of: needle, options: Self.loose, locale: .current) != nil }
 }
 
 nonisolated extension Array where Element: Hashable {

@@ -66,11 +66,7 @@ nonisolated struct WatchSnapshot: Codable, Sendable, Equatable {
     /// 某一天所在那一周的写作情况：还是快照里那一周就照用，进了新的一周就全是没写。
     func week(on day: DayStamp, calendar: Calendar = .diary) -> (days: [WatchWeekDay], written: Int) {
         guard !week.contains(where: { $0.day == day }) else { return (week, writtenThisWeek) }
-        let start = calendar.dateInterval(of: .weekOfYear, for: day.date)?.start ?? day.date
-        let days = (0..<7).map { offset in
-            WatchWeekDay(day: DayStamp(calendar.date(byAdding: .day, value: offset, to: start) ?? start), wrote: false)
-        }
-        return (days, 0)
+        return (calendar.week(containing: day.date).map { WatchWeekDay(day: $0, wrote: false) }, 0)
     }
 
     static let fileName = "watch-snapshot.json"

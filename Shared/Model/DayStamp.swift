@@ -40,6 +40,24 @@ nonisolated struct DayStamp: Hashable, Comparable, Codable, Sendable {
         Calendar.diary.dateComponents([.day], from: date, to: other.date).day ?? 0
     }
 
+    /// 往后几天（负数往前）。
+    func adding(days: Int) -> DayStamp {
+        DayStamp(Calendar.diary.date(byAdding: .day, value: days, to: date) ?? date)
+    }
+
+    /// 那年今日的口径：这一天是 `today` 往年的同月同日。iPhone、Watch、小组件都按这一条挑。
+    func isOnThisDay(of today: DayStamp) -> Bool {
+        month == today.month && day == today.day && year < today.year
+    }
+
+    /// 这一天的零点。
+    var start: Date { Calendar.diary.startOfDay(for: date) }
+
+    /// 这一天的最后一刻：第二天零点前一秒。按整天筛选的闭区间（搜索的日期范围）用它收尾。
+    var end: Date {
+        Calendar.diary.date(byAdding: .day, value: 1, to: start)?.addingTimeInterval(-1) ?? date
+    }
+
     static func < (lhs: DayStamp, rhs: DayStamp) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }
@@ -66,6 +84,12 @@ nonisolated extension Calendar {
         c.timeZone = .autoupdatingCurrent
         return c
     }()
+
+    /// 这一刻所在那一周的七天，从本日历的一周起始日排起。
+    func week(containing date: Date) -> [DayStamp] {
+        let start = dateInterval(of: .weekOfYear, for: date)?.start ?? date
+        return (0..<7).map { DayStamp(self.date(byAdding: .day, value: $0, to: start) ?? start) }
+    }
 
     /// 月份第一天前面要空出的格子数（按本日历的一周起始日）。
     func leadingBlanks(before firstDay: Date) -> Int {

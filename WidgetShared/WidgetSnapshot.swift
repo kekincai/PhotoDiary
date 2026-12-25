@@ -40,7 +40,7 @@ nonisolated struct WidgetSnapshot: Codable, Sendable, Equatable {
         var memories: [WidgetMemory] = []
         for day in days {
             let picked = diaries
-                .filter { $0.day.month == day.month && $0.day.day == day.day && $0.day.year < day.year }
+                .filter { $0.day.isOnThisDay(of: day) }
                 .prefix(perDay)
                 .map { WidgetMemory(entry: $0) }
             memories += picked
@@ -50,14 +50,12 @@ nonisolated struct WidgetSnapshot: Codable, Sendable, Equatable {
     }
 
     static func upcomingDays(from today: DayStamp) -> [DayStamp] {
-        (0..<days).map { offset in
-            DayStamp(Calendar.diary.date(byAdding: .day, value: offset, to: today.date) ?? today.date)
-        }
+        (0..<days).map { today.adding(days: $0) }
     }
 
     /// 某一天的那年今日（往年同月同日）。
     func memories(on day: DayStamp) -> [WidgetMemory] {
-        memories.filter { $0.day.month == day.month && $0.day.day == day.day && $0.day.year < day.year }
+        memories.filter { $0.day.isOnThisDay(of: day) }
     }
 
     /// 那天写过没有：快照只知道 today 那天的，之后的日子都当作还没写。

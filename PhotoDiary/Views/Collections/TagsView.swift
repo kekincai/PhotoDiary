@@ -165,7 +165,7 @@ struct TagsView: View {
     private func commitRename() {
         guard let olds = renaming else { return }
         renaming = nil
-        let name = newName.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "#＃"))
+        let name = CaptionFormat.tagName(typed: newName)
         guard CaptionFormat.isValidTagName(name) else {
             errorMessage = String(localized: "标签不能为空、不能包含 # 或换行，最多 \(CaptionFormat.maxTagLength) 个字。", bundle: .app, locale: .app)
             return

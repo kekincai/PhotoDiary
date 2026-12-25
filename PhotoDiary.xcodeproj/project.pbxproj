@@ -95,6 +95,7 @@
 		5BBF21603730ABFD9F9CB04A /* LibraryScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7571F7FC7477DFEB4D9E925E /* LibraryScanner.swift */; };
 		5C36C939FF5343E6C7058FD7 /* AccessibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D0483F019E18FBE12CBEC1 /* AccessibilityTests.swift */; };
 		5EA03EFAE198721378049BC3 /* opening-phone.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = CCA9ED450B07C00987E76FAC /* opening-phone.mp4 */; };
+		5EDFBABE717F5EA8A367D00E /* DayStampTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B00BEEA79609B887C7D64D6 /* DayStampTests.swift */; };
 		6083CC20B02D03A766B5D8B5 /* Postcard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D54A2D654FE9300C976A91 /* Postcard.swift */; };
 		609F4BA5EF2EC406E4E30704 /* ReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00585F3DF650C04EEBC8D62D /* ReviewView.swift */; };
 		6172F7A07CDE99CBEB5DE589 /* YearReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56A37D955296557CD514F01 /* YearReviewView.swift */; };
@@ -411,6 +412,7 @@
 		1663FB33560F655CB9E26FA1 /* AppLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguageTests.swift; sourceTree = "<group>"; };
 		18B47E414F8D62CAECDEE565 /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
 		1AD394359323FA4572C5711B /* PaperButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperButton.swift; sourceTree = "<group>"; };
+		1B00BEEA79609B887C7D64D6 /* DayStampTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayStampTests.swift; sourceTree = "<group>"; };
 		1B823EE6387B56A51B3E23DA /* Badges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Badges.swift; sourceTree = "<group>"; };
 		1C971D50F57DA928314C5455 /* MonthSpread.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthSpread.swift; sourceTree = "<group>"; };
 		1D9DDE6E5DD73AD6F957CDCA /* AlbumPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumPage.swift; sourceTree = "<group>"; };
@@ -903,6 +905,7 @@
 				36D0483F019E18FBE12CBEC1 /* AccessibilityTests.swift */,
 				1663FB33560F655CB9E26FA1 /* AppLanguageTests.swift */,
 				33A974368FF9917067D23FB6 /* CaptionFormatTests.swift */,
+				1B00BEEA79609B887C7D64D6 /* DayStampTests.swift */,
 				9E1546687261A1E78DF8D953 /* DeepLinkTests.swift */,
 				8647611599A796B8FB539AB5 /* DerivedDataTests.swift */,
 				7CC2476EAD362D2577C2B7AE /* DiaryExcerptTests.swift */,
@@ -1486,6 +1489,7 @@
 				5C36C939FF5343E6C7058FD7 /* AccessibilityTests.swift in Sources */,
 				7B60710A19888DBF2F69F397 /* AppLanguageTests.swift in Sources */,
 				2E8336B241B4B86D9EF2F8C4 /* CaptionFormatTests.swift in Sources */,
+				5EDFBABE717F5EA8A367D00E /* DayStampTests.swift in Sources */,
 				5BA0EAD0AB9BA58BB8D62FEE /* DeepLinkTests.swift in Sources */,
 				690B56532244B7FBD29AA29B /* DerivedDataTests.swift in Sources */,
 				28A8780D6C5E800DA07F0DF4 /* DiaryExcerptTests.swift in Sources */,

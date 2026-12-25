@@ -37,8 +37,7 @@ nonisolated struct OnThisDayProvider: TimelineProvider {
             MemoryEntry(date: $0.date, memory: $0.memory, language: snapshot.language, wroteToday: snapshot.wrote(on: DayStamp($0.date)))
         }
         // 排完一周之后 App 还没开过：回到空的样子。
-        let end = Calendar.diary.date(byAdding: .day, value: WidgetSnapshot.days, to: snapshot.today.date) ?? .now
-        let tail = MemoryEntry(date: Calendar.diary.startOfDay(for: end), memory: nil, language: snapshot.language)
+        let tail = MemoryEntry(date: snapshot.today.adding(days: WidgetSnapshot.days).start, memory: nil, language: snapshot.language)
         completion(Timeline(entries: entries.isEmpty ? [MemoryEntry(date: .now, language: snapshot.language)] : entries + [tail],
                             policy: .never))
     }
