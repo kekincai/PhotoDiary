@@ -181,16 +181,16 @@ class DiaryUITestCase: XCTestCase {
         tap(tab("日记"))
     }
 
-    /// 搜索页左下角的 🔍。
-    @MainActor var searchDockTab: XCUIElement {
-        app.buttons.matching(identifier: "search-dock-tab").firstMatch
-    }
+    /// 正在搜索页（标签栏上“搜索”那格是选中的）。
+    @MainActor var searchTab: XCUIElement { currentTab("搜索") }
 
-    /// 从搜索页去别的标签：点 🔍 回到搜索首页，再点换出标签栏，点那个标签。
+    /// 从搜索页去别的标签。搜索框拿着键盘时标签栏让开了：先滑一下收起键盘。
     @MainActor func leaveSearch(to title: String = "日记", file: StaticString = #filePath, line: UInt = #line) {
         let target = tab(title)
-        for _ in 0..<2 where !target.waitForExistence(timeout: 2) {
-            tap(searchDockTab, "搜索页左下角的 🔍", file: file, line: line)
+        if !target.waitForExistence(timeout: 2) {
+            // 从键盘上方起手：swipeUp() 从屏幕中间偏下开始，iPhone Duo 屏幕矮，那里已经是键盘。
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.45))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.2)))
         }
         tap(target, "标签栏里的\(title)", file: file, line: line)
     }

@@ -209,29 +209,49 @@ final class BrowsingTests: DiaryUITestCase {
         XCTAssertTrue(currentTab("日记").waitForExistence(timeout: 10), "没有回到日记")
     }
 
-    /// 搜索页左下角的 🔍：有输入时点它回到搜索首页；已在首页再点换出标签栏，点“搜索”换回搜索框，点“日记”离开。
-    @MainActor func testSearchDockTabReturnsHomeThenShowsTabBar() {
+    /// 查询单在页面顶上，标签栏照常在底部；拿到键盘时标签栏让开。有输入时再点“搜索”回到搜索首页，已在首页再点就开始输入。
+    @MainActor func testTappingSearchTabAgainReturnsHomeThenStartsTyping() {
         openTab("搜索")
         let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "搜索页没有搜索框")
+        XCTAssertTrue(tab("日记").isHittable, "搜索页上没有标签栏")
+        XCTAssertLessThan(field.frame.midY, app.frame.height / 3, "搜索框不在页面顶上")
         focus(field)
+        XCTAssertTrue(tab("日记").waitForNonExistence(timeout: 5), "键盘出来时标签栏没有让开")
         field.typeText("苔藓\n")
         XCTAssertTrue(button(containing: "寺里的苔藓").waitForExistence(timeout: 10), "按文字搜不到")
 
-        tap(searchDockTab, "左下角的 🔍")
-        XCTAssertTrue(button(containing: "寺里的苔藓").waitForNonExistence(timeout: 5), "点 🔍 没有回到搜索首页")
-        XCTAssertEqual(field.value as? String ?? "", field.placeholderValue ?? "", "回到首页后输入还在")
-        XCTAssertFalse(tab("日记").exists, "第一次点 🔍 就换出了标签栏")
-
-        tap(searchDockTab, "首页上再点 🔍")
-        XCTAssertTrue(tab("日记").waitForExistence(timeout: 5), "首页上点 🔍 没有换出标签栏")
-        XCTAssertFalse(field.isHittable, "换出标签栏后搜索框还能点")
-
         tap(tab("搜索"), "标签栏里的搜索")
-        XCTAssertTrue(tab("日记").waitForNonExistence(timeout: 5), "点“搜索”没有换回搜索框")
-        XCTAssertTrue(field.isHittable, "换回后搜索框点不到")
+        XCTAssertTrue(button(containing: "寺里的苔藓").waitForNonExistence(timeout: 5), "再点“搜索”没有回到搜索首页")
+        XCTAssertEqual(field.value as? String ?? "", field.placeholderValue ?? "", "回到首页后输入还在")
+        XCTAssertTrue(tab("日记").exists, "回到首页后标签栏没了")
+
+        tap(tab("搜索"), "首页上再点搜索")
+        XCTAssertTrue(tab("日记").waitForNonExistence(timeout: 5), "在首页再点“搜索”没有开始输入")
+        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "搜索框没有拿到键盘")
 
         leaveSearch()
         XCTAssertTrue(currentTab("日记").waitForExistence(timeout: 10), "没有回到日记")
+    }
+
+    /// 返回按钮换成了自己画的，系统的返回手势还在：从左边沿往右滑回到上一页；点按钮也一样。
+    @MainActor func testSwipeFromEdgeStillGoesBack() {
+        for swipes in [true, false] {
+            tap(button(containing: "更多选项"))
+            tap(app.buttons["标签"])
+            let back = app.buttons["BackButton"]
+            XCTAssertTrue(back.waitForExistence(timeout: 10), "没有进标签页")
+            XCTAssertFalse(tab("回顾").exists, "子页面上标签栏还在")
+            Thread.sleep(forTimeInterval: 1)
+            if swipes {
+                let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.6))
+                edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6)))
+            } else {
+                back.tap()
+            }
+            XCTAssertTrue(back.waitForNonExistence(timeout: 5), swipes ? "从左边沿滑不回去" : "点返回没有回去")
+            XCTAssertTrue(tab("回顾").waitForExistence(timeout: 5), "回到日记后标签栏没有回来")
+        }
     }
 
     @MainActor func testReviewShowsWeekAndMemories() {

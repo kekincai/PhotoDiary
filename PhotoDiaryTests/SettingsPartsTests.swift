@@ -14,29 +14,51 @@ struct SettingsPartsTests {
 
     // MARK: 开关
 
-    /// 开：胶囊是主题色，白日在右边；关：纸色底、墨线边，白日在左边。都没有朱红。
-    @Test func switchSlidesTheSunAndFillsWithBrand() async throws {
+    /// 开：圆牌在右边，是一轮主题色的日，里面一圈白线，左半边露出水色；关：圆牌在左边，是空的纸牌，没有水。都没有朱红。
+    @Test func switchSlidesTheCoinAndUncoversTheWater() async throws {
+        func isWater(_ r: Int, _ g: Int, _ b: Int) -> Bool { abs(r - 0x5C) < 10 && abs(g - 0x9C) < 10 && abs(b - 0xCB) < 10 }
         for on in [true, false] {
             let shot = try await Shot(SunSwitch(isOn: on).environment(\.brand, Self.brand).environment(\.colorScheme, .light), size: 100)
-            let frame = CGRect(origin: .zero, size: SunSwitch.size)
-            let tinted = shot.pixels(in: frame, where: isBrand).count
-            #expect(on ? tinted > 4000 : tinted == 0, "\(on)：主题色 \(tinted)")
+            let frame = CGRect(origin: .zero, size: SunSwitch.size), center = SwitchDrawing.center(on ? 1 : 0)
+            let coin = CGRect(x: center.x - 10, y: center.y - 10, width: 20, height: 20)
+            #expect(on ? center.x > 27 : center.x < 27)
+            let tinted = shot.pixels(in: coin, where: isBrand).count
+            #expect(on ? tinted > 1500 : tinted == 0, "\(on)：圆牌上的主题色 \(tinted)")
+            let white = shot.pixels(in: coin, where: isWhite).count
+            #expect(on ? (60..<1200).contains(white) : white > 1500, "\(on)：圆牌上的白 \(white)")
             #expect(shot.pixels(in: frame) { r, g, b in r > 190 && g < 110 && b < 90 }.isEmpty)
-            // 白日那一圈的正中。
-            let sun = CGRect(x: on ? 30 : 8, y: 8, width: 12, height: 12)
-            #expect(shot.pixels(in: sun, where: isWhite).count > 1200, "\(on)：白日不在该在的那边")
-            if !on { #expect(shot.darkest(in: frame).r < 110, "关着的胶囊没有墨线") }
+            let water = shot.pixels(in: CGRect(x: 2, y: 3, width: 25, height: 22), where: isWater).count
+            #expect(on ? water > 2000 : water == 0, "\(on)：水 \(water)")
+            #expect(shot.contrast(in: CGRect(x: 26, y: 0, width: 4, height: 8)) > 1.5, "槽没有内沿")
         }
     }
 
-    /// 深色下关着的开关也看得出边。
-    @Test func switchOutlineStandsOutInDark() async throws {
+    /// 深浅两种外观下，关着的圆牌和槽都看得出边。
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark]) func switchEdgesStandOut(style: UIUserInterfaceStyle) async throws {
         let host = try await Host(ZStack(alignment: .topLeading) { Color.paperCard; SunSwitch(isOn: false) }.ignoresSafeArea(), settle: .milliseconds(200))
         defer { host.close() }
-        host.window.overrideUserInterfaceStyle = .dark
+        host.window.overrideUserInterfaceStyle = style
         try await Task.sleep(for: .milliseconds(500))
-        // 右半边只有胶囊的边，没有白日。
-        #expect(host.shot().contrast(in: CGRect(x: 30, y: 0, width: 20, height: 28)) > 4.5)
+        let shot = host.shot()
+        // 右半边只有槽，左边那块有圆牌。
+        #expect(shot.contrast(in: CGRect(x: 40, y: 0, width: 14, height: 28)) > 3)
+        #expect(shot.contrast(in: CGRect(x: 6, y: 8, width: 16, height: 12)) > 1.2)
+    }
+
+    /// 滑到半路圆牌是扁的，两头是圆的；“减少动态效果”时没有动画。
+    @Test func switchCoinSquashesOnTheWay() throws {
+        func coin(_ progress: Double) throws -> CGRect {
+            let marks = SwitchDrawing(progress: progress, brand: Self.brand, dark: false, high: false).marks
+            return try #require(marks.first { $0.name == "coin" }).path.boundingRect
+        }
+        for end in [0.0, 1] {
+            let box = try coin(end)
+            #expect(abs(box.width - 20) < 0.01 && abs(box.height - 20) < 0.01)
+        }
+        let middle = try coin(0.5)
+        #expect(middle.width > 21 && middle.height < 18)
+        #expect(SwitchDrawing.motion(still: true) == nil && SwitchDrawing.motion(still: false) != nil)
+        #expect(SwitchDrawing.slot.contains(try coin(1.04)), "弹过头出了槽")
     }
 
     // MARK: 单据
@@ -146,9 +168,9 @@ struct SettingsPartsTests {
 
     /// 平常排成一行，窄了先收起图标，字号太大时竖着排。
     @Test func segmentsStackAtHugeSizes() {
-        func height(_ size: DynamicTypeSize) -> CGFloat {
+        func height(_ size: DynamicTypeSize, width: CGFloat = 326) -> CGFloat {
             UIHostingController(rootView: AppearanceSegments(selection: .constant(.system)).environment(\.dynamicTypeSize, size))
-                .sizeThatFits(in: CGSize(width: 326, height: 1000)).height
+                .sizeThatFits(in: CGSize(width: width, height: 1000)).height
         }
         #expect(height(.large) == 44)
         func fits(_ width: CGFloat) -> CGFloat {
@@ -157,7 +179,22 @@ struct SettingsPartsTests {
         #expect(fits(222) == 44, "390 宽的屏幕上，填写格里排不成一行")
         #expect(fits(170) == 44, "收起图标还排不成一行")
         #expect(fits(100) > 130)
-        #expect(height(.accessibility5) > 130)
+        #expect(height(.accessibility5, width: 222) > 130)
+    }
+
+    /// 选中的那张往上抽两点，底下露出一道深的纸边；没选的两张不动。
+    @Test func selectedSegmentIsPulledUp() async throws {
+        for (index, option) in Appearance.allCases.enumerated() {
+            let shot = try await Shot(AppearanceSegments(selection: .constant(option)).environment(\.brand, Self.brand).frame(width: 330), size: 330)
+            for i in 0..<3 {
+                // 每张票正中一条，从上往下找纸从哪里开始。
+                let strip = CGRect(x: 110 * CGFloat(i) + 20, y: 0, width: 6, height: 6)
+                let top = try #require(shot.bounds(in: strip) { r, g, b in r + g + b < 740 }, "第 \(i + 1) 张没画出来").minY
+                #expect(abs(top - (i == index ? 0 : 2)) < 0.4, "选了 \(option.rawValue)，第 \(i + 1) 张从 \(top) 开始")
+                let foot = shot.pixels(in: CGRect(x: 110 * CGFloat(i) + 20, y: 41, width: 6, height: 3)) { r, g, b in r + g + b < 520 }.count
+                #expect(i == index ? foot >= 60 : foot <= 40, "第 \(i + 1) 张下面的纸边 \(foot)")
+            }
+        }
     }
 
     // MARK: 时间
@@ -273,15 +310,15 @@ struct SettingsPartsTests {
 
     // MARK: 样张、时间牌、日戳
 
-    /// 顶上的样张是活的：标签是主题色，换印面时邮票里的太阳跟着换。
+    /// 顶上的样张是活的：标签是一枚主题色的荷札，换印面时邮票里的太阳跟着换。
     @Test func sampleFollowsThemeAndSeal() async throws {
         func shot(_ face: SealFace) async throws -> Shot {
             try await Shot(SamplePostcard(width: 240, tag: true).environment(\.brand, Self.brand).environment(\.sealFace, face)
                 .environment(\.colorScheme, .light), size: 260)
         }
         let original = try await shot(.original)
-        let foot = CGRect(x: 8, y: 160, width: 100, height: 26)
-        #expect(original.pixels(in: foot, where: isBrand).count > 150, "纸边上没有主题色的标签")
+        let foot = CGRect(x: 8, y: 160, width: 110, height: 40)
+        #expect(original.pixels(in: foot, where: isBrand).count > 150, "纸边上没有主题色的荷札")
         // 方印当不了太阳，画一轮红日：没有白字，红得更满。
         let square = try await shot(SealFace(text: "山", cut: .white, shape: .square))
         let stamp = CGRect(x: 195, y: 2, width: 44, height: 50)

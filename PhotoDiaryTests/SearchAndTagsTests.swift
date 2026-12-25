@@ -172,6 +172,20 @@ struct SearchAndTagsTests {
         #expect(TagCover.flash == .milliseconds(600))
     }
 
+    /// 选择模式里没选的封面：照片退后一层，荷札照样是实的，字的颜色不变淡。
+    @Test func dimmedCoverKeepsItsSlipOpaque() async throws {
+        let store = await filledStore()
+        var counts: [Int] = []
+        for dimmed in [false, true] {
+            let cover = page(TagCover(name: "旅行", detail: "1 篇", dimmed: dimmed).frame(width: 180).background(Color.canvas), store: store)
+            let shot = try await Shot(cover, size: 260)
+            // 荷札压在照片下沿，名字在这一块里。
+            counts.append(shot.pixels(in: CGRect(x: 36, y: 158, width: 44, height: 36)) { r, g, b in abs(r - 47) < 14 && abs(g - 102) < 14 && abs(b - 144) < 14 }.count)
+        }
+        #expect(counts[0] > 200, "没找到名字：\(counts)")
+        #expect(abs(counts[0] - counts[1]) < 20, "荷札跟着照片变淡了：\(counts)")
+    }
+
     /// 只有从标签页点封面进来才放大；详情页的标签、回顾的封面照常推入。
     @Test func onlyTheTagsPageZooms() {
         #expect(Route.tag("旅行") == .tag("旅行", zooms: false))

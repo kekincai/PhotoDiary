@@ -103,8 +103,7 @@ struct FirstScanView: View {
                 .foregroundStyle(Color.meta)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: progress?.done)
-                ProgressView(value: progress.map { Double($0.done) / Double($0.total) } ?? 0)
-                    .tint(Color.ink)
+                PaperProgress(value: fraction)
                     .padding(.top, 4)
                     .animation(.snappy, value: progress?.done)
             }
@@ -508,10 +507,10 @@ struct MapContent: View {
                     Text("写过说明的照片里，还没有带位置的")
                         .multilineTextAlignment(.center)
                 }
-                    .font(.footnote)
-                    .foregroundStyle(Color.ink)
-                    .padding(.horizontal, Metrics.page).padding(.vertical, 12)
-                    .glassEffect(.regular, in: .capsule)
+                .font(.footnote)
+                .padding(.horizontal, Metrics.page).padding(.vertical, 12)
+                .paperChip(radius: 6, framed: true)
+                .padding(.horizontal, Metrics.page)
             }
         }
     }

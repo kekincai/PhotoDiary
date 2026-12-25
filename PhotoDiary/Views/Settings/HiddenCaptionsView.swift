@@ -116,7 +116,7 @@ private struct AddCaptionRow: View {
                         .onSubmit(submit)
                         .accessibilityIdentifier("caption-draft")
                     if !draft.isEmpty {
-                        ClearButton { draft = "" }
+                        PaperClearButton { draft = "" }
                             .padding(.vertical, -4)
                     }
                 }

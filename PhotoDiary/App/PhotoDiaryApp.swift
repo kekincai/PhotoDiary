@@ -83,6 +83,8 @@ struct PhotoDiaryApp: App {
                     WidgetBridge.shared.scheduleUpdate()
                     updateHomeScreenShortcuts()
                 }
+                // 手表跟着换主题色。
+                .onChange(of: brandHex) { WatchBridge.shared.scheduleSync() }
                 .onAppear {
                     appearance.apply()
                     Self.limitMacWindowSize()

@@ -41,7 +41,10 @@ final class SearchAndTagsTests: DiaryUITestCase {
     /// 选两天：先点的是起点，后点的是终点，中间在范围里；再点一下重新开始。
     @MainActor func testDateRangeStartEndAndRestart() {
         openTab("搜索")
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "选择日期")).firstMatch, "时间卡片：选择日期")
+        // 矮的屏幕（iPhone Duo）上这张卡片在一屏以外，格子是懒加载的，先滚到。
+        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "选择日期")).firstMatch
+        scrollTo(pick)
+        tap(pick, "时间卡片：选择日期")
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "今天，")).firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 10), "日历里没有今天")
         XCTAssertFalse(app.buttons["完成"].isEnabled, "还没选日期就能完成")

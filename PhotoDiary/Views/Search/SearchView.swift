@@ -1,8 +1,8 @@
 import SwiftUI
 import Photos
 
-/// 搜索：输入前按标签、地点、时间浏览；搜索框在底部。基于本地索引。
-/// 底栏左边的 🔍 是“当前标签”：有输入、筛选、键盘或滚动过时点它回到起点（浏览页顶部）；已在起点再点换出标签栏。
+/// 搜索：输入前按标签、地点、时间浏览；查询单（搜索框）在标题下面，往下滚时贴在导航栏下。基于本地索引。
+/// 再点标签栏里的“搜索”：有输入、筛选或滚动过时回到起点（浏览页顶部）；已在起点就开始输入。
 struct SearchView: View {
     enum Range: Hashable {
         case any, month, year, onThisDay, custom
@@ -17,7 +17,7 @@ struct SearchView: View {
             }
         }
 
-        /// 时间块左上角的图标。
+        /// 纸带左端的图标。
         var glyph: String {
             switch self {
             case .any, .month: "calendar"
@@ -31,7 +31,6 @@ struct SearchView: View {
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(Intelligence.self) private var intelligence
-    @Environment(\.brand) private var brand
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     /// 模型从输入的句子里拆出来的条件（“去年夏天在海边” → 日期 + 关键词）。
@@ -51,12 +50,17 @@ struct SearchView: View {
     @State private var phase: ScrollPhase = .idle
     private static let clearPull: CGFloat = 96
     @FocusState private var focused: Bool
-    /// 浏览页滚动位置在顶部附近（点 🔍 判断是否已在起点）。
+    /// 浏览页滚动位置在顶部附近（再点“搜索”判断是否已在起点）。
     @State private var nearTop = true
-    /// 点 🔍 回到起点时加一，没有筛选变化时也滚回顶部。
+    /// 查询单贴住了导航栏：下面多一道细线，和滚过去的内容分开。
+    @State private var pinned = false
+    /// 再点“搜索”回到起点时加一，没有筛选变化时也滚回顶部。
     @State private var startRequests = 0
     @Environment(\.isWide) private var wide
     @Environment(\.assistiveTechnology) private var assistive
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// 地点那一排的高度跟着字号走，和票自己算的一样。
+    @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
     private var isTypingTag: Bool { trimmed.hasPrefix("#") || trimmed.hasPrefix("＃") }
@@ -67,20 +71,24 @@ struct SearchView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if isTypingTag {
-                    tagSuggestions
-                } else if !isFiltering {
-                    browse.transition(.opacity)
-                } else {
-                    Group {
-                        filterBar
-                        resultsList
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                Section {
+                    if isTypingTag {
+                        tagSuggestions
+                    } else if !isFiltering {
+                        browse.transition(.opacity)
+                    } else {
+                        Group {
+                            filterBar
+                            resultsList
+                        }
+                        .transition(.opacity)
                     }
-                    .transition(.opacity)
+                } header: {
+                    searchBar
                 }
             }
-            .padding(.bottom, 40)
+            .padding(.bottom, Metrics.bottomBarInset)
             // 点空白处收起键盘。
             .background {
                 Color.clear
@@ -106,10 +114,13 @@ struct SearchView: View {
         } action: { _, top in
             nearTop = top
         }
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            geo.contentOffset.y + geo.contentInsets.top > 4
+        } action: { _, now in
+            pinned = now
+        }
         .onScrollPhaseChange { _, newPhase in
             phase = newPhase
-            // 换出标签栏后又滚动页面：还在搜，换回搜索框。
-            if newPhase == .interacting, router.searchShowsTabBar { router.searchShowsTabBar = false }
             if newPhase != .interacting, armed { clearFilters() }
             if newPhase == .idle { pull.value = 0 }
         }
@@ -125,6 +136,8 @@ struct SearchView: View {
         .onChange(of: router.tab == .search && router.searchPath.isEmpty) { _, visible in
             if !visible { focused = false }
         }
+        .onChange(of: focused) { _, typing in router.isTypingSearch = typing }
+        .onChange(of: router.scrollToTopRequests[.search]) { backToStart() }
         // 快捷指令带着文字打开：换成这段文字，其他条件清掉。
         .onChange(of: router.searchRequest, initial: true) { _, request in
             guard let request else { return }
@@ -135,8 +148,8 @@ struct SearchView: View {
             query = request
         }
         .navigationTitle("搜索")
-        .toolbarTitleDisplayMode(.large)
-        .safeAreaInset(edge: .bottom, spacing: 0) { searchBar }
+        // 大标题就写在顶栏那一行：这一页顶栏没有按钮，另起一行的话上面空一大截。
+        .toolbarTitleDisplayMode(.inlineLarge)
         // 停下来半秒再问模型；字面匹配的结果先出来，模型拆出来的条件到了再并进去。
         .task(id: trimmed) {
             let text = trimmed
@@ -182,8 +195,8 @@ struct SearchView: View {
         } else {
             if !store.tagCounts.isEmpty {
                 groupTitle(String(localized: "标签", bundle: .app, locale: .app)).padding(.top, 16)
-                // 每枚签左边自带 10 点线位，签与签之间看上去是 14。
-                FlowLayout(spacing: 4, lineSpacing: 8) {
+                // 每枚签左边自带 13 点线位，签与签之间看上去是 15。
+                FlowLayout(spacing: 2, lineSpacing: 8) {
                     ForEach(store.tagCounts, id: \.name) { tag in
                         Button { tags = [tag.name]; focused = false } label: { TagLabel(name: tag.name, count: tag.count, size: .large) }
                             .buttonStyle(.tag)
@@ -198,17 +211,18 @@ struct SearchView: View {
             if !places.isEmpty {
                 groupTitle(String(localized: "地点", bundle: .app, locale: .app)).padding(.top, 28)
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 8) {
+                    // 像一版票：隔开一点，齿孔看得清。
+                    LazyHStack(spacing: 10) {
                         ForEach(places, id: \.name) { item in
-                            Button { place = item.name; focused = false } label: { placeCard(item) }
-                                .buttonStyle(.press)
+                            Button { place = item.name; focused = false } label: { placeStamp(item) }
+                                .buttonStyle(.card)
                         }
                     }
                 }
-                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .contentMargins(.horizontal, Metrics.page, for: .scrollContent)
                 .scrollIndicators(.hidden)
-                .frame(height: 172)
-                // 卡片的投影不被滚动区域裁掉。
+                .frame(height: PlaceStampLayout(type: CardType.scale(type)).size.height)
+                // 纸的侧面、按下时沉下去的那一点不被滚动区域裁掉。
                 .scrollClipDisabled()
             }
 
@@ -216,14 +230,16 @@ struct SearchView: View {
             // 每段时间的日记只查一次：卡片上的篇数和封面都从这里取。
             let found = timeEntries
             let covers = timeCovers(found)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: wide ? 4 : 2), spacing: 10) {
+            // 辅助功能字号下一行一捆：两列的话纸带上写不下。
+            let columns = (wide ? 4 : 2) / (typeSize.isAccessibilitySize ? 2 : 1)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 12) {
                 ForEach(timeOptions, id: \.self) { option in
                     Button {
                         focused = false
                         // 自选日期：在日历里点完“完成”才生效。
                         if option == .custom { showCustom = true } else { range = option }
-                    } label: { timeTile(option, count: found[option]?.count ?? 0, cover: covers[option]) }
-                        .buttonStyle(.press)
+                    } label: { timeBundle(option, count: found[option]?.count ?? 0, cover: covers[option]) }
+                        .buttonStyle(.card)
                 }
             }
             .padding(.horizontal, Metrics.page)
@@ -263,43 +279,11 @@ struct SearchView: View {
         ].compactMapValues { $0 }
     }
 
-    /// 时间范围也用照片表示，和地点卡片一样压白字。
-    /// 每块左上角一个小图标。
-    private func timeTile(_ option: Range, count: Int, cover: String?) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Metrics.Radius.card, style: .continuous)
-        return (cover == nil ? Color.paperCard : Color.tile)
-            .frame(height: 96)
-            .overlay {
-                if let cover {
-                    AssetImage(id: cover, pointSize: CGSize(width: 220, height: 96))
-                    PhotoScrim(edge: .bottom, strength: 0.6)
-                }
-            }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(option.title)
-                        .font(.callout.weight(.semibold))
-                        .lineLimit(1)
-                    if count > 0 {
-                        Text("\(count) 篇")
-                            .font(.caption.weight(.medium).monospacedDigit()).fontDesign(.rounded)
-                            .opacity(0.85)
-                    }
-                }
-                .foregroundStyle(cover == nil ? Color.ink : .white)
-                .padding(12)
-            }
-            .overlay(alignment: .topLeading) { TileGlyph(name: option.glyph, size: 16, onPhoto: cover != nil) }
-            .clipShape(shape)
-            .overlay {
-                shape.strokeBorder(cover == nil ? Color.rim : .white.opacity(0.16), lineWidth: 0.5)
-                    .allowsHitTesting(false)
-            }
-            .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
-            .contentShape(shape)
-            // 固定高度的照片块：字号封顶，读不清的靠 VoiceOver 和大字查看。
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .accessibilityElement(children: .combine)
+    /// 一段时间是一捆扎着的明信片，最上面一张是封面。
+    private func timeBundle(_ option: Range, count: Int, cover: String?) -> some View {
+        CardPhoto(id: cover, pointSize: CGSize(width: typeSize.isAccessibilitySize ? 380 : 220, height: 120)) {
+            TimeBundle(title: option.title, glyph: option.glyph, count: count, picture: $0)
+        }
     }
 
     private func groupTitle(_ title: String) -> some View {
@@ -308,38 +292,12 @@ struct SearchView: View {
             .padding(.bottom, 14)
     }
 
-    /// 地点卡片：封面是这个地点的代表照片，浏览时不换。
-    private func placeCard(_ item: DiaryStore.PlaceGroup) -> some View {
-        AssetImage(id: item.cover, pointSize: CGSize(width: 140, height: 172))
-            .frame(width: 140, height: 172)
-            .overlay(alignment: .bottom) {
-                PhotoScrim(edge: .bottom, strength: 0.62)
-                    .frame(height: 103)
-            }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name)
-                        .font(.callout.weight(.semibold))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    Text("\(item.count) 篇")
-                        .font(.caption.weight(.medium).monospacedDigit()).fontDesign(.rounded)
-                        .opacity(0.85)
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
-            }
-            .overlay(alignment: .topLeading) { TileGlyph(name: "place", size: 14, onPhoto: true) }
-            .clipShape(.rect(cornerRadius: Metrics.Radius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Metrics.Radius.card, style: .continuous)
-                    .strokeBorder(.white.opacity(0.16), lineWidth: 0.5)
-                    .allowsHitTesting(false)
-            }
-            .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .accessibilityElement(children: .combine)
+    /// 一个地点是一枚纪念邮票：封面是这个地点的代表照片，浏览时不换；戳上的日子是封面那一篇的。
+    private func placeStamp(_ item: DiaryStore.PlaceGroup) -> some View {
+        let day = store.entry(item.cover)?.displayDate
+        return CardPhoto(id: item.cover, pointSize: PlaceStampLayout(type: CardType.scale(type)).picture.size) {
+            PlaceStamp(name: item.name, count: item.count, date: day.map(DiaryDates.postmark) ?? "", year: day.map(DiaryDates.year) ?? "", picture: $0)
+        }
     }
 
     // MARK: 输入 # 时：标签联想
@@ -356,7 +314,7 @@ struct SearchView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Metrics.text)
             } else {
-                FlowLayout(spacing: 4, lineSpacing: 8) {
+                FlowLayout(spacing: 2, lineSpacing: 8) {
                     ForEach(matches, id: \.name) { tag in
                         Button {
                             if !tags.contains(tag.name) { tags.append(tag.name) }
@@ -526,72 +484,55 @@ struct SearchView: View {
         }
     }
 
-    // MARK: 底部：🔍 + 一条纸做的搜索框
+    // MARK: 查询单：标题下面，滚动时吸顶
 
     private var searchBar: some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                // iPad 有系统标签栏，左边不需要 🔍。
-                if !wide {
-                    Button(action: tapSearchTab) {
-                        Image(AppTab.search.symbol)
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(brand)
-                            .frame(width: 54, height: 54)
-                            .contentShape(.circle)
-                    }
-                    .buttonStyle(.press)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel(isAtStart
-                        ? Text("展开标签栏，当前是\(AppTab.search.title)")
-                        : Text("回到搜索首页"))
-                    .accessibilityIdentifier("search-dock-tab")
-                    .largeContent(AppTab.search.title, image: AppTab.search.symbol)
-                }
-
-                HStack(spacing: 10) {
-                    Image("glyph.search")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Color.ink)
-                        .accessibilityHidden(true)
-                    TextField(text: $query, prompt: Text("日记内容、地点、#标签#").foregroundStyle(Color.meta)) { Text("日记内容、地点、#标签#") }
-                        .font(.body)
-                        .focused($focused)
-                        .submitLabel(.search)
-                        .onSubmit(submit)
-                    if !query.isEmpty {
-                        // 清除只清空文字，键盘保留，方便接着输入（系统搜索框的做法）。
-                        PaperClearButton { query = "" }
-                            .padding(.trailing, -12)
-                    }
-                }
-                .padding(.horizontal, Metrics.page)
-                .frame(minHeight: 54)
-                .paperField(cornerRadius: Metrics.Radius.tile)
-                .onTapGesture { focused = true }
+        HStack(spacing: 0) {
+            Image("glyph.search")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                .font(.system(size: 20, weight: .medium))
+                .frame(width: 50)
+                .slipStub(.leading)
+                .accessibilityHidden(true)
+            TextField(text: $query, prompt: Text("日记内容、地点、#标签#").foregroundStyle(Color.meta)) { Text("日记内容、地点、#标签#") }
+                .font(.body)
+                .focused($focused)
+                .submitLabel(.search)
+                .onSubmit(submit)
+                .padding(.leading, 12)
+                .padding(.trailing, 8)
+                .frame(minHeight: 50)
+            if !query.isEmpty {
+                // 清除只清空文字，键盘保留，方便接着输入（系统搜索框的做法）。
+                PaperClearButton { query = "" }
+                    .transition(.opacity)
             }
         }
+        .contentShape(.rect)
+        .onTapGesture { focused = true }
+        .paperField(cornerRadius: 6)
+        .animation(reduceMotion ? nil : .snappy, value: query.isEmpty)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .frame(maxWidth: 640)
         .padding(.horizontal, Metrics.page)
-        .padding(.bottom, 6)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .frame(maxWidth: .infinity)
-        .background(alignment: .bottom) {
-            BottomFade(height: 140).ignoresSafeArea(edges: .bottom)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            // 吸顶以后上面（导航栏、状态栏）也是纸色，滚过去的照片不会在标题后面糊着露出来。
+            Color.canvas.padding(.top, -400).opacity(pinned ? 1 : 0)
         }
-        // 换成标签栏时只是藏起来，不拿走：拿走的话底部安全区变了，页面会跳一下。
-        .opacity(hidesBar ? 0 : 1)
-        .allowsHitTesting(!hidesBar)
-        .accessibilityHidden(hidesBar)
-        .animation(.move, value: hidesBar)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.hairline).frame(height: 0.5).opacity(pinned ? 1 : 0).accessibilityHidden(true)
+        }
+        .animation(.easeOut(duration: 0.12), value: pinned)
     }
 
-    private var hidesBar: Bool { !wide && router.searchShowsTabBar }
-
-    /// 左下角 🔍：和“再点当前标签”一样先回到起点；已在起点再点，换出标签栏去别的标签。
-    private func tapSearchTab() {
+    /// 再点标签栏里的“搜索”：先回到起点；已在起点就开始输入（系统标签栏的做法）。
+    private func backToStart() {
         if isAtStart {
-            router.searchShowsTabBar = true
+            focused = true
             return
         }
         focused = false
@@ -678,7 +619,7 @@ struct FilterToken: View {
             Button(action: tear) {
                 Image("glyph.xmark")
                     .font(.footnote.weight(.bold))
-                    // 签只有 34 高：点按区往四周让出去，够 44。
+                    // 签只有 36 高：点按区往四周让出去，够 44。
                     .contentShape(Rectangle().inset(by: -15))
             }
             .buttonStyle(.plain)
@@ -690,10 +631,14 @@ struct FilterToken: View {
         .onAppear { withAnimation(.linear(duration: TagMotion.hangTime)) { hung = 1 } }
     }
 
-    /// 先撕票根、签身掉下去，再真的去掉这个条件。连着点只算一次。
+    /// 先撕票根；签身开始掉的同时就去掉这个条件，旁边的签一起靠过来。连着点只算一次。
     private func tear() {
         guard torn == 0 else { return }
-        withAnimation(.linear(duration: TagMotion.tearTime)) { torn = 1 } completion: { remove() }
+        withAnimation(.linear(duration: TagMotion.tearTime)) { torn = 1 }
+        Task {
+            try? await Task.sleep(for: .seconds(TagMotion.stubTime))
+            remove()
+        }
     }
 }
 
@@ -728,29 +673,5 @@ private struct TokenFace: View {
             Text(verbatim: label)
         }
         .contentShape(Rectangle().inset(by: -8))
-    }
-}
-
-/// 时间块、地点卡片左上角的小图标：照片上是白的，底下压一层暗，亮天空上也看得清。
-private struct TileGlyph: View {
-    let name: String
-    let size: CGFloat
-    let onPhoto: Bool
-
-    var body: some View {
-        Image("glyph.\(name)")
-            .font(.system(size: size, weight: .semibold))
-            .symbolRenderingMode(.monochrome)
-            .foregroundStyle(onPhoto ? Color.white : Color.ink)
-            .shadow(color: .black.opacity(onPhoto ? 0.55 : 0), radius: 4)
-            .padding(12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background {
-                if onPhoto {
-                    LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .topLeading, endPoint: .center)
-                }
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }

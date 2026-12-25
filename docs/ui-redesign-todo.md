@@ -1,5 +1,7 @@
 # PhotoDiary UI 改版实施清单
 
+> 已作废：这是 2026-12-14 的旧清单，没有再维护；做什么、做到哪以 [redesign-spec.md](redesign-spec.md) 为准。
+
 交给 Claude 的起点 · 2026-12-14。先读 [CLAUDE.md](../CLAUDE.md)、[目标方案](ui-redesign.md)，用浏览器打开[三屏排版样张](ui-redesign-study.html)。以现有工作区为基础，保留未提交改动。先做 P0 并看图，再继续 P1、P2。不要从设置换底色或给导出图补描边开始。
 
 ## 当前进度

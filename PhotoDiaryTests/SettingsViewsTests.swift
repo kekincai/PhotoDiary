@@ -1,3 +1,4 @@
+import OSLog
 import Photos
 import SwiftUI
 import Testing
@@ -9,6 +10,8 @@ import UIKit
 @MainActor
 struct SettingsViewsTests {
     private static let brand = Color(hex: "#2F6690")
+
+    init() { AccessibilityTree.build() }
 
     private func isSun(_ r: Int, _ g: Int, _ b: Int) -> Bool { r > 190 && g < 110 && b < 90 }
 
@@ -100,16 +103,159 @@ struct SettingsViewsTests {
         #expect(width(true) > 60)
     }
 
-    /// 深浅色三段：选中的那段是主题色浅底、主题色字，另外两段不是。
+    /// 深浅色三段：选中的那张平涂淡淡的水色，另外两张是纸色。
     @Test func appearanceSegmentsMarkTheSelectedOne() async throws {
+        let picked = UIColor(PaperInks(brand: Self.brand, dark: false, high: false).picked)
+        var c = (CGFloat(0), CGFloat(0), CGFloat(0))
+        picked.getRed(&c.0, green: &c.1, blue: &c.2, alpha: nil)
         for (index, option) in Appearance.allCases.enumerated() {
             let view = AppearanceSegments(selection: .constant(option)).environment(\.brand, Self.brand).frame(width: 330)
             let shot = try await Shot(view, size: 330)
             for i in 0..<3 {
-                let cell = CGRect(x: 4 + CGFloat(i) * 108, y: 4, width: 106, height: 36)
-                let tinted = shot.pixels(in: cell) { r, g, b in abs(r - 0x2F) < 12 && abs(g - 0x66) < 12 && abs(b - 0x90) < 12 }.count
-                #expect(i == index ? tinted > 150 : tinted < 20, "选了 \(option.rawValue)，第 \(i + 1) 段主题色 \(tinted)")
+                let cell = CGRect(x: 8 + CGFloat(i) * 110, y: 8, width: 94, height: 30)
+                let washed = shot.pixels(in: cell) { r, g, b in abs(r - Int(c.0 * 255)) < 5 && abs(g - Int(c.1 * 255)) < 5 && abs(b - Int(c.2 * 255)) < 5 }.count
+                #expect(i == index ? washed > 94 * 30 * 9 / 2 : washed == 0, "选了 \(option.rawValue)，第 \(i + 1) 张水色 \(washed)")
             }
+        }
+    }
+
+    // MARK: 填写格
+
+    /// 说明格式那一格填的是示例原文里的标签和日期行，三种语言都有，都真的在原文里。
+    @Test func formatSpecimenComesFromTheSample() {
+        defer { AppLanguage.apply(.chinese, persist: false) }
+        for language in [AppLanguage.chinese, .japanese, .english] {
+            AppLanguage.apply(language, persist: false)
+            let sample = CaptionSample.current, specimen = sample.specimen
+            #expect(specimen.hasPrefix("#") && specimen.hasSuffix("— 2026.10.31") && !specimen.contains("\n"), "\(language)：\(specimen)")
+            #expect(sample.caption.contains(sample.tagLine) && sample.caption.contains("— 2026.10.31"))
+            #expect(!sample.opening.isEmpty && sample.caption.hasPrefix(sample.opening), "\(language)：\(sample.opening)")
+            // iPhone 17e（390 宽）上，去掉页边、格子的边和行尾的符号，标签和日期行一个字不少，前面还露得出几个字。
+            let room = 390 - Metrics.page * 2 - SettingsMetrics.inset * 2 - 24
+            let marks = (specimen as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)]).width
+            #expect(marks < room - 80, "\(language)：\(marks)，一行有 \(room)")
+        }
+    }
+
+    /// 诊断日志的条数：上次数到过的一打开就写着，数完原地换成新的，中间不空。
+    @Test func logCountStartsFromTheLastOne() async throws {
+        let before = SettingsView.lastLogCount
+        defer { SettingsView.lastLogCount = before }
+        Log.app.notice("测试：数日志")
+        SettingsView.lastLogCount = 98765
+        let store = await startedStore(FakeLibrary())
+        let host = try await Host(SettingsView().environment(store).environment(Router()).environment(Intelligence())
+            .environment(\.locale, AppLanguage.current.locale), settle: .milliseconds(50))
+        defer { host.close() }
+        func row() -> String {
+            EditorPageTests.Element.all(in: host.window).map { "\($0.label) \($0.object.accessibilityValue ?? "")" }.first { $0.contains("导出诊断日志") } ?? ""
+        }
+        #expect(row().contains("98765") || row().contains("98,765") || SettingsView.lastLogCount != 98765, "没有先写上次的条数：\(row())")
+        for _ in 0..<150 where SettingsView.lastLogCount == 98765 {
+            #expect(row().contains("条"), "数的时候那格空了")
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let count = try #require(SettingsView.lastLogCount)
+        #expect(count != 98765 && count > 0)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(row().contains("条") && !row().contains("98"), "没有换成新的条数：\(row())")
+    }
+
+    /// 日志数得出条数，记一条就多。
+    @Test func logCountGrows() async throws {
+        Log.app.notice("测试：数日志")
+        let before = try await Log.count()
+        #expect(before > 0)
+        Log.app.notice("测试：数日志")
+        try await Task.sleep(for: .milliseconds(200))
+        let after = try await Log.count()
+        #expect(after > before)
+    }
+
+    /// 设置整页：几格都填上了；印只在顶上样张的邮票里，下面一处朱红都没有。
+    @Test(arguments: [false, true]) func settingsPageIsFilledAndHasOneSeal(dark: Bool) async throws {
+        let library = FakeLibrary()
+        library.seed("a", caption: "晚霞", date: date(2026, 10, 1))
+        library.seed("b", caption: "不算日记的说明", date: date(2026, 10, 2))
+        let defaults = isolatedDefaults()
+        defaults.set(["不算日记的说明"], forKey: CaptionFilter.defaultsKey)
+        let store = await startedStore(library, defaults: defaults)
+        #expect(store.hiddenCaptionCounts().values.reduce(0, +) == 1)
+        let height: CGFloat = 1180
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: height)
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        window.rootViewController = UIHostingController(rootView: SettingsView().environment(store).environment(Router()).environment(Intelligence())
+            .environment(\.locale, AppLanguage.current.locale))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(1500))
+        // 读系统的日志要一两秒，条数晚一点才填上。
+        func filled() -> [String] { EditorPageTests.Element.all(in: window).map { "\($0.label) \($0.object.accessibilityValue ?? "")" } }
+        for _ in 0..<80 where !filled().contains(where: { $0.contains("导出诊断日志") && $0.contains("条") }) { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(filled().contains { $0.contains("导出诊断日志") && $0.contains("条") }, "日志那格是空的：\(filled())")
+        #expect(filled().contains { $0.contains("隐藏的说明") && $0.contains("1 张") }, "隐藏的说明那格是空的")
+        let shot = Shot(window: window)
+        let red = try #require(shot.bounds(in: window.bounds, where: isSun), "样张的邮票里没有太阳")
+        #expect(red.height < 40, "朱红不止一处：\(red)")
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "build/ideas/slips")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        try image.pngData()?.write(to: folder.appending(path: "settings\(dark ? "-dark" : "-light").png"))
+    }
+
+    /// 说明格式页两边对照：上面排好的样子里标签是荷札，下面的原文里是“#旅行#”，各只有一处。
+    @Test(arguments: [false, true]) func captionFormatPageShowsBothReadings(dark: Bool) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 1100)
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        window.rootViewController = UIHostingController(rootView: NavigationStack { CaptionFormatView() }
+            .environment(\.brand, Self.brand).environment(\.locale, AppLanguage.current.locale))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        // 测试机右边有侧栏：窗口加宽，内容还是 390。
+        let side = window.safeAreaInsets
+        window.frame.size.width = 390 + side.left + side.right
+        try await Task.sleep(for: .milliseconds(1200))
+        let labels = EditorPageTests.Element.all(in: window).map(\.label)
+        #expect(labels.filter { $0 == Spoken.tag("旅行") }.count == 1, "排好的样子里没有荷札：\(labels)")
+        let raw = labels.filter { $0.contains("#") }
+        #expect(raw.count == 1 && raw.first?.contains("#旅行#\n— 2026.10.31") == true, "“#旅行#”只该在原文里：\(raw)")
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "build/ideas/slips")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        let area = CGRect(x: side.left, y: 0, width: 390, height: window.bounds.height)
+        let image = UIGraphicsImageRenderer(bounds: area).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        try image.pngData()?.write(to: folder.appending(path: "caption-format\(dark ? "-dark" : "-light").png"))
+    }
+
+    /// 开关、分段的样张写到 build/ideas/slips（工程目录在才写）。
+    @Test func samples() throws {
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "build/ideas/slips")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        for dark in [false, true] {
+            func save(_ name: String, scale: CGFloat, _ view: some View) throws {
+                let renderer = ImageRenderer(content: view.padding(16).background(Color.paperCard)
+                    .environment(\.brand, Color.brand(hex: "#2F6690")).environment(\.locale, AppLanguage.current.locale)
+                    .environment(\.colorScheme, dark ? .dark : .light).environment(\.displayScale, 3))
+                renderer.scale = scale
+                try UIImage(cgImage: #require(renderer.cgImage)).pngData()?.write(to: folder.appending(path: "\(name)\(dark ? "-dark" : "-light").png"))
+            }
+            try save("switch-closeup", scale: 12, HStack(spacing: 16) { SunSwitch(isOn: false); SunSwitch(isOn: true) })
+            try save("switch-motion", scale: 6, HStack(spacing: 12) {
+                ForEach([0, 0.2, 0.4, 0.6, 0.8, 1.03, 1], id: \.self) { t in
+                    Canvas { context, _ in SwitchDrawing(progress: t, brand: Color.brand(hex: "#2F6690"), dark: dark, high: false).draw(in: context) }
+                        .frame(width: SwitchDrawing.size.width, height: SwitchDrawing.size.height)
+                }
+            })
+            try save("segments", scale: 3, VStack(spacing: 14) {
+                ForEach(Appearance.allCases) { AppearanceSegments(selection: .constant($0)).frame(width: 222) }
+                SettingsSegments(name: Text(verbatim: "刻法"), options: [0, 1], selection: .constant(0)) { ["白文", "朱文"][$0] }.frame(width: 222)
+                SettingsSegments(name: Text(verbatim: "印形"), options: [0, 1], selection: .constant(0)) { ["方", "圆"][$0] }.frame(width: 222).disabled(true)
+                AppearanceSegments(selection: .constant(.light)).frame(width: 110)
+            })
+            try save("segments-closeup", scale: 12, AppearanceSegments(selection: .constant(.light)).frame(width: 222))
         }
     }
 
@@ -193,7 +339,7 @@ struct SettingsViewsTests {
         for language in ["en", "ja"] {
             let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
             let bundle = try #require(Bundle(path: path))
-            for key in ["拷贝", "已拷贝", "小时", "分钟", "清除", "邮票", "收寄", "信箱", "问询", "刻法", "印形"] {
+            for key in ["拷贝", "已拷贝", "小时", "分钟", "清除", "邮票", "收寄", "信箱", "问询", "刻法", "印形", "%lld 条"] {
                 #expect(bundle.localizedString(forKey: key, value: "缺", table: nil) != "缺", "\(language)：\(key)")
             }
         }

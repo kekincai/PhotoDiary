@@ -45,11 +45,11 @@ struct TagsView: View {
         .toolbarTitleDisplayMode(.large)
         .toolbar {
             if !store.tagCounts.isEmpty { LargeHeading(subtitle: Text(subtitle)) }
-            ToolbarItem(placement: .topBarTrailing) {
-                if !store.tagCounts.isEmpty {
+            if !store.tagCounts.isEmpty {
+                PaperToolbarItem(placement: .topBarTrailing, primary: selecting) {
                     // 和设置、选日期的“完成”一样用图标；读屏照样读“选择”“完成”。
-                    // “选择”跟返回按钮一样是墨色；选择中的“完成”才用主题色。
-                    Button(selecting ? "完成" : "选择", glyph: selecting ? "checkmark" : "check.circle", color: selecting ? brand : .ink) {
+                    // “选择”跟返回按钮一样是纸色；选择中的“完成”才涂主题色。
+                    Button(selecting ? "完成" : "选择", glyph: selecting ? "checkmark" : "check.circle", color: selecting ? .white : .ink) {
                         withAnimation(.snappy) {
                             selecting.toggle()
                             selection.removeAll()
@@ -57,20 +57,8 @@ struct TagsView: View {
                     }
                 }
             }
-            if selecting {
-                ToolbarItem(placement: .bottomBar) {
-                    let merging = selection.count > 1
-                    // 工具栏里的 Label 只留图标（labelStyle 也不管用）：这两件事光看图标分不清，自己排图标和字。
-                    Button { startRename(selection) } label: {
-                        HStack(spacing: 6) {
-                            Image.bridged(merging ? "tag" : "pencil").renderingMode(.template).accessibilityHidden(true)
-                            Text(merging ? "合并 \(selection.count) 个标签" : "改名")
-                        }
-                    }
-                    .disabled(selection.isEmpty)
-                }
-            }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if selecting { bottomSlip.transition(.move(edge: .bottom).combined(with: .opacity)) } }
         .overlay { if let working { progress(working) } }
         .noteDialog(renameTitle, isPresented: .constant(renaming != nil), message: Text("会修改所有相关照片的说明，并同步照片关键词。"),
                     field: NoteField(prompt: "标签名", text: $newName),
@@ -88,19 +76,26 @@ struct TagsView: View {
         }
     }
 
-    /// 浮在封面上：垫一层玻璃，压在照片上也看得清。
-    private func progress(_ count: Int) -> some View {
-        VStack(spacing: Metrics.Spacing.m) {
-            InkSpinner(.large).accessibilityHidden(true)
-            Text("正在改 \(count) 张照片的说明")
-                .font(.subheadline.weight(.medium).monospacedDigit())
-                .foregroundStyle(Color.ink)
-                .multilineTextAlignment(.center)
+    /// 选择时底下的一张单子：选一个是改名，选几个是合并。
+    private var bottomSlip: some View {
+        let merging = selection.count > 1
+        return Button { startRename(selection) } label: {
+            HStack(spacing: 6) {
+                Image(merging ? "glyph.tag" : "glyph.pencil").accessibilityHidden(true)
+                Text(merging ? "合并 \(selection.count) 个标签" : "改名")
+            }
+            .font(.headline)
+            .padding(.horizontal, 20)
         }
-        .padding(Metrics.Spacing.xl)
-        .glassEffect(.regular, in: .rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
-        .padding(.horizontal, Metrics.page)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(PaperSlipStyle(height: 50))
+        .disabled(selection.isEmpty)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .bottom) { BottomFade(height: 130).ignoresSafeArea(edges: .bottom) }
+    }
+
+    private func progress(_ count: Int) -> some View {
+        WorkingChip(count: count).padding(.horizontal, Metrics.page)
     }
 
     private var subtitle: String {
@@ -116,7 +111,7 @@ struct TagsView: View {
             Button {
                 if selected { selection.remove(tag.name) } else { selection.insert(tag.name) }
             } label: {
-                TagCover(name: tag.name, detail: detail, selected: selected)
+                TagCover(name: tag.name, detail: detail, selected: selected, dimmed: !selection.isEmpty && !selected)
                     .overlay(alignment: .topTrailing) {
                         // 图标只有一层，两种颜色要自己垫：选中是主题色的圆，勾从底下的白里露出来；没选是白圈，圈里压一点暗。
                         Image(selected ? "glyph.check.circle.fill" : "glyph.circle")
@@ -128,7 +123,6 @@ struct TagsView: View {
                             .padding(.top, 15)
                             .padding(.trailing, 10)
                     }
-                    .opacity(selection.isEmpty || selected ? 1 : 0.7)
             }
             .buttonStyle(.press)
             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -204,6 +198,8 @@ struct TagCover: View {
     var flashing = false
     /// 选择模式里选中的：荷札也涂上主题色。
     var selected = false
+    /// 选了别的、没选这张：照片退后一层；荷札是纸，不跟着变透明。
+    var dimmed = false
     @Environment(DiaryStore.self) private var store
     @Environment(\.brand) private var brand
 
@@ -240,11 +236,12 @@ struct TagCover: View {
                     .zoomSource(Self.zoomID(name), in: namespace, cornerRadius: Metrics.Radius.card)
             }
             .padding(.top, 5)
+            .opacity(dimmed ? 0.7 : 1)
             TagLabel(name: name, size: .large, selected: selected, onPhoto: true)
                 .padding(.leading, 2)
                 .padding(.trailing, Metrics.Spacing.s)
                 // 孔和线都落在照片上，下沿伸出来一截。
-                .padding(.top, -32)
+                .padding(.top, -34)
                 .padding(.bottom, 4)
             Text(detail)
                 .font(.footnote.monospacedDigit()).fontDesign(.rounded)
@@ -264,6 +261,8 @@ struct TagEntriesView: View {
     var zooms = false
     /// 正在返回上一页：先收起自己画的标题（见 LargeHeading）。
     @State private var leaving = false
+    /// 顶栏和大标题在同一行（见 LargeHeading）。
+    @State private var shared = false
     @Environment(DiaryStore.self) private var store
     @Environment(\.zoomNamespace) private var namespace
 
@@ -281,7 +280,8 @@ struct TagEntriesView: View {
         .navigationTitle(Text(verbatim: tag))
         .navigationSubtitle(Text("\(entries.count) 篇"))
         .toolbarTitleDisplayMode(.large)
-        .toolbar { LargeHeading(tag: tag, subtitle: Text("\(entries.count) 篇"), leaving: leaving) }
+        .toolbar { LargeHeading(tag: tag, subtitle: Text("\(entries.count) 篇"), leaving: leaving, shared: shared) }
+        .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.trailing > 20 } action: { shared = $0 }
         .background { PopObserver(leaving: $leaving) }
         .zoomDestination(zooms ? TagCover.zoomID(tag) : nil, in: namespace)
     }
@@ -345,9 +345,11 @@ private struct LargeHeading: ToolbarContent {
     let subtitle: Text
     /// 返回上一页时，系统会把自己画的标题留在上一页的导航栏里，跟那页的标题叠字半秒：一开始返回就让它先走。
     var leaving = false
+    /// iPhone Duo 右边窄一条，按钮和大标题排在同一行：有自己画的大标题，返回钮就会被系统收进“…”，所以那里用系统的标题，没有荷札。
+    var shared = false
 
     var body: some ToolbarContent {
-        if let tag {
+        if let tag, !shared {
             ToolbarItem(placement: .largeTitle) {
                 TagHeading(tag: tag)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -407,5 +409,23 @@ private struct PopObserver: UIViewControllerRepresentable {
             // SwiftUI 的导航栈弹出时 isMovingFromParent 是假的；这时这一页已经不在栈里了。推入下一页、切走标签时还在。
             if let stack = page.navigationController, !stack.viewControllers.contains(page) { changed(true) }
         }
+    }
+}
+
+/// 正在改标签：浮在封面上的一张小纸条。
+struct WorkingChip: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: Metrics.Spacing.m) {
+            InkSpinner(.medium).accessibilityHidden(true)
+            Text("正在改 \(count) 张照片的说明")
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .multilineTextAlignment(.leading)
+        }
+        .padding(.leading, Metrics.Spacing.l).padding(.trailing, Metrics.Spacing.xl)
+        .padding(.vertical, 14)
+        .paperChip(radius: 8, framed: true)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -14,7 +14,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(SealPreference.storageKey) private var sealData: Data?
     @AppStorage(BrandColor.storageKey) private var theme: BrandColor = .lake
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
@@ -29,6 +28,10 @@ struct SettingsView: View {
     @State private var paletteOpen = false
     @State private var languagesOpen = false
     @State private var timeOpen = false
+    /// 诊断日志有几条。读系统的日志要一两秒：先写上次数到的，数完原地换；没数过、读不出来是 nil。
+    @State private var logCount = SettingsView.lastLogCount
+    /// 上次数到的。日志只有本次运行的，所以只记在内存里：存下来的话，下次启动会先显示上次运行的条数。
+    static var lastLogCount: Int?
 
     var body: some View {
         NavigationStack {
@@ -40,11 +43,12 @@ struct SettingsView: View {
                 enquiriesWindow
                 VersionPostmark()
             }
+            .paperBar()
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成", glyph: "checkmark") { dismiss() }
+                PaperToolbarItem(placement: .confirmationAction, primary: true) {
+                    Button("完成", glyph: "checkmark", color: .white) { dismiss() }
                 }
             }
             .noteDialog("重建索引？", isPresented: $confirmRebuild, actions: [
@@ -63,6 +67,11 @@ struct SettingsView: View {
             ])
             // 在系统设置里关了通知：开关跟着关掉，不显示成还在提醒。回到前台再查一次。
             .task { await checkNotifications() }
+            .task {
+                guard let count = try? await Log.count() else { return }
+                Self.lastLogCount = count
+                logCount = count
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 Task { await checkNotifications() }
             }
@@ -96,14 +105,12 @@ struct SettingsView: View {
         }
     }
 
-    /// 印章：填写格里是当前的印（22 pt），点进去换印面。
+    /// 印章：填写格里写着是哪一枚，点进去换印面。印本身盖在顶上样张的邮票里，这里不再盖一枚（一屏最多一枚）。
     private var sealRow: some View {
         NavigationLink {
-            SealSettingsView()
+            SealSettingsView().paperBackButton()
         } label: {
-            SettingsRow(title: Text("印章"), symbol: "glyph.chevron.right") {
-                SealMark(width: 22, style: SealInk.Style(tone: colorScheme == .dark ? .dark : .light))
-            }
+            SettingsRow(title: Text("印章"), value: Text(verbatim: SealSettings.written(sealFace)), symbol: "glyph.chevron.right")
         }
         .buttonStyle(.formRow)
         .accessibilityElement(children: .ignore)
@@ -161,16 +168,15 @@ struct SettingsView: View {
                 .buttonStyle(.formRow)
             }
             NavigationLink {
-                HiddenCaptionsView()
+                HiddenCaptionsView().paperBackButton()
             } label: {
-                SettingsRow(title: Text("隐藏的说明"), value: hiddenCount > 0 ? Text("\(hiddenCount) 张").monospacedDigit() : nil,
-                            symbol: "glyph.chevron.right")
+                SettingsRow(title: Text("隐藏的说明"), value: hiddenCount > 0 ? Text("\(hiddenCount) 张").font(.formNumber) : nil, symbol: "glyph.chevron.right")
             }
             .buttonStyle(.formRow)
             NavigationLink {
-                CaptionFormatView()
+                CaptionFormatView().paperBackButton()
             } label: {
-                SettingsRow(title: Text("说明格式"), symbol: "glyph.chevron.right")
+                SpanningRow(title: Text("说明格式"), symbol: "glyph.chevron.right") { FormatSpecimen() }
             }
             .buttonStyle(.formRow)
             let export = MarkdownExport(store: store, filename: String(localized: "照片日记", bundle: .app, locale: .app) + ".md")
@@ -210,7 +216,7 @@ struct SettingsView: View {
     private var enquiriesWindow: some View {
         SettingsCard(window: 4, title: Text("问询"), footer: Text("联系开发者时附上诊断日志，里面没有日记正文。")) {
             ShareLink(item: DiagnosticLog(), preview: SharePreview(DiagnosticLog.filename, image: Image.bridged("doc"))) {
-                SettingsRow(title: Text("导出诊断日志"), symbol: "glyph.share")
+                SettingsRow(title: Text("导出诊断日志"), value: logCount.map { Text("\($0) 条").font(.formNumber) }, symbol: "glyph.share")
             }
             .buttonStyle(.formRow)
             if store.indexDoubtful || PhotoDiaryApp.showsRebuildForUITests {
@@ -310,6 +316,33 @@ struct CaptionSample {
     /// 第一段的写作日期，示例里当作拍摄日。
     var firstDay: DayStamp { display.displaySegments.first?.date ?? DayStamp(year: 2026, month: 10, day: 31)! }
     var tagLine: String { display.tags.map { "#\($0)#" }.joined(separator: " ") }
+
+    /// 第一段写的话，和原文里认得出格式的那一小截：标签和第一段的日期行，照存进照片的样子写。
+    var opening: String { display.displaySegments.first?.text ?? "" }
+    var specimen: String {
+        let signed = caption.split(separator: "\n").first { $0.hasPrefix("— ") }.map(String.init)
+        return [tagLine, signed ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+/// “说明格式”那一行填着的一行原文，和说明格式页下面的单据同一种字。放不下时省掉写的话，标签和日期行留全：
+/// 格式就在这两样上，用墨色，话淡一点。只给眼睛看，旁白只读行名。
+struct FormatSpecimen: View {
+    var body: some View {
+        let sample = CaptionSample.current
+        HStack(spacing: 6) {
+            Text(verbatim: sample.opening)
+                .foregroundStyle(Color.meta)
+                .truncationMode(.tail)
+            Text(verbatim: sample.specimen)
+                .foregroundStyle(Color.ink)
+                .truncationMode(.middle)
+                .layoutPriority(1)
+        }
+        .font(.system(.footnote, design: .monospaced))
+        .lineLimit(1)
+        .accessibilityHidden(true)
+    }
 }
 
 /// 本次运行以来的日志，分享时才读取。日志里从不记说明正文。

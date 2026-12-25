@@ -79,4 +79,7 @@ enum SealSettings {
             : String(localized: "方", bundle: .app, locale: .app)
         return [text, cut, shape].joined(separator: ", ")
     }
+
+    /// 设置里写在“印章”那一格的字：和旁白读的是同一句，中间用间隔号。
+    static func written(_ face: SealFace) -> String { spoken(face).replacingOccurrences(of: ", ", with: " · ") }
 }

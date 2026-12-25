@@ -163,7 +163,7 @@ struct AddFromPhotosView: View {
             .navigationTitle("从照片添加")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                PaperToolbarItem(placement: .cancellationAction) {
                     Button("关闭", glyph: "xmark") { dismiss() }
                 }
             }
@@ -284,7 +284,7 @@ struct AddFromPhotosView: View {
 
     private var filterBar: some View {
         HStack(alignment: .center) {
-            GlassSegmented(options: Filter.allCases, selection: $filter.animation(.snappy), title: \.title)
+            TicketSegmented(options: Filter.allCases, selection: $filter.animation(.snappy), title: \.title)
             Spacer()
             if loaded {
                 Text("\(filteredPhotos.count) 张")

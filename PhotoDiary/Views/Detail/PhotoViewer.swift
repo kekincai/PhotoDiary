@@ -33,12 +33,10 @@ struct PhotoViewer: View {
                 Button { dismiss() } label: {
                     Image("glyph.xmark")
                         .font(.system(size: 19, weight: .semibold))
-                        .frame(width: 44, height: 44)
+                        .foregroundStyle(Color.ink)
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                // 黑底上看图：按钮是白的，玻璃按深色画，不跟主题色。
-                .tint(.white)
+                // 黑底上看图：纸钮按深色画。
+                .buttonStyle(.paperDisc)
                 .environment(\.colorScheme, .dark)
                 .padding(16)
                 .accessibilityLabel("关闭")

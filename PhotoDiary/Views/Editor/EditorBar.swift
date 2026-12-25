@@ -72,8 +72,8 @@ struct EditorBar: View {
                 }
                 ForEach(tags, id: \.self) { tag in
                     Button { take(tag) } label: {
-                        // 签高 34，上下各让出 5 点，点按区够 44。
-                        TagLabel(name: tag).padding(.vertical, 5)
+                        // 签高 36，上下各让出 4 点，点按区够 44。
+                        TagLabel(name: tag).padding(.vertical, 4)
                     }
                     .buttonStyle(.tag)
                     .accessibilityLabel(Spoken.tag(tag))

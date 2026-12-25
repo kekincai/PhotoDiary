@@ -1,10 +1,9 @@
-import SealKit
 import WidgetKit
 import SwiftUI
 
 // MARK: 写今天（锁屏圆形）
 //
-// 一支笔；今天写过了换成今天的日期印（今天落定了）。点开直接是最新一张照片的编辑器。
+// 一圈联珠是盖印的位置：没写时里面是短册和笔，今天写过了盖成今天的日期印。点开直接是最新一张照片的编辑器。画法在 WidgetStamps。
 
 nonisolated struct WriteTodayEntry: TimelineEntry {
     var date: Date
@@ -50,15 +49,7 @@ struct WriteTodayView: View {
         let _ = WidgetLanguage.apply(entry.language)
         ZStack {
             AccessoryWidgetBackground()
-            if entry.wrote {
-                // 今天落定了：今天的日期印。锁屏上系统只按明度着色，用单色那套（一块实底，数字镂空），全彩时才是朱红。
-                DateSeal("\(DayStamp(entry.date).day)", width: 30,
-                         style: SealInk.Style(tone: renderingMode == .fullColor ? .light : .tinted))
-            } else {
-                Image(systemName: "square.and.pencil")
-                    .font(.title2.weight(.medium))
-                    .widgetAccentable()
-            }
+            WriteTodayMark(day: DayStamp(entry.date).day, wrote: entry.wrote, mono: renderingMode != .fullColor)
         }
         .containerBackground(.clear, for: .widget)
         .widgetURL(DeepLink.writeLatest.url)

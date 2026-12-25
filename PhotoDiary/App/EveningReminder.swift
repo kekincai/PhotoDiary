@@ -115,6 +115,8 @@ final class ReminderScheduler {
 
     private let delegate = ReminderNotificationDelegate()
     private var debounce: Task<Void, Never>?
+    /// 第几次重排：画配图要一会儿，中间又来了新的一次，旧的那次就不往下排了。
+    private var round = 0
 
     private var center: UNUserNotificationCenter { .current() }
 
@@ -163,12 +165,13 @@ final class ReminderScheduler {
     }
 
     func reschedule(store: DiaryStore) async {
-        // 这个调用是同步的进程间通信：通知服务没回话时（模拟器上碰到过）会一直等。放到主线程外面，
-        // 不然启动时主线程卡在这里，开屏永远收不回去。
-        await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Reminder.identifiers) }.value
-        guard isEnabled else { return }
-        let status = await center.notificationSettings().authorizationStatus
-        guard status == .authorized || status == .provisional || status == .ephemeral else { return }
+        round += 1
+        let round = round
+        let status = isEnabled ? await center.notificationSettings().authorizationStatus : .denied
+        guard status == .authorized || status == .provisional || status == .ephemeral else {
+            await clear()
+            return
+        }
 
         let now = Date.now
         let today = DayStamp(now)
@@ -176,17 +179,17 @@ final class ReminderScheduler {
         for index in photos.indices { photos[index].hasDiary = store.entry(photos[index].id) != nil }
         let items = Reminder.plan(now: now, minutes: minutes, todayPhotoCount: photos.count,
                                   wroteToday: Reminder.wrote(on: today, in: store.diaries))
+        // 配图要取照片、画一遍：先做好再动已经排着的。做到一半 App 被挂起的话，旧的提醒还在。
+        var picture: UNNotificationAttachment?
+        if items.contains(where: { $0.photoCount != nil }), let id = Reminder.choosePhoto(photos) {
+            picture = await ReminderPicture.attachment(for: id, day: today)
+        }
 
+        guard round == self.round else { return }
+        await clear()
         for item in items {
-            let content = UNMutableNotificationContent()
-            if let count = item.photoCount {
-                content.body = String(localized: "今天拍了 \(count) 张，写一句？", bundle: .app, locale: .app)
-                if let id = Reminder.choosePhoto(photos) { content.userInfo = [Reminder.assetKey: id] }
-            } else {
-                content.body = String(localized: "今天的照片，写一句？", bundle: .app, locale: .app)
-            }
-            content.sound = .default
-            content.categoryIdentifier = Reminder.category
+            guard round == self.round else { return }
+            let content = Self.content(for: item, photos: photos, picture: picture)
             let components = Calendar.diary.dateComponents([.year, .month, .day, .hour, .minute], from: item.date)
             let request = UNNotificationRequest(identifier: Reminder.identifierPrefix + String(item.dayOffset), content: content,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
@@ -196,7 +199,30 @@ final class ReminderScheduler {
                 Log.app.error("排晚间提醒失败：\(error, privacy: .public)")
             }
         }
-        Log.app.info("晚间提醒：排了 \(items.count) 条，今天 \(photos.count) 张")
+        Log.app.info("晚间提醒：排了 \(items.count) 条，今天 \(photos.count) 张，配图\(picture == nil ? "没有" : "有")")
+    }
+
+    /// 撤掉排着的。这个调用是同步的进程间通信：通知服务没回话时（模拟器上碰到过）会一直等。放到主线程外面，
+    /// 不然启动时主线程卡在这里，开屏永远收不回去。
+    private func clear() async {
+        await Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Reminder.identifiers) }.value
+    }
+
+    /// 一条提醒的内容。知道今天拍了几张的那条带照片：点开就写它，配图也是它。
+    static func content(for item: Reminder.Item, photos: [Reminder.Photo], picture: UNNotificationAttachment?) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        if let count = item.photoCount {
+            content.body = String(localized: "今天拍了 \(count) 张，写一句？", bundle: .app, locale: .app)
+            if let id = Reminder.choosePhoto(photos) {
+                content.userInfo = [Reminder.assetKey: id]
+                if let picture { content.attachments = [picture] }
+            }
+        } else {
+            content.body = String(localized: "今天的照片，写一句？", bundle: .app, locale: .app)
+        }
+        content.sound = .default
+        content.categoryIdentifier = Reminder.category
+        return content
     }
 
     /// 通知对应的编辑器。通知里没有照片（往后几天的通用提醒）就现挑那天的；照片已经删了就只打开 App。

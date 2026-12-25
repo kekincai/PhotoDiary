@@ -1,96 +1,126 @@
+import SealKit
 import SwiftUI
 
-/// 一篇日记：照片、日期、正文（衬线体），底部“追加感想”。
+/// 一篇日记：明信片的正面（照片、邮票、邮戳）、日期地点、正文，底部“追加感想”。
 struct WatchEntryView: View {
     let id: String
     @Environment(WatchStore.self) private var store
 
     var body: some View {
-        if let entry = store.entry(id) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    photo(entry)
-                    Text(metaLine(entry))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    article(entry)
-                    chips(entry)
-                    NavigationLink(value: ComposeRequest(assetID: entry.id)) {
-                        Label("追加感想", systemImage: "mic.fill")
+        Group {
+            if let entry = store.entry(id) {
+                ScrollView { WatchEntryContent(entry: entry) }
+                    .navigationTitle(DiaryDates.short(entry.day))
+                    .navigationDestination(for: ComposeRequest.self) { request in
+                        WatchComposeView(assetID: request.assetID, mode: .append, day: entry.day)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .padding(.top, 8)
-                }
-                .padding(.horizontal, 4)
+            } else {
+                MissingEntry()
             }
-            .navigationTitle(DiaryDates.short(entry.day))
-            .navigationDestination(for: ComposeRequest.self) { request in
-                WatchComposeView(assetID: request.assetID, mode: .append, day: entry.day)
+        }
+        .watchPage()
+    }
+}
+
+/// 快照换过，这一篇不在里面了。
+struct MissingEntry: View {
+    var body: some View {
+        WatchTicket(title: "这篇不在手表上") { ToneGlyph(name: "phone", size: 44).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct WatchEntryContent: View {
+    let entry: DiaryEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            card
+            meta
+            article
+            if !entry.tags.isEmpty {
+                TagFlow { ForEach(entry.tags, id: \.self) { WatchTag(name: $0) } }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(String(localized: "标签：\(entry.tags.formatted(.list(type: .and)))"))
             }
-        } else {
-            ContentUnavailableView("这篇不在手表上", systemImage: "iphone", description: Text("在 iPhone 上打开照片日记重新同步"))
+            NavigationLink(value: ComposeRequest(assetID: entry.id)) {
+                Label("追加感想", image: "glyph.mic")
+            }
+            .buttonStyle(BrandButton())
+            .padding(.top, 6)
         }
+        .padding(.horizontal, 3)
+        .padding(.bottom, 8)
     }
 
-    @ViewBuilder private func photo(_ entry: DiaryEntry) -> some View {
-        if let image = store.image(entry.id) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(maxWidth: .infinity)
-                .aspectRatio(4 / 3, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: 14, style: .continuous))
-                .overlay(alignment: .topTrailing) {
-                    if entry.mediaKind == .video {
-                        Image(systemName: "video.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(8)
-                    }
+    /// 明信片：和 iPhone 的详情页一样，右上角贴邮票，邮戳压着票角。
+    private var card: some View {
+        let scale: CGFloat = 0.74, stamp = CGSize(width: PostageStamp.size.width * scale, height: PostageStamp.size.height * scale)
+        return WatchPicture(id: entry.id, radius: 2)
+            .aspectRatio(4 / 3, contentMode: .fit)
+            // 白的邮戳要有一点暗底才读得出。
+            .overlay {
+                RadialGradient(colors: [.black.opacity(0.42), .clear], center: UnitPoint(x: 0.76, y: 0.28), startRadius: 6, endRadius: 58)
+                    .clipShape(.rect(cornerRadius: 2))
+            }
+            .overlay(alignment: .topLeading) { KindBadge(kind: entry.mediaKind, size: 14).padding(7) }
+            .padding(6)
+            .paperCard(radius: 4)
+            .overlay(alignment: .topTrailing) {
+                ZStack(alignment: .topTrailing) {
+                    // 印面在 iPhone 上选，表上不知道：票上只是一轮红日，不刻字。
+                    PostageStamp(moment: PostageStamp.moment(of: entry), carved: false, scale: scale)
+                        .padding(3)
+                    Postmark(place: Postmark.legend(for: entry), date: DiaryDates.postmark(entry.displayDate), year: DiaryDates.year(entry.displayDate), scale: 0.82)
+                        .foregroundStyle(.white.opacity(0.94))
+                        .shadow(color: .black.opacity(0.35), radius: 1)
+                        .offset(x: -stamp.width * 0.78, y: stamp.height * 0.42)
                 }
-                .accessibilityLabel("照片")
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(entry.mediaKind == .photo ? Text("照片") : entry.mediaKind == .video ? Text("视频") : Text("实况照片"))
+    }
+
+    private var meta: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: DiaryDates.fullWithWeekday(entry.displayDate))
+                .fontDesign(.rounded)
+                .monospacedDigit()
+            if let place = entry.placeName {
+                HStack(spacing: 3) {
+                    Image("glyph.place").accessibilityHidden(true)
+                    Text(verbatim: place)
+                }
+            }
         }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(Color.meta)
     }
 
-    private func metaLine(_ entry: DiaryEntry) -> String {
-        [DiaryDates.fullWithWeekday(entry.displayDate), entry.placeName].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    private func article(_ entry: DiaryEntry) -> some View {
+    private var article: some View {
         let segments = entry.displaySegments
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 7) {
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 if index == 0 {
                     let split = CaptionFormat.splitTitle(segment.text)
                     Text(split.title)
-                        .font(.system(.title3, design: .serif, weight: .bold))
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !split.rest.isEmpty {
                         Text(split.rest)
-                            .font(.system(.body, design: .serif))
-                            .foregroundStyle(.primary.opacity(0.85))
+                            .font(.body)
+                            .foregroundStyle(Color.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
-                    let label = segment.date.map { DiaryDates.gap(from: segments[index - 1].date, to: $0) }
-                    HStack(spacing: 6) {
-                        Rectangle().fill(.white.opacity(0.15)).frame(height: 1).accessibilityHidden(true)
-                        Text(label.map { $0.relative } ?? String(localized: "未注明日期"))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                        Rectangle().fill(.white.opacity(0.15)).frame(height: 1).accessibilityHidden(true)
-                    }
-                    .padding(.vertical, 4)
+                    SegmentTear(label: segment.date.map { DiaryDates.gap(from: segments[index - 1].date, to: $0).relative } ?? String(localized: "未注明日期"))
                     Text(segment.text)
-                        .font(.system(.body, design: .serif))
-                        .foregroundStyle(.primary.opacity(0.85))
+                        .font(.body)
+                        .foregroundStyle(Color.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        }
-    }
-
-    @ViewBuilder private func chips(_ entry: DiaryEntry) -> some View {
-        if !entry.tags.isEmpty {
-            Text(entry.tags.map { "#\($0)#" }.joined(separator: "  "))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .accessibilityLabel(String(localized: "标签：\(entry.tags.formatted(.list(type: .and)))"))
         }
     }
 }

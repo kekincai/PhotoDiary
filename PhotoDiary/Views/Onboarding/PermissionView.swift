@@ -7,7 +7,6 @@ import Photos
 struct PermissionView: View {
     let onGranted: () -> Void
     @Environment(DiaryStore.self) private var store
-    @Environment(\.brand) private var brand
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @Environment(\.displayScale) private var displayScale
@@ -92,9 +91,7 @@ struct PermissionView: View {
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 54)
             }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.capsule)
-            .tint(brand)
+            .buttonStyle(.paperPrimary)
 
             // 第一次请求时系统弹窗自带用途说明；只有被拒绝后才说明需要什么权限。
             if denied {

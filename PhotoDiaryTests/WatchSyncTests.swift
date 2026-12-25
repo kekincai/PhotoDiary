@@ -18,6 +18,17 @@ struct WatchSyncTests {
         #expect(data.count < 2000)
     }
 
+    /// 主题色跟着快照走；旧版本 iPhone 发来的快照里没有，照样解得开。
+    @Test func brandTravelsAndIsOptional() throws {
+        let snapshot = WatchSnapshot(generated: date(2026, 10, 31), today: DayStamp(date(2026, 10, 31)), brand: BrandColor.moss.rawValue)
+        let data = try JSONEncoder().encode(snapshot)
+        #expect(try JSONDecoder().decode(WatchSnapshot.self, from: data).brand == "#687A35")
+        var old = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        old["brand"] = nil
+        let decoded = try JSONDecoder().decode(WatchSnapshot.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(decoded.brand == nil && decoded.today == snapshot.today)
+    }
+
     @Test func watchEntryParsesLikePhone() {
         let caption = "买到了熟透的无花果。切开的时候汁水流到桌布上 #美食#\n— 2026.10.30"
         let entry = WatchEntry(id: "x", caption: caption, day: DayStamp(year: 2026, month: 10, day: 30)!,

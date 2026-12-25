@@ -155,11 +155,11 @@ struct YearReviewView: View {
         } label: {
             Image("glyph.xmark")
                 .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
+                .foregroundStyle(Color.ink)
         }
-        .buttonStyle(.press)
-        .glassEffect(.regular.interactive(), in: .circle)
+        // 背后是压暗的照片：纸钮按深色画。
+        .buttonStyle(.paperDisc)
+        .environment(\.colorScheme, .dark)
         .accessibilityLabel("关闭")
         .accessibilityIdentifier("yearReviewClose")
         .largeContent(String(localized: "关闭", bundle: .app, locale: .app), image: "glyph.xmark")
@@ -460,12 +460,12 @@ private struct ShareCardPage: View {
             ShareLink(item: shared, preview: SharePreview(String(review.year), image: shared)) {
                 Label("分享", image: "glyph.share")
                     .font(.headline)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 28)
                     .frame(minHeight: 52)
             }
-            .buttonStyle(.press)
-            .glassEffect(.regular.interactive(), in: .capsule)
+            // 背后是压暗的照片：一张白纸，按浅色画。
+            .buttonStyle(PaperPrimaryStyle(filled: false))
+            .environment(\.colorScheme, .light)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)

@@ -50,12 +50,12 @@ struct CaptionFormatView: View {
                         }
                         .padding(.top, 32)
                     }
-                    if !sample.tagLine.isEmpty {
-                        // 示例里的标签只是样子，不是胶囊、不能点。
-                        Text(verbatim: sample.tagLine)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(brand)
-                            .padding(.top, 20)
+                    if !sample.display.tags.isEmpty {
+                        // App 里读到的是荷札（和日记卡片上同一档），原文里才是“#旅行#”。只是样子，不能点。
+                        FlowLayout(spacing: 6) {
+                            ForEach(sample.display.tags, id: \.self) { TagLabel(name: $0, size: .small) }
+                        }
+                        .padding(.top, 20)
                     }
                 }
                 .lineSpacing(7)

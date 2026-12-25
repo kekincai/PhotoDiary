@@ -10,7 +10,17 @@ struct PhotoDiaryWatchApp: App {
         WindowGroup {
             WatchHomeView()
                 .environment(store)
+                .watchBrand(store.brand)
                 .task { store.start() }
         }
+    }
+}
+
+extension View {
+    /// 强调色跟 iPhone 上选的主题色。导航标题例外：watchOS 只认资源里的 AccentColor，那里放的是墨色，和 iPhone 的标题一样。
+    func watchBrand(_ hex: String) -> some View {
+        environment(\.brand, .brand(hex: hex))
+            .environment(\.brandGround, WatchPaper.ground(hex: hex))
+            .tint(.brand(hex: hex))
     }
 }

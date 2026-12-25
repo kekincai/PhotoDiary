@@ -51,7 +51,7 @@ struct EditorRequest: Identifiable, Hashable {
 @Observable
 final class Router {
     var tab: AppTab = .journal {
-        didSet { if tab != oldValue { tabBarCollapsed = false; searchShowsTabBar = false; quickMenu.close() } }
+        didSet { if tab != oldValue { tabBarCollapsed = false; quickMenu.close() } }
     }
     var journalPath: [Route] = []
     var reviewPath: [Route] = []
@@ -66,9 +66,8 @@ final class Router {
     /// 各标签根页面是否在顶部附近：在顶部再点当前标签不用再滚，换成收起（日记露出视图切换）。
     private var nearTop: [AppTab: Bool] = [:]
 
-    /// 搜索页底部平时是［🔍］+ 搜索框。在搜索页起点再点 🔍，换成完整的标签栏去别的标签；
-    /// 点标签栏里的“搜索”或滚动页面换回搜索框，切走标签时复原。
-    var searchShowsTabBar = false
+    /// 搜索框正拿着键盘：底部的标签栏让开。
+    var isTypingSearch = false
 
     /// 详情页上追加感想保存成功、表单收起后的一次性通知：哪张照片、这是第几次。
     /// 详情页看到自己的照片就把新的那段滚出来、洇一次墨，然后清掉；取消、失败、别处同步来的改动都不会有它。
@@ -120,7 +119,6 @@ final class Router {
     /// 点标签栏（iOS 惯例）：切到别的标签只切换；点当前标签时，在子页面先回到根页面，已在根页面则滚回顶部。
     func select(_ tab: AppTab) {
         guard tab == self.tab else { self.tab = tab; return }
-        if tab == .search, searchShowsTabBar { searchShowsTabBar = false; return }
         guard isAtRoot else { popToRoot(); return }
         // 日记已在顶部：收起标签栏，露出视图切换（地图、短列表滚不动，靠这里换视图）。
         if tab == .journal, !tabBarCollapsed, nearTop[.journal] ?? true {
@@ -249,7 +247,6 @@ final class Router {
             editor = nil
             tab = .search
             searchPath = []
-            searchShowsTabBar = false
             searchRequest = query
         }
     }

@@ -21,6 +21,20 @@
                ReferencedContainer = "container:PhotoDiary.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "2CBAC9424328068A6BDD0411"
+               BuildableName = "PhotoDiaryWatchTests.xctest"
+               BlueprintName = "PhotoDiaryWatchTests"
+               ReferencedContainer = "container:PhotoDiary.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -38,6 +52,17 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "2CBAC9424328068A6BDD0411"
+               BuildableName = "PhotoDiaryWatchTests.xctest"
+               BlueprintName = "PhotoDiaryWatchTests"
+               ReferencedContainer = "container:PhotoDiary.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

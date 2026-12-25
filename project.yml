@@ -164,6 +164,22 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PhotoDiary.app/PhotoDiary"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  # 手表的单元测试，在手表模拟器上跑：xcodebuild test -scheme PhotoDiaryWatch。
+  PhotoDiaryWatchTests:
+    type: bundle.unit-test
+    platform: watchOS
+    sources:
+      - path: PhotoDiaryWatchTests
+    dependencies:
+      - target: PhotoDiaryWatch
+      - target: SealKit_watchOS
+        link: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kejincai.photodiary.watchkitapp.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PhotoDiaryWatch.app/PhotoDiaryWatch"
+        BUNDLE_LOADER: "$(TEST_HOST)"
   # 界面测试：像用户一样点完每一条流程（写、追加、编辑、删除、标签、搜索、设置）。照片用 Tools/TestPhotos/seed.sh。
   PhotoDiaryUITests:
     type: bundle.ui-testing
@@ -184,6 +200,10 @@ schemes:
     build:
       targets:
         PhotoDiaryWatch: all
+        PhotoDiaryWatchTests: [test]
+    test:
+      targets:
+        - PhotoDiaryWatchTests
   PhotoDiary:
     build:
       targets:

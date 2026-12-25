@@ -20,8 +20,8 @@ struct ToolbarGlyphTests {
         Page(name: "编辑器", solid: [false, true], view: AnyView(NavigationStack {
             EditorView(assetID: "a", mode: .append, existingCaption: "风很舒服", seed: "写了字") { _ in }
         })),
-        Page(name: "设置", solid: [false], view: AnyView(SettingsView())),
-        Page(name: "选日期", solid: [false, false], view: AnyView(DateRangeCalendar(initial: (DayStamp(date(2026, 10, 7)), DayStamp(date(2026, 10, 20)))) { _, _ in })),
+        Page(name: "设置", solid: [true], view: AnyView(SettingsView())),
+        Page(name: "选日期", solid: [false, true], view: AnyView(DateRangeCalendar(initial: (DayStamp(date(2026, 10, 7)), DayStamp(date(2026, 10, 20)))) { _, _ in })),
         Page(name: "标签页", solid: [false], view: AnyView(NavigationStack { TagsView() })),
         // iPad 导航栏上的“+”。
         Page(name: "宽屏的加号", solid: [true], view: AnyView(NavigationStack { Color.canvas.toolbar { WideAddButton() } }.environment(\.isWide, true))),
@@ -42,7 +42,7 @@ struct ToolbarGlyphTests {
             #expect(buttons.count == page.solid.count, "\(page.name)：\(host.barButtons)")
             let shot = host.shot()
             for (i, (button, solid)) in zip(buttons, page.solid).enumerated() {
-                // 按钮正中图标那么大的一块，不碰玻璃的边。
+                // 按钮正中图标那么大的一块，不碰纸钮的边。
                 let inside = CGRect(x: button.midX - 11, y: button.midY - 11, width: 22, height: 22)
                 if solid {
                     let white = shot.pixels(in: inside) { r, g, b in r > 220 && g > 220 && b > 220 }.count

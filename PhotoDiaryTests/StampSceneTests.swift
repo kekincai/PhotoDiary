@@ -57,9 +57,9 @@ struct StampSceneTests {
     @Test func glyphsExist() {
         let names = ["journal", "review", "search", "list", "list.small", "calendar", "photos", "photos.small", "map", "plus", "xmark",
                      "checkmark", "chevron.right", "chevron.down", "chevron.up", "more", "collapse", "arrow.out", "edit", "pencil",
-                     "share", "trash", "append", "refresh", "eye", "keyboard.down", "tag", "hashtag", "place", "settings", "camera",
+                     "share", "trash", "append", "refresh", "keyboard.down", "tag", "hashtag", "place", "settings", "camera",
                      "album", "mic", "mic.fill", "people", "suggestion", "doc", "video", "live", "phone", "cloud", "circle",
-                     "check.circle", "check.circle.fill", "xmark.circle.fill", "calendar.plus", "write", "onthisday", "send", "alert",
+                     "check.circle", "check.circle.fill", "calendar.plus", "write", "onthisday", "send", "alert",
                      "empty.photo", "empty.search", "sun", "moon", "auto"]
         for name in names {
             #expect(UIImage(named: "glyph.\(name)", in: .main, with: nil) != nil, "glyph.\(name)")

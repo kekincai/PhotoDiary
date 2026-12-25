@@ -116,21 +116,24 @@ nonisolated struct WidgetSnapshot: Codable, Sendable, Equatable {
     }
 }
 
-/// 小组件上一篇那年今日要的东西：照片日期、标题（第一行）、预览。
+/// 小组件上一篇那年今日要的东西：照片日期、标题（第一行）、预览、地点。
 nonisolated struct WidgetMemory: Codable, Sendable, Hashable, Identifiable {
     var id: String
     var day: DayStamp
     var title: String
     var preview: String
+    /// 拍摄地，印在邮戳和附票上。以前写的快照里没有。
+    var place: String?
 
-    init(id: String, day: DayStamp, title: String, preview: String) {
+    init(id: String, day: DayStamp, title: String, preview: String, place: String? = nil) {
         self.id = id
         self.day = day
         self.title = title
         self.preview = preview
+        self.place = place
     }
 
     init(entry: DiaryEntry) {
-        self.init(id: entry.id, day: entry.day, title: entry.title, preview: entry.preview)
+        self.init(id: entry.id, day: entry.day, title: entry.title, preview: entry.preview, place: entry.placeName)
     }
 }

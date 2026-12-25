@@ -65,4 +65,22 @@ TEST_RUNNER_PHOTODIARY_PHOTOKIT_TESTS=1 xcodebuild test -scheme PhotoDiary \
 { grep -v CoreData "$log" || true; } | grep -E '✘|Test run with|error: -|Test Case .*(passed|failed)|\*\* TEST' \
     | sed -E "s#^$PWD/##; s/^Test Case '-\[PhotoDiaryUITests\.([A-Za-z]+) ([A-Za-z]+)\]'/  \1.\2/" || true
 echo "完整日志：$log"
+
+# 手表的单元测试：借一台已有的手表模拟器，没有就跳过，不新建。原来关着的跑完关回去。
+if [[ "$what" != ui ]]; then
+    watch=$(xcrun simctl list devices available | grep -F "Apple Watch" | head -1 || true)
+    if [[ -z "$watch" ]]; then
+        echo "跳过手表测试：没有手表模拟器"
+    else
+        watch_id=$(print -r -- "$watch" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+        echo "▸ 手表测试（$watch_id）"
+        watch_log="${log%.log}-watch.log"
+        xcodebuild test -scheme PhotoDiaryWatch -destination "id=$watch_id" -derivedDataPath "$DERIVED" \
+            -only-testing:PhotoDiaryWatchTests > "$watch_log" 2>&1 && watch_result=0 || watch_result=$?
+        grep -E '✘|Test run with|\*\* TEST' "$watch_log" || true
+        echo "完整日志：$watch_log"
+        [[ "$watch" == *"(Booted)"* ]] || xcrun simctl shutdown "$watch_id" 2>/dev/null || true
+        (( result )) || result=$watch_result
+    fi
+fi
 exit $result

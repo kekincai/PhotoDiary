@@ -39,7 +39,7 @@ extension Color {
     }()
 }
 
-/// 一页：纸色底上从上到下几张单据。
+/// 一页：纸色底上从上到下几张单据。顶栏那条纸由用它的地方加：首页是 `paperBar`，子页的 `paperBackButton` 里就带着。
 struct SettingsPage<Content: View>: View {
     var spacing: CGFloat = Metrics.Spacing.xl
     var top: CGFloat = Metrics.Spacing.l
@@ -166,6 +166,11 @@ struct WindowSign: View {
 
 // MARK: 行
 
+extension Font {
+    /// 填写格里带数字的值：圆体、等宽的数字，和时间牌一样。
+    static var formNumber: Font { .system(.body, design: .rounded).monospacedDigit() }
+}
+
 /// 单据上的一行：左边栏目格，一道竖线，右边填写格，行尾是说明动作的小符号。辅助功能的大字号下改成上下排。
 struct FormCells<Label: View, Value: View, Trailing: View>: View {
     @ViewBuilder let label: Label
@@ -284,6 +289,33 @@ extension SettingsRow where Value == Text? {
     }
 }
 
+/// 通栏的一行：栏目名在上，填写的内容占满下一行，没有竖线。内容长、又要看全的才用（说明格式的示例）。
+struct SpanningRow<Value: View>: View {
+    let title: Text
+    var symbol: String? = nil
+    @ViewBuilder let value: Value
+    @Environment(\.formPressed) private var pressed
+
+    var body: some View {
+        HStack(spacing: Metrics.Spacing.s) {
+            VStack(alignment: .leading, spacing: 5) {
+                title
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                value
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let symbol { RowSymbol(symbol) }
+        }
+        .padding(.horizontal, SettingsMetrics.inset)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: SettingsMetrics.rowHeight)
+        .background(pressed ? Color.tile : .clear)
+        .contentShape(.rect)
+    }
+}
+
 /// 行尾说明动作的小符号：› 进下一页，↗ 去系统设置，分享、↻。`›` 不用系统自带的，和别的图标同一支笔。
 struct RowSymbol: View {
     let name: String
@@ -382,33 +414,123 @@ struct SunSwitchRow: View {
     }
 }
 
-/// 开关的样子：墨线勾的胶囊里一轮白日。开了，日滑到右边，胶囊填主题色。
+/// 开关的样子：窗口上的一块推牌。一道凹下去的滑槽，槽里一枚小圆牌。推到右边，圆牌是一轮日（主题色，里面一圈白线），
+/// 身后露出一片水；推回左边，是一枚空的纸牌。
 struct SunSwitch: View {
     let isOn: Bool
     @Environment(\.brand) private var brand
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var scale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let size = CGSize(width: 50, height: 28)
+    static let size = SwitchDrawing.size
 
     var body: some View {
-        Capsule()
-            .fill(isOn ? brand : Color.canvas)
-            .overlay { Capsule().strokeBorder(isOn ? .clear : Color.inkSecondary, lineWidth: 1) }
-            .overlay(alignment: isOn ? .trailing : .leading) {
-                Circle()
-                    .fill(.white)
-                    .overlay { Circle().strokeBorder(isOn ? .clear : Color.inkSecondary, lineWidth: 1) }
-                    .padding(4)
-            }
+        SwitchPlate(progress: isOn ? 1 : 0, brand: brand, dark: scheme == .dark, high: contrast == .increased, scale: scale)
             .frame(width: Self.size.width, height: Self.size.height)
-            .animation(reduceMotion ? nil : .snappy, value: isOn)
+            .animation(SwitchDrawing.motion(still: reduceMotion), value: isOn)
+    }
+}
+
+/// 圆牌走到哪画到哪：滑的时候每一帧重画这一小块。
+private struct SwitchPlate: View, Animatable {
+    var progress: Double
+    let brand: Color
+    let dark: Bool
+    let high: Bool
+    let scale: CGFloat
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        let drawing = SwitchDrawing(progress: progress, brand: brand, dark: dark, high: high, scale: scale)
+        Canvas { context, _ in drawing.draw(in: context) }
+    }
+}
+
+/// 推牌要画哪几笔。只算不画，测试可以直接看。
+struct SwitchDrawing {
+    typealias Mark = TagDrawing.Mark
+
+    /// 0 是关，1 是开；弹簧会稍微过头。
+    let progress: Double
+    let brand: Color
+    let dark: Bool
+    let high: Bool
+    var scale: CGFloat = 3
+
+    static let size = CGSize(width: 54, height: 28)
+    /// 槽比圆牌高一点；圆牌两头离槽口一样远。
+    static let slot = CGRect(x: 0, y: 1, width: 54, height: 26)
+    static let slotRadius: CGFloat = 5
+    static let coin: CGFloat = 10
+    static let margin: CGFloat = 3
+    /// 滑到一半时压扁多少。
+    static let squash: CGFloat = 0.14
+
+    static func motion(still: Bool) -> Animation? { still ? nil : .spring(response: 0.2, dampingFraction: 0.7) }
+
+    private var px: CGFloat { 1 / scale }
+    private var on: Double { min(max(progress, 0), 1) }
+    static func center(_ progress: Double) -> CGPoint {
+        let from = slot.minX + margin + coin, to = slot.maxX - margin - coin
+        return CGPoint(x: from + (to - from) * progress, y: slot.midY)
+    }
+
+    /// 圆牌此刻的外形：走到半路压得最扁。
+    private func disc(_ radius: CGFloat) -> Path {
+        let c = Self.center(progress), flat = Self.squash * sin(.pi * on)
+        let w = radius * (1 + flat * 0.6), h = radius * (1 - flat)
+        return Path(ellipseIn: CGRect(x: c.x - w, y: c.y - h, width: w * 2, height: h * 2))
+    }
+
+    var marks: [Mark] {
+        let traits = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.accessibilityContrast = high ? .high : .normal }
+        func fixed(_ color: Color) -> UIColor { UIColor(color).resolvedColor(with: traits) }
+        let ink = fixed(.ink), sheet = UIColor(NoteSlip.inks(.plain, brand: brand, dark: dark, high: high).paper), tone = fixed(.glyphTone), ground = TagInks.ground(for: fixed(brand))
+        let floor = dark ? fixed(.canvas) : fixed(.tile).blended(with: ink, 0.06)
+        let slot = Path(roundedRect: Self.slot, cornerRadius: Self.slotRadius)
+        let c = Self.center(progress)
+        var out = [Mark(name: "slot", path: slot, color: Color(floor))]
+        if on > 0 {
+            let water = Path(CGRect(x: Self.slot.minX, y: Self.slot.minY, width: c.x - Self.slot.minX, height: Self.slot.height)).intersection(slot)
+            out.append(Mark(name: "water", path: water, color: Color(tone)))
+            // 两道水纹，圆牌走过去才露出来。
+            let waves = Path { path in
+                for (x, y, w) in [(7.0, -3.0, 9.0), (10.0, 3.0, 11.0)] as [(CGFloat, CGFloat, CGFloat)] {
+                    path.addRoundedRect(in: CGRect(x: Self.slot.minX + x, y: Self.slot.midY + y - 0.6, width: w, height: 1.2), cornerSize: CGSize(width: 0.6, height: 0.6))
+                }
+            }
+            out.append(Mark(name: "waves", path: waves.intersection(water), color: .white.opacity(0.85)))
+        }
+        // 槽的内沿：上边、左边深一档，看得出是凹下去的。
+        let rim = Path(roundedRect: Self.slot.insetBy(dx: px / 2, dy: px / 2), cornerRadius: Self.slotRadius - px / 2)
+        out.append(Mark(name: "lip", path: slot.subtracting(slot.applying(CGAffineTransform(translationX: px * 2, y: px * 4))), color: dark ? .black.opacity(0.4) : Color(ink.withAlphaComponent(0.3))))
+        out.append(Mark(name: "rim", path: rim, color: Color(ink.withAlphaComponent(high ? 0.85 : 0.55)), line: StrokeStyle(lineWidth: px)))
+        // 圆牌：底下一道厚度线，纸面上慢慢印出主题色。
+        let deep = sheet.blended(with: ink, high ? 0.85 : 0.62)
+        let side = disc(Self.coin).applying(CGAffineTransform(translationX: px, y: px * 2))
+        out.append(Mark(name: "coinSide", path: side, color: Color(on < 0.5 ? deep : ground.blended(with: .black, 0.4))))
+        out.append(Mark(name: "coin", path: disc(Self.coin), color: Color(sheet.blended(with: ground, on))))
+        out.append(Mark(name: "coinEdge", path: disc(Self.coin - px / 2), color: Color(deep.blended(with: ground.blended(with: .black, 0.18), on)), line: StrokeStyle(lineWidth: px)))
+        out.append(Mark(name: "ring", path: disc(Self.coin - 3), color: Color(sheet.blended(with: ink, 0.3).blended(with: .white, on)), line: StrokeStyle(lineWidth: on > 0.5 ? 1 : px * 2)))
+        return out
+    }
+
+    func draw(in context: GraphicsContext) {
+        for mark in marks {
+            if let line = mark.line { context.stroke(mark.path, with: .color(mark.color), style: line) } else { context.fill(mark.path, with: .color(mark.color)) }
+        }
     }
 }
 
 // MARK: 分段
 
-/// 两三个选项的分段：并排的几个小格，选中的一格主题色浅底、主题色字，和标签胶囊一样。
-/// 一行放不下先收起图标，还放不下就竖着排成一列。
+/// 两三个选项的分段：一排连票（`TicketCell`）。选中的那张被抽出一点，底下露出一道深的纸边，票面平涂淡淡的水色，印一圈框。
+/// 一行放不下先收起图标，还放不下就撕开，一张一行。
 struct SettingsSegments<Option: Hashable>: View {
     let name: Text
     let options: [Option]
@@ -416,23 +538,19 @@ struct SettingsSegments<Option: Hashable>: View {
     let title: (Option) -> String
     var glyph: ((Option) -> String)? = nil
     var identifier: ((Option) -> String)? = nil
-    @Environment(\.brand) private var brand
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var pill
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             if glyph != nil { row(.glyphs) }
             row(.titles)
-            VStack(spacing: 2) {
-                ForEach(options, id: \.self) { segment($0, .stacked) }
-            }
-            .padding(3)
-            .background(Color.tile, in: .rect(cornerRadius: 5))
+            VStack(spacing: 6) { segments(.stacked) }
         }
+        // 抽出来的那张往上走，地方先留好。
+        .padding(.top, TicketCellStyle.lift)
+        // 整条一起淡，不然底下那层纸边会透上来。
+        .compositingGroup()
         .opacity(isEnabled ? 1 : 0.45)
-        .animation(reduceMotion ? nil : .snappy, value: selection)
         .sensoryFeedback(.selection, trigger: selection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
@@ -440,40 +558,26 @@ struct SettingsSegments<Option: Hashable>: View {
 
     private enum Arrangement: Hashable { case glyphs, titles, stacked }
 
-    private func row(_ arrangement: Arrangement) -> some View {
-        HStack(spacing: 2) {
-            ForEach(options, id: \.self) { segment($0, arrangement).fixedSize(horizontal: false, vertical: true) }
-        }
-        .padding(3)
-        .background(Color.tile, in: .rect(cornerRadius: 5))
-    }
+    private func row(_ arrangement: Arrangement) -> some View { FittedRow { segments(arrangement) } }
 
-    private func segment(_ option: Option, _ arrangement: Arrangement) -> some View {
-        let selected = option == selection
-        return Button {
-            selection = option
-        } label: {
-            SegmentLabel(title: title(option), glyph: arrangement == .titles ? nil : glyph?(option), selected: selected)
-                // 名字不缩、不截：放不下由外面换排法。
-                .fixedSize()
-                .foregroundStyle(selected ? brand : Color.inkSecondary)
-                .padding(.horizontal, 7)
-                .frame(maxWidth: .infinity, minHeight: arrangement == .stacked ? 44 : 38)
-                .background {
-                    if selected {
-                        RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius)
-                            .fill(Color.paperCard)
-                            .overlay { RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius).fill(brand.soft()) }
-                            .overlay { RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius).strokeBorder(brand.opacity(0.3), lineWidth: 0.5) }
-                            .matchedGeometryEffect(id: arrangement, in: pill)
-                    }
-                }
-                .contentShape(.rect)
+    private func segments(_ arrangement: Arrangement) -> some View {
+        ForEach(options, id: \.self) { option in
+            let selected = option == selection, apart = arrangement == .stacked
+            Button {
+                selection = option
+            } label: {
+                SegmentLabel(title: title(option), glyph: arrangement == .titles ? nil : glyph?(option), selected: selected)
+                    // 名字不缩、不截：放不下由外面换排法。
+                    .fixedSize()
+                    .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
+                    .padding(.horizontal, 7)
+                    .frame(maxWidth: .infinity, minHeight: 42)
+            }
+            .buttonStyle(TicketCellStyle(selected: selected, first: apart || option == options.first, last: apart || option == options.last, radius: 4))
+            .accessibilityLabel(Text(verbatim: title(option)))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier(identifier?(option) ?? "")
         }
-        .buttonStyle(.press)
-        .accessibilityLabel(Text(verbatim: title(option)))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(identifier?(option) ?? "")
     }
 }
 
@@ -662,24 +766,5 @@ private struct RowSnap: ScrollTargetBehavior {
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         target.rect.origin.y = (target.rect.minY / row).rounded() * row
-    }
-}
-
-// MARK: 输入
-
-/// 输入框行尾的清除键：有字才出现。
-struct ClearButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image("glyph.xmark.circle.fill")
-                .font(.body)
-                .foregroundStyle(Color.meta)
-                .frame(width: 44, height: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.press)
-        .accessibilityLabel(Text("清除"))
     }
 }

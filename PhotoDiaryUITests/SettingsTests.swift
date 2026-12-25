@@ -142,6 +142,8 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(text(containing: "照片中的说明").exists, "说明格式页没有原文")
         XCTAssertTrue(text(containing: "— 2029.11.02").exists, "原文里没有第二段的日期行")
         XCTAssertTrue(text(containing: "3 年后").exists, "排版里没有两段之间隔了多久")
+        XCTAssertTrue(text(containing: "标签“旅行”").exists, "排版里的标签不是荷札")
+        XCTAssertTrue(text(containing: "#旅行#").exists, "原文里没有“#旅行#”")
         tap(app.buttons["BackButton"])
         XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 5))
         closeSettings()

@@ -40,9 +40,11 @@ nonisolated struct WatchSnapshot: Codable, Sendable, Equatable {
     var unwritten: [WatchPhoto]
     /// iPhone 上设置的一周起始日（1 周日、2 周一）。
     var firstWeekday: Int?
+    /// iPhone 上选的主题色（"#RRGGBB"）。旧版本发来的没有，表用默认的湖蓝。
+    var brand: String?
 
     init(generated: Date, today: DayStamp, entries: [WatchEntry] = [], onThisDay: [String] = [], ahead: [WatchMemories] = [],
-         week: [WatchWeekDay] = [], writtenThisWeek: Int = 0, unwritten: [WatchPhoto] = [], firstWeekday: Int? = nil) {
+         week: [WatchWeekDay] = [], writtenThisWeek: Int = 0, unwritten: [WatchPhoto] = [], firstWeekday: Int? = nil, brand: String? = nil) {
         self.generated = generated
         self.today = today
         self.entries = entries
@@ -52,6 +54,7 @@ nonisolated struct WatchSnapshot: Codable, Sendable, Equatable {
         self.writtenThisWeek = writtenThisWeek
         self.unwritten = unwritten
         self.firstWeekday = firstWeekday
+        self.brand = brand
     }
 
     /// 某一天的那年今日：快照的今天用 onThisDay，之后几天用 ahead；更远的不知道。

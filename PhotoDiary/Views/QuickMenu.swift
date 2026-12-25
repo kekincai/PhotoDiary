@@ -2,8 +2,8 @@ import SwiftUI
 import Photos
 import UIKit
 
-/// 长按底栏按钮弹出的浮层：背景模糊变暗，按住的按钮原地变成 ✕，上方升起一列玻璃胶囊。
-/// 手指不松开滑到胶囊上松手就选中（系统长按菜单的手势）；松在原地，浮层留着，再点一下选。
+/// 长按底栏按钮弹出的浮层：背景模糊变暗，按住的按钮原地变成 ✕，上方升起一列票，票根上是图标或照片。
+/// 手指不松开滑到票上松手就选中（系统长按菜单的手势）；松在原地，浮层留着，再点一下选。
 ///
 /// - 长按“日记”：四种视图，从左边升起，当前视图是选中态。
 /// - 长按“+”：最近两张还没写的照片（点了直接进编辑器）和拍照，从右边升起。
@@ -18,18 +18,18 @@ final class QuickMenu {
     }
 
     private(set) var kind: Kind?
-    /// 按住的那个按钮在屏幕上的位置：✕ 盖在它上面，胶囊从它上方升起。
+    /// 按住的那个按钮在屏幕上的位置：✕ 盖在它上面，票从它上方升起。
     private(set) var anchor: CGRect = .zero
-    /// 手指滑到了哪颗胶囊上。
+    /// 手指滑到了哪张票上。
     private(set) var hovered: String?
     private(set) var recent: [RecentPhoto] = []
     /// 弹出浮层的那根手指还按着：这时浮层不接收触摸，让这次按压在原来的按钮上走完。
     /// 不这样的话，浮层在手指底下冒出来就会接走这次触摸，收起后下一次按“+”整个丢掉（甚至落到底下的日记上）。
     private(set) var pressing = false
 
-    /// 各颗胶囊在屏幕上的位置，手指松开时据此判断落在哪颗上。
+    /// 各张票在屏幕上的位置，手指松开时据此判断落在哪张上。
     @ObservationIgnored var itemFrames: [String: CGRect] = [:]
-    /// 浮层自己注册：手指松在某颗胶囊上时执行它。
+    /// 浮层自己注册：手指松在某张票上时执行它。
     @ObservationIgnored var commit: ((String) -> Void)?
     @ObservationIgnored private var closedAt: Date = .distantPast
     @ObservationIgnored private var fetch: Task<Void, Never>?
@@ -62,7 +62,7 @@ final class QuickMenu {
         if hit != hovered { hovered = hit }
     }
 
-    /// 松手：落在某颗胶囊上就选它；落在别处浮层留着，再点一下选。
+    /// 松手：落在某张票上就选它；落在别处浮层留着，再点一下选。
     func release(_ location: CGPoint) {
         pressing = false
         hovered = nil
@@ -141,7 +141,7 @@ private struct QuickMenuTrigger: ViewModifier {
             }
     }
 
-    /// 先按住够时间（弹出），接着同一根手指拖动（滑到哪颗胶囊上），松手（选中）。
+    /// 先按住够时间（弹出），接着同一根手指拖动（滑到哪张票上），松手（选中）。
     private var gesture: some Gesture {
         LongPressGesture(minimumDuration: 0.4)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
@@ -173,7 +173,6 @@ struct QuickMenuOverlay: View {
     @Environment(DiaryStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.brand) private var brand
 
     private var menu: QuickMenu { router.quickMenu }
 
@@ -234,8 +233,8 @@ struct QuickMenuOverlay: View {
     private func stack(_ items: [Item], leading: Bool) -> some View {
         VStack(alignment: leading ? .leading : .trailing, spacing: 10) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                Pill(item: item, leading: leading, hovered: menu.hovered == item.id,
-                     order: items.count - 1 - index, reduceMotion: reduceMotion, brand: brand) {
+                Slip(item: item, leading: leading, hovered: menu.hovered == item.id,
+                     order: items.count - 1 - index, reduceMotion: reduceMotion) {
                     perform(item.id)
                 }
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { menu.itemFrames[item.id] = $0 }
@@ -298,16 +297,15 @@ struct QuickMenuOverlay: View {
         }
     }
 
-    // MARK: 一颗胶囊
+    // MARK: 一张票
 
-    private struct Pill: View {
+    private struct Slip: View {
         let item: Item
         let leading: Bool
         let hovered: Bool
-        /// 从下往上第几颗：越靠上越晚出来，像从按钮里一颗颗冒出来。
+        /// 从下往上第几张：越靠上越晚出来，像从按钮里一张张冒出来。
         let order: Int
         let reduceMotion: Bool
-        let brand: Color
         let action: () -> Void
         @State private var shown = false
 
@@ -315,24 +313,23 @@ struct QuickMenuOverlay: View {
 
         var body: some View {
             Button(action: action) {
-                HStack(spacing: 12) {
-                    if leading { icon }
+                HStack(spacing: 0) {
+                    if leading { icon.slipStub(.leading) }
                     Text(item.title)
                         .font(.body.weight(.semibold))
-                        // 照片那几颗写的是时间：数字用圆体。
+                        // 照片那几张写的是时间：数字用圆体。
                         .fontDesign(item.photo == nil ? nil : .rounded)
                         .monospacedDigit()
                         .lineLimit(1)
-                    if !leading { icon }
+                        .padding(.horizontal, 18)
+                    if !leading { icon.slipStub(.trailing) }
                 }
-                .foregroundStyle(item.selected ? brand : Color.ink)
-                .padding(.leading, leading ? 13 : 22)
-                .padding(.trailing, leading ? 22 : 13)
-                .frame(height: 56)
-                .contentShape(.capsule)
+                .foregroundStyle(Color.ink)
+                .frame(height: 54)
+                .paperSlip(picked: item.selected)
+                .contentShape(.rect)
             }
             .buttonStyle(.press)
-            .glassEffect(.regular.interactive(), in: .capsule)
             .scaleEffect(reduceMotion ? 1 : (shown ? (hovered ? 1.06 : 1) : 0.4), anchor: leading ? .bottomLeading : .bottomTrailing)
             .offset(y: shown || reduceMotion ? 0 : 18)
             .opacity(shown ? 1 : 0)
@@ -344,7 +341,9 @@ struct QuickMenuOverlay: View {
             .accessibilityAddTraits(item.selected ? .isSelected : [])
         }
 
-        @ViewBuilder private var icon: some View {
+        private var icon: some View { picture.frame(width: 54) }
+
+        @ViewBuilder private var picture: some View {
             if let photo = item.photo {
                 AssetImage(id: photo, pointSize: CGSize(width: Self.iconSide, height: Self.iconSide))
                     .frame(width: Self.iconSide, height: Self.iconSide)
@@ -353,14 +352,14 @@ struct QuickMenuOverlay: View {
                 Image(symbol)
                     .font(.system(size: 22, weight: .medium))
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(item.selected ? brand : Color.ink, Color.glyphTone, Color.sun)
+                    .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
                     .frame(width: Self.iconSide, height: Self.iconSide)
             }
         }
     }
 }
 
-/// 按住的按钮原地变成 ✕。“+”转 45° 就是 ✕，看得出是同一颗；“日记”那里是从小长大。
+/// 按住的按钮原地变成 ✕。“+”转 45° 就是 ✕，看得出是同一枚；“日记”那里是从小长大。
 private struct CloseButton: View {
     let spins: Bool
     let anchor: CGRect
@@ -375,11 +374,9 @@ private struct CloseButton: View {
                 .font(.system(size: size > 50 ? 28 : 23, weight: .semibold))
                 .foregroundStyle(Color.ink)
                 .rotationEffect(.degrees(shown || !spins || reduceMotion ? 45 : 0))
-                .frame(width: size, height: size)
-                .contentShape(.circle)
         }
-        .buttonStyle(.press)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .buttonStyle(PaperDiscStyle(diameter: size))
+        .frame(width: size, height: size)
         .scaleEffect(shown || spins || reduceMotion ? 1 : 0.6)
         .opacity(shown || spins ? 1 : 0)
         .offset(x: anchor.midX - size / 2, y: anchor.midY - size / 2)

@@ -12,7 +12,7 @@ nonisolated enum TagSize: CaseIterable {
     /// 卡片上跟在正文后面的一排；详情、编辑器、筛选条、分享图；搜索页的标签、标签页的封面。
     case small, medium, large
 
-    var height: CGFloat { switch self { case .small: 23; case .medium: 34; case .large: 40 } }
+    var height: CGFloat { switch self { case .small: 23; case .medium: 36; case .large: 42 } }
     var style: Font.TextStyle { switch self { case .small: .caption; case .medium: .subheadline; case .large: .callout } }
 }
 
@@ -31,10 +31,10 @@ nonisolated struct TagShape: Equatable {
     /// 屏幕一点有几个像素。
     var scale: CGFloat = 3
 
-    static func holeRadius(_ height: CGFloat) -> CGFloat { max(1.7, height * 0.08) }
-    static func patchRadius(_ height: CGFloat, plain: Bool = false) -> CGFloat { height * (plain ? 0.175 : 0.2) }
+    static func holeRadius(_ height: CGFloat) -> CGFloat { max(1.7, height * 0.056) }
+    static func patchRadius(_ height: CGFloat, plain: Bool = false) -> CGFloat { height * (plain ? 0.175 : 0.18) }
     static func holeX(_ height: CGFloat) -> CGFloat { height * 0.265 }
-    static func lane(_ height: CGFloat) -> CGFloat { height * 0.25 }
+    static func lane(_ height: CGFloat) -> CGFloat { height * 0.31 }
     /// 撕线两头的缺口，和菜单连票的齿孔一样大。
     static func notchRadius(_ height: CGFloat) -> CGFloat { min(TicketShape.tooth, height * 0.05) }
 
@@ -86,58 +86,40 @@ nonisolated struct TagShape: Equatable {
         }
     }
 
-    /// 印的细框离纸边 3 点。
-    var frameInset: CGFloat { snap(min(size.height * 0.075, 5)) }
+    /// 印的细框离纸边 2.5 点，大字号下跟着宽一点。
+    var frameInset: CGFloat { snap(min(max(2.5, size.height * 0.06), 5)) }
 
     /// 孔的上内沿：看得到的那点纸的厚度，120 度。
     var lip: Path {
-        Path { $0.addArc(center: hole, radius: Self.holeRadius(size.height) - pixel, startAngle: .degrees(210), endAngle: .degrees(330), clockwise: false) }
+        Path { $0.addArc(center: hole, radius: Self.holeRadius(size.height) - pixel / 2, startAngle: .degrees(210), endAngle: .degrees(330), clockwise: false) }
     }
 
     /// 撕线：两个缺口之间，一段一段的，上下对称。
     var tearLine: Path {
         guard let cut else { return Path() }
-        let from = paper.minY + Self.notchRadius(size.height) + 1.6, length = paper.maxY + pixel - Self.notchRadius(size.height) - 1.6 - from
-        let dash: CGFloat = 2.2, count = max(2, Int(((length + dash) / (dash * 2)).rounded())), gap = (length - dash * CGFloat(count)) / CGFloat(count - 1)
-        return Path { path in
-            for i in 0..<count {
-                let y = from + CGFloat(i) * (dash + gap)
-                path.move(to: CGPoint(x: cut, y: y)); path.addLine(to: CGPoint(x: cut, y: y + dash))
-            }
-        }
+        let gap = Self.notchRadius(size.height) + TicketTear.clearance
+        return TicketTear.line(from: CGPoint(x: cut, y: paper.minY + gap), to: CGPoint(x: cut, y: paper.maxY + pixel - gap))
     }
 
     // MARK: 线
 
-    /// 结在尖端外面。
-    private var knotCenter: CGPoint { CGPoint(x: paper.minX - 2.6 * unit, y: hole.y - 1.4 * unit) }
-    var knot: Path { circle(knotCenter, 1.4 * unit) }
+    /// 尖端外面 3 点打一个小圆结。
+    private var knotCenter: CGPoint { CGPoint(x: paper.minX - 3 * unit, y: hole.y - 0.4 * unit) }
+    var knot: Path { circle(knotCenter, 1.1 * unit) }
 
-    /// 线在孔里最靠右的一点：从这里往前翻出来，往后绕到签背面。
-    private var bend: CGPoint { CGPoint(x: hole.x + 0.9 * unit, y: hole.y + 0.3 * unit) }
-
-    /// 绕在签背后的那一截：透过孔看得到一点，再从尖端后面露出来，到结。
-    var threadBehind: Path {
-        Path {
-            $0.move(to: bend)
-            $0.addCurve(to: CGPoint(x: paper.minX + 2 * unit, y: hole.y + 1.8 * unit),
-                        control1: CGPoint(x: hole.x - 0.4 * unit, y: hole.y + 2.6 * unit), control2: CGPoint(x: paper.minX + 5 * unit, y: hole.y + 2.2 * unit))
-            $0.addQuadCurve(to: knotCenter, control: CGPoint(x: paper.minX - 1.4 * unit, y: hole.y + 1.6 * unit))
-        }
-    }
-
-    /// 从孔里翻上来，压着孔的左沿到结，再分成两股往左上翘，一股长一股短。
-    var threadFront: Path {
+    /// 从孔里出来，压着孔的左沿到结；结后面一股往左上舒展开，另一股只剩一截短线头。
+    var thread: Path {
         let k = knotCenter
-        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: paper.minX - x * unit, y: hole.y - y * unit) }
+        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: k.x + x * unit, y: k.y + y * unit) }
         return Path { path in
-            path.move(to: bend)
-            path.addCurve(to: k, control1: CGPoint(x: hole.x + 0.4 * unit, y: hole.y - 2.2 * unit), control2: CGPoint(x: hole.x - 5 * unit, y: hole.y - 2.2 * unit))
-            path.move(to: k); path.addQuadCurve(to: at(7.4, 9.8), control: at(3.2, 6.4))
-            path.move(to: k); path.addQuadCurve(to: at(9.0, 4.4), control: at(5.8, 1.8))
+            path.move(to: CGPoint(x: hole.x - Self.holeRadius(size.height) * 0.7, y: hole.y))
+            path.addQuadCurve(to: k, control: CGPoint(x: (hole.x + k.x) / 2, y: hole.y - 1.6 * unit))
+            path.addCurve(to: at(-9, -8.2), control1: at(-4, 0.2), control2: at(-7.6, -3))
+            path.move(to: k)
+            path.addLine(to: at(-2.2, 2.1))
         }
     }
-    var threadWidth: CGFloat { max(1, unit * 0.9) }
+    var threadWidth: CGFloat { max(1, unit) }
 }
 
 // MARK: 颜色
@@ -159,15 +141,15 @@ struct TagInks: Equatable {
         if selected {
             let ground = Self.ground(for: fixed(brand)), deep = ground.mixed(with: .black, 0.4)
             paper = Color(ground); stub = Color(ground.mixed(with: .black, 0.14)); side = Color(deep); edge = Color(ground.mixed(with: .black, 0.18))
-            frame = .white.opacity(high ? 0.6 : 0.3); patch = .white; patchEdge = Color(deep); holeEdge = Color(deep.withAlphaComponent(0.55))
+            frame = .white.opacity(high ? 0.6 : 0.3); patch = .white; patchEdge = Color(deep.withAlphaComponent(0.55)); holeEdge = Color(deep.withAlphaComponent(0.55))
             tear = .white.opacity(0.65); name = .white; count = .white.opacity(0.88)
         } else {
             // 深色下的纸比页面、比卡片都亮一层：签在卡片上也浮得出来。
             let sheet = dark ? UIColor(red: 0.118, green: 0.165, blue: 0.231, alpha: 1) : fixed(.tile)
             paper = Color(sheet); stub = Color(sheet.mixed(with: tone, dark ? 0.16 : 0.15))
             side = Color(sheet.mixed(with: ink, high ? 0.85 : 0.62)); edge = Color(sheet.mixed(with: ink, high ? 0.6 : 0.3))
-            frame = Color(fixed(brand).withAlphaComponent(high ? 0.7 : dark ? 0.45 : 0.32)); patch = Color(tone)
-            patchEdge = Color(dark ? UIColor(red: 0.043, green: 0.071, blue: 0.110, alpha: 1) : ink)
+            frame = Color(fixed(brand).withAlphaComponent(high ? 0.7 : dark ? 0.36 : 0.22)); patch = Color(tone)
+            patchEdge = Color(fixed(brand).withAlphaComponent(high ? 0.9 : 0.55))
             tear = Color(ink.withAlphaComponent(high ? 0.75 : 0.5)); name = brand; count = Color(ink.withAlphaComponent(high ? 0.85 : 0.55))
         }
         lip = onPhoto || dark ? .white.opacity(0.4) : Color(ink.withAlphaComponent(0.8))
@@ -232,12 +214,6 @@ struct TagDrawing: Equatable {
                                   : CGRect(x: -reach, y: -reach, width: cut + reach, height: shape.size.height + reach * 2))
     }
 
-    /// 垫在纸后面的。
-    var behind: [Mark] {
-        guard part == .face, shape.threaded else { return [] }
-        return cased([Mark(name: "threadBehind", path: shape.threadBehind, color: inks.thread, line: thread)])
-    }
-
     /// 纸和印在纸上的；画完再把 `cutouts` 一次挖掉。
     var sheet: [Mark] {
         let px = shape.pixel, h = shape.size.height
@@ -266,7 +242,7 @@ struct TagDrawing: Equatable {
         var out = [Mark(name: "patch", path: disc, color: inks.patch)]
         // 描两倍宽，里面那一半随着孔被挖掉。
         if let edge = inks.holeEdge { out.append(Mark(name: "holeEdge", path: hole, color: edge, line: StrokeStyle(lineWidth: shape.pixel * 2))) }
-        return shape.plain ? out : out + [Mark(name: "patchEdge", path: disc, color: inks.patchEdge, line: StrokeStyle(lineWidth: 0.75))]
+        return shape.plain ? out : out + [Mark(name: "patchEdge", path: disc, color: inks.patchEdge, line: StrokeStyle(lineWidth: 0.5))]
     }
 
     /// 真镂空的地方：孔，和撕线两头的缺口。
@@ -280,23 +256,17 @@ struct TagDrawing: Equatable {
     /// 压在纸和孔上面的。
     var front: [Mark] {
         guard part != .stub, !shape.plain else { return [] }
-        var out = [Mark(name: "lip", path: shape.lip, color: inks.lip, line: StrokeStyle(lineWidth: shape.pixel * 2))]
+        var out = [Mark(name: "lip", path: shape.lip, color: inks.lip, line: StrokeStyle(lineWidth: shape.pixel))]
         if part == .face, shape.threaded {
-            out += cased([Mark(name: "thread", path: shape.threadFront, color: inks.thread, line: thread)])
+            // 压在照片上时，先在线底下垫一道宽一点的。
+            if let shade = inks.threadCase { out.append(Mark(name: "threadCase", path: shape.thread, color: shade, line: thread(shape.threadWidth + shape.pixel * 2))) }
+            out.append(Mark(name: "thread", path: shape.thread, color: inks.thread, line: thread(shape.threadWidth)))
             out.append(Mark(name: "knot", path: shape.knot, color: inks.thread))
         }
         return out
     }
 
-    private var thread: StrokeStyle { StrokeStyle(lineWidth: shape.threadWidth, lineCap: .round, lineJoin: .round) }
-
-    /// 需要的话先在线底下垫一道宽一点的。
-    private func cased(_ marks: [Mark]) -> [Mark] {
-        guard let color = inks.threadCase else { return marks }
-        return marks.map { mark in
-            Mark(name: mark.name + "Case", path: mark.path, color: color, line: StrokeStyle(lineWidth: shape.threadWidth + shape.pixel * 2, lineCap: .round, lineJoin: .round))
-        } + marks
-    }
+    private func thread(_ width: CGFloat) -> StrokeStyle { StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) }
 
     func draw(in context: GraphicsContext) {
         func put(_ marks: [Mark], in context: GraphicsContext) {
@@ -306,7 +276,6 @@ struct TagDrawing: Equatable {
         }
         var context = context
         if let clip { context.clip(to: clip) }
-        put(behind, in: context)
         context.drawLayer { layer in
             put(sheet, in: layer)
             layer.blendMode = .destinationOut
@@ -351,7 +320,7 @@ enum TagMotion {
     static let select: Double = -4, deselect: Double = 2.4
     static let kick = 0.07, settle = 0.35
     static let hangAngle: Double = 12, hangTime = 0.45
-    /// 先撕票根，再掉签身。
+    /// 先撕票根，再掉签身；签身一开始掉，旁边的签就靠过来。
     static let stubTime = 0.12, fallTime = 0.18, stubShift: CGFloat = 6
     static let fallAngle: Double = 26, fallDrop: CGFloat = 12
     static let lift: CGFloat = 12, takeTime = 0.26
@@ -460,19 +429,22 @@ struct TagSlip<Face: View, Stub: View>: View {
 
     var body: some View {
         // 签比字长得慢一点：大字号下纸边不跟着一起变得很厚。
-        let height = size.height * (1 + (type - 1) * 0.8), gap = height * 0.3
+        // 大、中档有印框：字离框远一点，不挤。
+        let height = size.height * (1 + (type - 1) * 0.8), framed = size != .small, gap = height * (framed ? 0.335 : 0.3)
         let lane = size == .large ? TagShape.lane(height) : 0
         let inks = TagInks(brand: brand, dark: scheme == .dark, high: contrast == .increased, selected: selected, onPhoto: onPhoto)
         HStack(spacing: 0) {
             Whole { face }
-                .padding(.leading, lane + TagShape.holeX(height) + TagShape.patchRadius(height, plain: size == .small) + height * 0.12)
+                // 一个字的名字也占两个字的宽：印框不缩成一个小方块。
+                .frame(minWidth: framed ? height * 0.8 : nil)
+                .padding(.leading, lane + TagShape.holeX(height) + TagShape.patchRadius(height, plain: size == .small) + height * (framed ? 0.165 : 0.12))
                 .padding(.trailing, gap)
             if Stub.self != EmptyView.self {
                 stub
                     .foregroundStyle(inks.count)
                     .offset(x: pose.stubShift)
                     .opacity(pose.stubOpacity)
-                    .padding(.horizontal, gap * 0.85)
+                    .padding(.horizontal, height * 0.23)
                     .anchorPreference(key: TearKey.self, value: .bounds) { $0 }
             }
         }

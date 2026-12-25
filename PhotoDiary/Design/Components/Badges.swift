@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// “2 段”角标：照片上的深色毛玻璃小胶囊。
+/// “2 段”角标：盖在照片角上的一小块墨，白字。
 struct ParagraphBadge: View {
     let count: Int
     var compact = false
@@ -10,14 +10,9 @@ struct ParagraphBadge: View {
             .font((compact ? Font.caption2 : .caption).weight(.semibold))
             // 压在照片角上，最多长到盖住一小块；内容已经在卡片的朗读文字里。
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .foregroundStyle(.white)
-            .padding(.horizontal, compact ? 6 : 8)
+            .padding(.horizontal, compact ? 5 : 7)
             .padding(.vertical, compact ? 2 : 4)
-            .background {
-                Capsule().fill(.black.opacity(0.3)).background(.ultraThinMaterial, in: .capsule)
-            }
-            .overlay { Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
-            .environment(\.colorScheme, .dark)
+            .paperChip(.ink, radius: compact ? 3 : 4)
             .accessibilityHidden(true)
     }
 }

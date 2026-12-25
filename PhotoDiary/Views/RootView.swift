@@ -69,8 +69,8 @@ extension EnvironmentValues {
 /// - iPhone：隐藏系统标签栏，底部是自己的浮动玻璃标签栏 + 主题色“+”按钮；往下滚时收起成小胶囊。
 ///   日记往下滚（或在顶部再点“日记”）时标签栏收起，“日记”缩成左边的小胶囊，旁边换成视图切换（照片 App 的做法），每段一个小图标加名字，放不下时只留图标。
 ///   长按“日记”从左边升起四种视图，长按“+”从右边升起最近没写的照片和拍照（见 QuickMenu）。
-///   搜索页用自己的底栏［🔍 + 搜索框］代替标签栏：🔍 先回到搜索起点，已在起点再点换出标签栏。
-/// - iPad（宽屏）：系统标签栏（顶部，可展开成侧栏），搜索是独立的搜索标签；“+”在导航栏右上角，视图切换一直在底部。
+///   搜索框在页面顶上，拿着键盘时标签栏让开。
+/// - iPad（宽屏）：系统标签栏（顶部，可展开成侧栏）；“+”在导航栏右上角，视图切换一直在底部。
 private struct MainTabs: View {
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
@@ -80,9 +80,7 @@ private struct MainTabs: View {
     @Namespace private var zoom
 
     private var wide: Bool { sizeClass == .regular }
-    /// 搜索页平时用自己的底栏（🔍 + 搜索框），点 🔍 要去别的标签时才换成标签栏。
-    private var showsTabBar: Bool { !wide && router.isAtRoot && (router.tab != .search || router.searchShowsTabBar) }
-    /// 搜索页的搜索框自己画渐隐；放在这里会盖在搜索框上面，看起来发灰。
+    private var showsTabBar: Bool { !wide && router.isAtRoot && !(router.tab == .search && router.isTypingSearch) }
     private var showsFade: Bool { (showsTabBar || showsWideModeSwitcher) && !(router.tab == .journal && mode == .map) }
     /// iPad 没有自己的底栏，视图切换一直浮在底部。
     private var showsWideModeSwitcher: Bool { wide && router.tab == .journal && router.isAtRoot }
@@ -97,14 +95,14 @@ private struct MainTabs: View {
                 Label { Text(AppTab.journal.title) } icon: { Image.bridged(AppTab.journal.symbol) }
             }
             Tab(value: AppTab.review) {
-                NavigationStack(path: $router.reviewPath) { ReviewView().routes() }
+                NavigationStack(path: $router.reviewPath) { ReviewView().paperBar().routes() }
                     .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
             } label: {
                 Label { Text(AppTab.review.title) } icon: { Image.bridged(AppTab.review.symbol) }
             }
-            // 写明标题：系统默认的“搜索”跟系统语言，App 内切换语言时不会变。
-            Tab(value: AppTab.search, role: .search) {
-                NavigationStack(path: $router.searchPath) { SearchView().routes() }
+            // 普通的标签，不用 role: .search：搜索框在页面自己顶上，系统不要再在底部变出一个。
+            Tab(value: AppTab.search) {
+                NavigationStack(path: $router.searchPath) { SearchView().paperBar(line: false).routes() }
                     .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
             } label: {
                 Label { Text(AppTab.search.title) } icon: { Image.bridged(AppTab.search.symbol) }
@@ -133,14 +131,15 @@ private struct MainTabs: View {
                     .transition(.opacity)
             } else if showsTabBar {
                 FloatingTabBar(mode: $mode, current: router.tab, collapsed: router.tabBarCollapsed)
+                    // 键盘升起时不跟着往上走，直接让开。
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         // 长按“日记”或“+”：盖在标签栏上面。
         .overlay { QuickMenuOverlay(mode: $mode) }
         .animation(.move, value: router.isAtRoot)
-        .animation(.move, value: router.tab == .search)
-        .animation(.move, value: router.searchShowsTabBar)
+        .animation(.move, value: router.isTypingSearch)
         .animation(.snappy, value: router.tab == .journal)
         .animation(.move, value: router.tabBarCollapsed)
         .sensoryFeedback(.warning, trigger: router.warnings)
@@ -177,6 +176,7 @@ private struct Routes: ViewModifier {
                 case .place(let name): PlaceEntriesView(place: name)
                 }
             }
+            .paperBackButton()
             .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
         }
     }
@@ -186,14 +186,11 @@ private struct Routes: ViewModifier {
 struct WideAddButton: ToolbarContent {
     @Environment(Router.self) private var router
     @Environment(\.isWide) private var wide
-    @Environment(\.brand) private var brand
 
     var body: some ToolbarContent {
         if wide {
-            ToolbarItem(placement: .topBarTrailing) {
+            PaperToolbarItem(placement: .topBarTrailing, primary: true) {
                 Button("从照片写日记", glyph: "plus", color: .white) { router.showAddFromPhotos = true }
-                    .buttonStyle(.glassProminent)
-                    .tint(brand)
             }
         }
     }
@@ -203,7 +200,7 @@ struct WideAddButton: ToolbarContent {
 /// 日记收起时小胶囊只留图标，中间空出来的地方是视图切换［列表 · 日历 · 照片 · 地图］。
 private struct FloatingTabBar: View {
     @Binding var mode: JournalMode
-    /// 当前标签和收起状态由 RootView 传进来，不在这里读 Router：标签栏刚收起（搜索页点“搜索”）又马上换出来（点 🔍）时，
+    /// 当前标签和收起状态由 RootView 传进来，不在这里读 Router：标签栏刚收起（例如搜索框拿到键盘）又马上换出来时，
     /// SwiftUI 会把还在退场动画里的这一份直接拿回来用，它对 Router 的观察已经断了，之后切标签不再重画，
     /// 内容到了日记、标签栏还亮着“搜索”。作为参数传进来，父视图一重画它就跟着更新。
     let current: AppTab
@@ -404,29 +401,5 @@ private struct PlusPressStyle: ButtonStyle {
             .scaleEffect(pressed ? 0.97 : 1)
             .opacity(configuration.isPressed && reduceMotion ? 0.75 : 1)
             .animation(configuration.isPressed ? nil : .snappy, value: configuration.isPressed)
-    }
-}
-
-/// 一行排开，各取所需：每项先拿到自己文字的宽度，剩下的平分；放不下才一起按比例缩。
-/// 平分的话，“Calendar”“カレンダー”这样长的名字会被单独缩小，挤在选中的胶囊里。
-private struct FittedRow: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
-        let total = ideal.reduce(0) { $0 + $1.width }
-        let width = proposal.width.map { $0.isFinite ? $0 : total } ?? total
-        return CGSize(width: width, height: ideal.map(\.height).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }
-        let total = ideal.reduce(0, +)
-        guard !subviews.isEmpty, total > 0 else { return }
-        let spare = (bounds.width - total) / CGFloat(subviews.count)
-        var x = bounds.minX
-        for (subview, natural) in zip(subviews, ideal) {
-            let width = spare >= 0 ? natural + spare : natural * bounds.width / total
-            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
-            x += width
-        }
     }
 }

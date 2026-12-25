@@ -25,7 +25,7 @@ final class HomeScreenShortcutTests: DiaryUITestCase {
         search.tap()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "点了快捷操作后 App 没有回到前台")
-        XCTAssertTrue(searchDockTab.waitForExistence(timeout: 15), "点“搜索”后没有进到搜索页")
+        XCTAssertTrue(searchTab.waitForExistence(timeout: 15), "点“搜索”后没有进到搜索页")
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "搜索页没有搜索框")
         assertAlive()
     }
@@ -101,7 +101,7 @@ final class HomeScreenShortcutLaunchTests: DiaryUITestCase {
     override var expectsJournalOnLaunch: Bool { false }
 
     @MainActor func testSearchShortcutOnColdLaunch() {
-        XCTAssertTrue(searchDockTab.waitForExistence(timeout: 20), "带着“搜索”快捷操作启动后没有进到搜索页")
+        XCTAssertTrue(searchTab.waitForExistence(timeout: 20), "带着“搜索”快捷操作启动后没有进到搜索页")
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "搜索页没有搜索框")
         assertAlive()
     }

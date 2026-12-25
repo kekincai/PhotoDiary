@@ -29,6 +29,7 @@ struct EmptyStamp: View {
                 .multilineTextAlignment(.center)
             if let action {
                 Button(action.label, action: action.perform)
+                    .buttonStyle(.paperText)
                     .font(.subheadline.weight(.semibold))
                     .padding(.top, Metrics.Spacing.m)
             }

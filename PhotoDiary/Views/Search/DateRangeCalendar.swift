@@ -40,9 +40,11 @@ struct DateRangeCalendar: View {
                 .padding(.bottom, 24)
             }
             .background(Color.canvas.ignoresSafeArea())
+            // 线由吸顶的星期行画。
+            .paperBar(line: false)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                PaperToolbarItem(placement: .cancellationAction) {
                     Button("取消", glyph: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .principal) {
@@ -52,8 +54,8 @@ struct DateRangeCalendar: View {
                         .contentTransition(.numericText())
                         .animation(.snappy, value: title)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成", glyph: "checkmark", color: start == nil ? Color(.tertiaryLabel) : .ink) {
+                PaperToolbarItem(placement: .confirmationAction, primary: true) {
+                    Button("完成", glyph: "checkmark", color: start == nil ? Color(.tertiaryLabel) : .white) {
                         guard let start else { return }
                         onDone(start, end ?? start)
                         dismiss()

@@ -89,22 +89,42 @@ struct TagLabelTests {
         TagDrawing(shape: TagShape(size: CGSize(width: width, height: size.height), tear: tear, threaded: size == .large, plain: size == .small, scale: scale),
                    inks: TagInks(brand: Color(hex: Self.brandHex), dark: false, high: false, selected: false, onPhoto: false), part: part)
     }
-    private func names(_ drawing: TagDrawing) -> Set<String> { Set((drawing.behind + drawing.sheet + drawing.front).map(\.name)) }
+    private func names(_ drawing: TagDrawing) -> Set<String> { Set((drawing.sheet + drawing.front).map(\.name)) }
 
     /// 每一档画哪几样：印框中、大档有；线只有大档有；小档只有纸、水色、孔。票根只是一截纸。
     @Test func eachSizeHasItsOwnDetails() {
         #expect(names(drawing(.small)) == ["side", "paper", "edge", "patch"])
         #expect(names(drawing(.medium)) == ["side", "paper", "edge", "frame", "frameGap", "patch", "patchEdge", "lip"])
-        #expect(names(drawing(.large)).isSuperset(of: ["frame", "threadBehind", "thread", "knot"]))
+        #expect(names(drawing(.large)).isSuperset(of: ["frame", "thread", "knot"]))
         #expect(names(drawing(.large, tear: 80, part: .stub)) == ["side", "paper", "edge", "notchEdge", "tear"])
         #expect(names(drawing(.medium, part: .blank)) == ["edge", "patch", "patchEdge", "lip"], "空白荷札不该有填色")
     }
 
-    /// 印框离纸边 3 点，跟着削角走；到补强纸边上断开，不从孔上穿过。画出来看：框线在，补强纸外面一圈是纸色。
+    /// 先读到字，再看到孔：补强纸是签高的 36%，大档的孔还有 4 点多；印框淡。
+    @Test func holeStaysBehindTheName() {
+        for size in [TagSize.medium, .large] {
+            let ratio = TagShape.patchRadius(size.height) * 2 / size.height
+            #expect(ratio > 0.35 && ratio < 0.385, "\(size) 补强纸占签高 \(ratio)")
+            #expect(TagShape.holeX(size.height) - TagShape.patchRadius(size.height) > 2, "\(size) 补强纸贴到尖端了")
+        }
+        #expect(TagShape.holeRadius(TagSize.large.height) * 2 >= 4)
+        #expect(drawing(.large).sheet.first { $0.name == "patchEdge" }?.line?.lineWidth == 0.5)
+    }
+
+    /// 一个字的名字和两个字的签差不多宽；小档没有印框，照字的宽度来。
+    @Test func shortNamesKeepARoomySlip() throws {
+        for size in [TagSize.medium, .large] {
+            let one = try picture(TagLabel(name: "家", size: size)), two = try picture(TagLabel(name: "旅行", size: size))
+            #expect(abs(one.size.width - two.size.width) < 3, "\(size) \(one.size.width) \(two.size.width)")
+        }
+        #expect(try picture(TagLabel(name: "家", size: .small)).size.width < picture(TagLabel(name: "旅行", size: .small)).size.width - 8)
+    }
+
+    /// 印框离纸边 2.5 点，跟着削角走；到补强纸边上断开，不从孔上穿过。画出来看：框线在，补强纸外面一圈是纸色。
     @Test func frameFollowsTheEdgeAndGoesAroundTheHole() throws {
         let shot = try picture(TagLabel(name: "旅行"))
-        let h: CGFloat = 34, tinted: (Int, Int, Int) -> Bool = { r, g, b in r < 0xD8 && b > r && g < 0xE0 }
-        for y in [2.6, h - 2.9] {
+        let h = TagSize.medium.height, tinted: (Int, Int, Int) -> Bool = { r, g, b in r < 0xD8 && b > r && g < 0xE0 }
+        for y in [3, h - 3.3] {
             let line = CGRect(x: 20, y: y - 1.2, width: 20, height: 2.4)
             #expect(shot.count(line, where: tinted) >= 50, "y \(y) 没有印框：\(shot.count(line, where: tinted))")
         }
@@ -128,21 +148,23 @@ struct TagLabelTests {
         #expect(shot.count(stub) { r, g, b in r > 0xC8 && r < 0xEA && b > r } == 81, "票根不是掺了水色的纸")
     }
 
-    /// 线在签自己的布局范围里，不伸到别的签上；中、小档没有。
+    /// 线在签自己的布局范围里，不伸到别的签上；中、小档没有。只有一根：结后面一股舒展开，一截短线头。
     @Test func threadStaysInItsLane() throws {
+        let h = TagSize.large.height, lane = TagShape.lane(h)
         for width in [60.0, 200] {
-            let bounds = CGRect(x: 0, y: 0, width: width, height: 40), piece = drawing(.large, width: width)
-            for mark in piece.behind + piece.front {
+            let bounds = CGRect(x: 0, y: 0, width: width, height: h), piece = drawing(.large, width: width)
+            for mark in piece.front {
                 let drawn = mark.line.map { mark.path.strokedPath($0) } ?? mark.path
                 #expect(bounds.contains(drawn.boundingRect), "\(mark.name) 伸出去了：\(drawn.boundingRect)")
             }
-            let ends = try #require(piece.front.first { $0.name == "thread" }).path.boundingRect
-            #expect(piece.shape.paper.minX - ends.minX > 7, "线太短：\(ends)")
-            #expect(ends.maxX < piece.shape.hole.x + TagShape.holeRadius(40), "线伸到孔外面去了")
+            let ends = piece.shape.thread.boundingRect, tip = piece.shape.paper.minX
+            #expect(tip - ends.minX > 10, "线太短：\(ends)")
+            #expect(ends.maxX < piece.shape.hole.x && ends.maxX > piece.shape.hole.x - TagShape.holeRadius(h), "孔里该只露出压着左沿的一小段")
+            #expect(abs(tip - piece.shape.knot.boundingRect.midX - 3) < 0.1 && abs(piece.shape.knot.boundingRect.width - 2.2) < 0.1, "结的位置、大小不对")
         }
         let shot = try picture(TagLabel(name: "旅行", size: .large)), dark: (Int, Int, Int) -> Bool = { r, g, b in r < 0x40 && g < 0x60 && b < 0x60 }
-        #expect(shot.count(CGRect(x: 0, y: 0, width: TagShape.lane(40), height: 22), where: dark) > 60, "线位里没有线")
-        #expect(shot.count(CGRect(x: -8, y: 0, width: 7.5, height: 40), where: isGreen) == 23 * 120, "线画到外面去了")
+        #expect(shot.count(CGRect(x: 0, y: 0, width: lane, height: h / 2 + 3), where: dark) > 60, "线位里没有线")
+        #expect(shot.count(CGRect(x: -8, y: 0, width: 7.5, height: h), where: isGreen) == 23 * Int(h) * 3, "线画到外面去了")
     }
 
     /// 边、撕线落在整像素上：2 倍、3 倍屏都是一像素，不发虚。
@@ -177,6 +199,8 @@ struct TagLabelTests {
         let inks = TagInks(brand: Color(hex: Self.brandHex), dark: false, high: false, selected: false, onPhoto: true)
         #expect(UIColor(inks.thread) == .white || inks.thread == Color(.white))
         #expect(inks.lip == .white.opacity(0.4))
+        let shape = TagShape(size: CGSize(width: 120, height: TagSize.large.height), threaded: true)
+        #expect(names(TagDrawing(shape: shape, inks: inks, part: .face)).contains("threadCase"), "亮处的白线没有垫底")
     }
 
     // MARK: 动作
@@ -202,15 +226,15 @@ struct TagLabelTests {
         #expect(TagMotion.swing(selected: true, still: true) == 0 && TagMotion.swing(selected: false, still: true) == 0)
     }
 
-    /// 筛选条上的签：挂上以后是正的、看得见；点叉，签掉下去以后条件才去掉，只去掉一次。
-    @Test func tokenFallsBeforeItIsRemoved() async throws {
+    /// 筛选条上的签：挂上以后是正的、看得见；点叉，先撕票根，条件才去掉，只去掉一次。
+    @Test func tokenTearsBeforeItIsRemoved() async throws {
         var removed = 0
         let host = try await Host(FilterToken(label: "旅行") { removed += 1 }.environment(\.brand, Color(hex: Self.brandHex)).environment(\.locale, AppLanguage.current.locale))
         defer { host.close() }
         try await Task.sleep(for: .seconds(TagMotion.hangTime + 0.4))
         let cross = try #require(EditorPageTests.Element.all(in: host.window).first { $0.label.contains("旅行") && $0.label != "旅行" })
         _ = cross.object.accessibilityActivate(); _ = cross.object.accessibilityActivate()
-        #expect(removed == 0, "还没掉下去就去掉了")
+        #expect(removed == 0, "票根还没撕开就去掉了")
         try await Task.sleep(for: .seconds(TagMotion.tearTime + 0.6))
         #expect(removed == 1)
     }
@@ -218,7 +242,7 @@ struct TagLabelTests {
     /// 选中：平涂主题色、白字；没选：纸面上是主题色的字。
     @Test func selectedSlipIsPaintedBrand() throws {
         let on = try picture(TagLabel(name: "旅行", selected: true)), off = try picture(TagLabel(name: "旅行"))
-        let words = CGRect(x: 21, y: 6, width: 28, height: 22)
+        let words = CGRect(x: 21, y: 7, width: 30, height: 22)
         #expect(on.count(words) { r, g, b in r > 240 && g > 240 && b > 240 } > 200, "选中时字不是白的")
         #expect(off.count(words, where: isBrand) > 200, "名字不是主题色")
         let whole = CGRect(origin: .zero, size: off.size)
@@ -233,14 +257,14 @@ struct TagLabelTests {
         func dashes(_ shot: Picture) -> [CGFloat] {
             stride(from: holeX(.large) + 10, to: shot.size.width - 2, by: 1.0 / 3).filter { x in
                 // 从上到下一段一段的：有线的和是纸的各占一半左右，换过很多次。
-                let marks = stride(from: 4.0, to: 36, by: 1.0 / 3).map { shot.count(CGRect(x: x, y: $0, width: 0.34, height: 0.34), where: isPaper) == 0 }
+                let marks = stride(from: 4.0, to: 38, by: 1.0 / 3).map { shot.count(CGRect(x: x, y: $0, width: 0.34, height: 0.34), where: isPaper) == 0 }
                 return zip(marks, marks.dropFirst()).count(where: { $0 != $1 }) >= 10
             }
         }
         #expect(dashes(plain).isEmpty, "没有篇数却有撕线")
         let tear = try #require(dashes(counted).first, "没有撕线")
         #expect(abs(tear - plain.size.width) < 3, "撕线不在名字后面：\(tear)")
-        #expect(counted.count(CGRect(x: tear + 3, y: 8, width: counted.size.width - tear - 5, height: 24)) { r, g, b in r < 170 } > 30, "撕线右边没有篇数")
+        #expect(counted.count(CGRect(x: tear + 3, y: 9, width: counted.size.width - tear - 5, height: 24)) { r, g, b in r < 170 } > 30, "撕线右边没有篇数")
     }
 
     /// 票根按位数取宽：同样位数，“1”和“8”的撕线在同一个地方；位数多了才宽一档。
@@ -270,11 +294,11 @@ struct TagLabelTests {
         let name = "二十个字的标签名字特别特别长一行放不下啊"
         #expect(name.count == CaptionFormat.maxTagLength)
         let shot = try picture(FlowLayout(spacing: 8) { TagLabel(name: name, size: .large); TagLabel(name: "旅行", size: .large) }, width: 260)
-        #expect(shot.size.width <= 241 && shot.size.height == 40 * 2 + 8, "\(shot.size)")
+        #expect(shot.size.width <= 241 && shot.size.height == TagSize.large.height * 2 + 8, "\(shot.size)")
         // 省略以后左右的留白和短名字一样：没有多出来一个字的空。
-        let left = try #require(stride(from: holeX(.large) + 11, to: 100, by: 1.0 / 3).first { shot.count(CGRect(x: $0, y: 8, width: 0.34, height: 24), where: isBrand) > 0 })
+        let left = try #require(stride(from: holeX(.large) + 11, to: 100, by: 1.0 / 3).first { shot.count(CGRect(x: $0, y: 9, width: 0.34, height: 24), where: isBrand) > 0 })
         #expect(left < holeX(.large) + 18, "名字前面空了一块：\(left)")
-        let right = stride(from: shot.size.width - 1, to: 100, by: -1.0 / 3).first { shot.box($0, 20, 1, where: isPaper) == 9 }
+        let right = stride(from: shot.size.width - 1, to: 100, by: -1.0 / 3).first { shot.box($0, 21, 1, where: isPaper) == 9 }
         #expect(try #require(right) > shot.size.width - 20, "签没有占到一行宽：\(right ?? 0)")
     }
 
@@ -299,7 +323,7 @@ struct TagLabelTests {
         renderer.scale = 3
         let image = try #require(renderer.cgImage)
         let shot = Picture(bytes: try SealInkTests.pixels(image), width: image.width, size: .zero)
-        #expect(shot.box(holeX(.medium) + 0.6, 17.6, 1, where: isGreen) >= 7)
+        #expect(shot.box(holeX(.medium) + 0.6, TagSize.medium.height / 2 + 0.6, 1, where: isGreen) >= 7)
         #expect(shot.box(1.5, 1.5, 2, where: isGreen) == 36)
     }
 
@@ -327,14 +351,14 @@ struct TagLabelTests {
                 .environment(\.colorScheme, dark ? .dark : .light).dynamicTypeSize(type))
             renderer.scale = scale
             let image = try #require(renderer.cgImage)
-            try UIImage(cgImage: image).pngData()?.write(to: folder.appending(path: "\(name)-v2.png"))
+            try UIImage(cgImage: image).pngData()?.write(to: folder.appending(path: "\(name)-v3.png"))
         }
         let sky = LinearGradient(colors: [Color(hex: "#EAF1F4"), Color(hex: "#F7E9CF")], startPoint: .top, endPoint: .bottom)
         let night = LinearGradient(colors: [Color(hex: "#1B2A33"), Color(hex: "#0E1512")], startPoint: .top, endPoint: .bottom)
         for dark in [false, true] {
             let suffix = dark ? "-dark" : "-light"
             try save("slips" + suffix, dark: dark, VStack(alignment: .leading, spacing: 18) {
-                FlowLayout(spacing: 4, lineSpacing: 8) {
+                FlowLayout(spacing: 2, lineSpacing: 8) {
                     TagLabel(name: "旅行", count: 8, size: .large); TagLabel(name: "散步", count: 23, size: .large); TagLabel(name: "京都", count: 3, size: .large)
                     TagLabel(name: "镜头测试", count: 128, size: .large); TagLabel(name: "coffee", count: 1, size: .large); TagLabel(name: "家", size: .large)
                 }
@@ -368,8 +392,8 @@ struct TagLabelTests {
             ForEach([sky, night].indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 0) {
                     RoundedRectangle(cornerRadius: 14).fill([sky, night][i]).frame(height: 150)
-                    TagLabel(name: "旅行", size: .large, onPhoto: true).padding(.leading, 2).padding(.top, -32)
-                    TagLabel(name: "旅行", size: .large, selected: true, onPhoto: true).padding(.leading, 2).padding(.top, -130)
+                    TagLabel(name: "旅行", size: .large, onPhoto: true).padding(.leading, 2).padding(.top, -34)
+                    TagLabel(name: "旅行", size: .large, selected: true, onPhoto: true).padding(.leading, 2).padding(.top, -134)
                 }
             }
         })
@@ -387,7 +411,7 @@ struct TagLabelTests {
                               latitude: nil, longitude: nil, mediaKind: .photo, isCloudShared: false, pixelWidth: 4, pixelHeight: 3, placeName: "镰仓市", timeZoneID: nil)
         let renderer = ImageRenderer(content: ShareCard(entry: entry, photo: photo, number: 15).environment(\.brand, Color(hex: Self.brandHex)))
         renderer.scale = 3
-        try UIImage(cgImage: #require(renderer.cgImage)).pngData()?.write(to: folder.appending(path: "share-v2.png"))
+        try UIImage(cgImage: #require(renderer.cgImage)).pngData()?.write(to: folder.appending(path: "share-v3.png"))
         for dark in [false, true] {
             try save(dark ? "cards-dark" : "cards-light", dark: dark, VStack(alignment: .leading, spacing: 20) {
                 EntryCard(entry: entry); EntryRow(entry: entry); EntryLine(entry: only); ExcerptText(entry: only, meta: "10月30日")
@@ -411,7 +435,7 @@ struct TagLabelTests {
                 image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in drawn = host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true) }
                 if !drawn { try await Task.sleep(for: .milliseconds(500)) }
             }
-            try image.pngData()?.write(to: folder.appending(path: "\(name)-v2.png"))
+            try image.pngData()?.write(to: folder.appending(path: "\(name)-v3.png"))
         }
         /// 筛选条上会出现的几种签。
         var tokens: some View {

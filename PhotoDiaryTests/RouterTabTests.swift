@@ -2,42 +2,28 @@ import Testing
 import Foundation
 @testable import PhotoDiary
 
-/// 底部标签：再点当前标签、搜索页 🔍 换出的标签栏。
+/// 标签栏：再点当前标签、收起和展开。
 @MainActor
 struct RouterTabTests {
-    @Test func searchTabBarHidesWhenTappingSearchAgain() {
+    /// 再点“搜索”：在子页面先回到搜索页，已在搜索页就请它回到起点；不收起标签栏。
+    @Test func tappingSearchAgainPopsThenGoesBackToStart() {
         let router = Router()
         router.tab = .search
-        #expect(!router.searchShowsTabBar)
-        router.searchShowsTabBar = true
-        // 标签栏里点“搜索”：换回搜索框，不滚动也不清空。
+        router.push(.tags)
         router.select(.search)
-        #expect(!router.searchShowsTabBar)
-        #expect(router.tab == .search)
+        #expect(router.searchPath.isEmpty)
         #expect(router.scrollToTopRequests[.search] == nil)
-        // 再点就是普通的“再点当前标签”。
         router.select(.search)
         #expect(router.scrollToTopRequests[.search] == 1)
+        #expect(!router.tabBarCollapsed)
     }
 
-    @Test func leavingSearchResetsTabBar() {
+    @Test func linkToSearchOpensSearchPage() {
         let router = Router()
         router.tab = .search
-        router.searchShowsTabBar = true
-        router.select(.journal)
-        #expect(router.tab == .journal)
-        #expect(!router.searchShowsTabBar)
-        // 回到搜索时是搜索框，不是标签栏。
-        router.select(.search)
-        #expect(!router.searchShowsTabBar)
-    }
-
-    @Test func linkToSearchShowsSearchField() {
-        let router = Router()
-        router.tab = .search
-        router.searchShowsTabBar = true
+        router.push(.tags)
         router.open(.search("京都"))
-        #expect(!router.searchShowsTabBar)
+        #expect(router.isAtRoot)
         #expect(router.searchRequest == "京都")
     }
 

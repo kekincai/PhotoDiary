@@ -25,7 +25,7 @@ nonisolated enum MediaGridRows {
 final class MediaMonth {
     static let linger: Duration = .milliseconds(800)
 
-    /// 正看着的那一篇的日子；胶囊上只写年月，同一个月里不重画。
+    /// 正看着的那一篇的日子；纸签上只写年月，同一个月里不重画。
     private(set) var month: Date?
     private(set) var shown = false
     @ObservationIgnored private var hiding: Task<Void, Never>?
@@ -60,21 +60,15 @@ final class MediaMonth {
     }
 }
 
-/// “12月 2026”的玻璃小胶囊。
+/// “12月 2026”的小纸签，左端一枚小日历。
 struct MediaMonthPill: View {
     let state: MediaMonth
 
     var body: some View {
         ZStack {
             if state.shown, let month = state.month {
-                Text(DiaryDates.monthAndYear(month))
-                    .font(.subheadline.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
-                    .foregroundStyle(Color.ink)
-                    .contentTransition(.numericText())
+                MonthChip(text: DiaryDates.monthAndYear(month))
                     .animation(.snappy, value: month)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 34)
-                    .glassEffect(.regular, in: .capsule)
                     .transition(.opacity)
             }
         }
@@ -83,5 +77,25 @@ struct MediaMonthPill: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// 纸签本身。
+struct MonthChip: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image("glyph.calendar")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+            Text(text)
+                .monospacedDigit().fontDesign(.rounded)
+                .contentTransition(.numericText())
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.leading, 11).padding(.trailing, 14)
+        .frame(minHeight: 36)
+        .paperChip(radius: 6, framed: true)
     }
 }

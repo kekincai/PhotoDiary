@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 浮在内容上的玻璃分段控件（iPad 上日记的四种视图、“从照片添加”的范围）。
+/// 浮在内容上的玻璃分段控件（iPad 上日记的四种视图），和底部的标签栏一种材质。
 /// 给了 `glyph` 时每段是小图标加名字，放不下只留图标。
 struct GlassSegmented<Value: Hashable>: View {
     let options: [Value]

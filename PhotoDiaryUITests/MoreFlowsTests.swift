@@ -49,6 +49,7 @@ final class MoreFlowsTests: DiaryUITestCase {
         XCTAssertTrue(month.waitForExistence(timeout: 5), "去掉条件后没有回到浏览")
 
         let custom = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "选择日期")).firstMatch
+        scrollTo(custom)
         tap(custom, "时间卡片：选择日期")
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "今天，")).firstMatch
         tap(today, timeout: 10, "日历里的今天")

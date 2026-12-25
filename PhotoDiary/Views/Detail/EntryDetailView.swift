@@ -75,10 +75,12 @@ struct EntryDetailView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityHidden(!pastPhoto)
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                PaperToolbarItem(placement: .topBarTrailing) {
                     Button("编辑", glyph: "edit") {
                         router.editor = EditorRequest(assetID: id, mode: .edit)
                     }
+                }
+                PaperToolbarItem(placement: .topBarTrailing) {
                     PaperMenuButton(items: { [.action("删除照片…", glyph: "trash", destructive: true) { askDelete += 1 }] }) {
                         GlyphIcon("更多选项", "more")
                     }
@@ -376,7 +378,7 @@ struct EntryDetailView: View {
         }
     }
 
-    /// 左边分享，右边主题色“追加感想”。
+    /// 左边一枚圆纸钮“分享”，右边一张主题色的单子“追加感想”。
     private func bottomBar(_ entry: DiaryEntry) -> some View {
         HStack {
             // 分享一张图：照片和日记排在一起。
@@ -392,10 +394,8 @@ struct EntryDetailView: View {
                             .foregroundStyle(Color.ink)
                     }
                 }
-                .frame(width: 52, height: 52)
-                .contentShape(.circle)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .buttonStyle(PaperDiscStyle(diameter: 50))
             .accessibilityLabel("分享")
             .largeContent(String(localized: "分享", bundle: .app, locale: .app), image: "glyph.share")
 
@@ -413,15 +413,11 @@ struct EntryDetailView: View {
                     Text("追加感想")
                         .font(.callout.weight(.semibold))
                 }
-                .foregroundStyle(.white)
                 .padding(.leading, 16)
-                .padding(.trailing, 24)
-                .frame(minHeight: 52)
-                .contentShape(.capsule)
+                .padding(.trailing, 22)
             }
-            .buttonStyle(.press)
-            .glassEffect(.regular.tint(brand).interactive(), in: .capsule)
-            .zoomSource(EditorRequest.appendButton(entry.id), in: namespace, cornerRadius: 26)
+            .buttonStyle(PaperSlipStyle(primary: true, height: 50))
+            .zoomSource(EditorRequest.appendButton(entry.id), in: namespace, cornerRadius: 8)
             .largeContent(String(localized: "追加感想", bundle: .app, locale: .app), image: "glyph.append")
         }
         .padding(.horizontal, Metrics.page)
@@ -510,11 +506,8 @@ private struct MediaHeader: View {
                     .overlay(alignment: .topLeading) {
                         Label("实况", image: "glyph.live")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white)
                             .padding(.horizontal, 8).padding(.vertical, 4)
-                            .glassEffect(.regular, in: .capsule)
-                            // 压在照片上：字是白的，玻璃按深色画，亮的照片上也读得出。
-                            .environment(\.colorScheme, .dark)
+                            .paperChip()
                             .padding(12)
                     }
             case .photo:

@@ -151,3 +151,12 @@ struct Shot {
         }
     }
 }
+
+/// 没有旁白、也没有界面测试连着时，SwiftUI 不建辅助功能树：和界面测试一样把自动化开关打开。按名字找东西的测试先调一次。
+enum AccessibilityTree {
+    static func build() {
+        typealias Switch = @convention(c) (Int32) -> Void
+        guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let symbol = dlsym(library, "_AXSSetAutomationEnabled") else { return }
+        unsafeBitCast(symbol, to: Switch.self)(1)
+    }
+}

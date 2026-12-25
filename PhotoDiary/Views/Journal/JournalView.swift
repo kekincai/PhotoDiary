@@ -78,7 +78,8 @@ struct JournalView: View {
         .navigationTitle("日记")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(mode == .media && !pastTitle && !store.diaries.isEmpty ? .dark : nil, for: .navigationBar)
-        .toolbarBackgroundVisibility(mode == .map ? .hidden : .automatic, for: .navigationBar)
+        // 照片视图的照片一直铺到屏幕顶上，大标题滚走了才有纸。
+        .paperBar(line: mode != .calendar, paper: mode != .media || pastTitle || store.diaries.isEmpty, fixed: mode == .map)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // 列表用系统的行内标题，一直在；日历、照片的大标题滚走后才出现。
@@ -91,7 +92,7 @@ struct JournalView: View {
                     .accessibilityHidden(!showsInlineTitle)
             }
             WideAddButton()
-            ToolbarItem(placement: .topBarTrailing) { moreMenu }
+            PaperToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
     }
 
@@ -205,7 +206,6 @@ struct JournalView: View {
             .onChange(of: router.scrollToTopRequests[.journal]) {
                 withAnimation(.move) { proxy.scrollTo(Self.topID, anchor: .top) }
             }
-            .scrollEdgeEffectHidden(!pastTitle, for: .top)
             .onScrollGeometryChange(for: Bool.self) { geo in
                 geo.contentOffset.y > 120
             } action: { _, past in
@@ -298,6 +298,7 @@ struct LimitedAccessBanner: View {
                 .foregroundStyle(Color.meta)
             Spacer(minLength: 0)
             Button("选择更多") { LimitedLibrary.present(store: store) }
+                .buttonStyle(.paperText)
                 .font(.footnote.weight(.semibold))
         }
         .padding(.horizontal, Metrics.page)

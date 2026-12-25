@@ -104,7 +104,7 @@ final class WatchBridge: NSObject {
         isSending = true
         defer { isSending = false }
         // 没有照片权限时发一份空快照（表上不留旧的日记），也不碰照片库：取照片会触发系统的授权弹窗。
-        var snapshot = store.canRead ? await buildSnapshot(store: store) : WatchSnapshot(generated: .now, today: .today)
+        var snapshot = store.canRead ? await buildSnapshot(store: store) : WatchSnapshot(generated: .now, today: .today, brand: Self.brand)
         if let last = lastPayload {
             snapshot.generated = last.generated
             if snapshot == last { return false }
@@ -175,8 +175,12 @@ final class WatchBridge: NSObject {
             week: store.weekWriting.map { WatchWeekDay(day: $0.day, wrote: $0.wrote) },
             writtenThisWeek: store.writtenThisWeek,
             unwritten: Array(unwritten),
-            firstWeekday: Calendar.diaryFirstWeekday)
+            firstWeekday: Calendar.diaryFirstWeekday,
+            brand: Self.brand)
     }
+
+    /// 选中的主题色，表跟着用。
+    private static var brand: String { UserDefaults.standard.string(forKey: BrandColor.storageKey) ?? BrandColor.lake.rawValue }
 
     /// 表要的缩略图：正方形裁切、缩到 256 像素的 JPEG，一张 15 KB 左右。只用本地已有的图，不为表去下载。
     private func thumbnails(for ids: [String]) async -> [String: Data] {

@@ -200,7 +200,7 @@ struct SealSettingsView: View {
                 HStack(spacing: 0) {
                     SealTextField(text: $draft, editing: $editing, clears: clears, name: String(localized: "印文", bundle: .app, locale: .app))
                     if !draft.isEmpty {
-                        ClearButton {
+                        PaperClearButton {
                             clears += 1
                             draft = ""
                         }

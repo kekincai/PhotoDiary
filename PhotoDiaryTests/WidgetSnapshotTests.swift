@@ -79,6 +79,15 @@ struct WidgetSnapshotTests {
         #expect(snapshot.timeline(from: later).isEmpty)
     }
 
+    /// 地点印在邮戳上。升级前写的快照里没有，照样读得出来，不会变成空的。
+    @Test func placeIsKeptAndOptional() throws {
+        let snapshot = WidgetSnapshot.make(diaries: [entry("a", 2025, 10, 31)], today: today, language: "zh-Hans")
+        #expect(snapshot.memories.first?.place == "京都")
+        let old = #"{"id":"a","day":{"year":2025,"month":10,"day":31},"title":"标题","preview":""}"#
+        let memory = try JSONDecoder().decode(WidgetMemory.self, from: Data(old.utf8))
+        #expect(memory.place == nil && memory.title == "标题")
+    }
+
     @Test func thumbnailNamesHaveNoSlashes() {
         #expect(WidgetSnapshot.thumbnailName(for: "9F1A-22/L0/001") == "9F1A-22_L0_001.jpg")
     }

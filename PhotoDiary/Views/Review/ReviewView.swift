@@ -38,7 +38,8 @@ struct ReviewView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("回顾")
-        .toolbarTitleDisplayMode(.large)
+        // 和搜索页一样，大标题就写在顶栏那一行：另起一行的话上面空一大截。
+        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar { WideAddButton() }
         // 一年回顾的显影着色器先编好，点开第一张时不卡。
         .task { await ShaderWarmup.developing() }
@@ -359,7 +360,6 @@ private struct YearsSection: View {
 private struct UnwrittenSection: View {
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
-    @Environment(\.brand) private var brand
     @State private var photos: [(id: String, date: Date?)] = []
 
     var body: some View {
@@ -417,12 +417,13 @@ private struct UnwrittenSection: View {
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    Image("glyph.plus")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 32, height: 32)
-                        .glassEffect(.regular.tint(brand), in: .circle)
-                        .padding(8)
+                    // 纸钮四周留了 6 点的点按区：圆自己离照片的边 8 点。
+                    PaperDisc(primary: true, diameter: 32) {
+                        Image("glyph.plus")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .padding(2)
                 }
         }
         .buttonStyle(.press)

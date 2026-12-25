@@ -128,10 +128,3 @@ extension Button where Label == GlyphIcon {
         self.init(role: role, action: action) { GlyphIcon(title, glyph, color: color) }
     }
 }
-
-extension Button where Label == SwiftUI.Label<Text, Image> {
-    /// 菜单里的一项：名字加图标。
-    init(_ title: LocalizedStringKey, menuGlyph: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
-        self.init(role: role, action: action) { SwiftUI.Label { Text(title) } icon: { Image.bridged(menuGlyph) } }
-    }
-}

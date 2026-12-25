@@ -11,7 +11,7 @@ struct WriteDiaryControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.kejincai.photodiary.write") {
             ControlWidgetButton(action: WriteLatestPhotoIntent()) {
-                Label("写日记", systemImage: "square.and.pencil")
+                Label("写日记", image: "glyph.write")
             }
         }
         .displayName("写日记")

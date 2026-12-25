@@ -300,6 +300,12 @@ func brushedCheck() -> CGPath {
     return union([path, stroke(path, 0.5)])
 }
 
+/// 返回是一笔“く”：起笔斜切，往左下越走越细，到弯处一顿，再往右下按出去，收在一个斜尖上。
+func brushedKu() -> CGPath {
+    let path = curve("M 13.9 3.5 L 16.7 4.9 C 15.1 7.7 12.7 10.0 10.4 12.0 C 12.5 13.9 14.8 16.1 17.6 17.9 C 17.3 19.0 16.6 19.9 15.5 20.5 C 12.2 18.2 9.3 15.6 6.9 12.8 C 6.4 12.2 6.4 11.7 6.9 11.2 C 9.6 9.0 12.1 6.5 13.9 3.5 Z")
+    return union([path, stroke(path, 0.5)])
+}
+
 /// 笔写的横画：“十”的那一横，单用时是“一”。
 func brushedAcross() -> CGPath {
     curve("M 3.5 10.9 L 5.6 11.0 C 9.0 10.9 14.0 10.5 18.2 10.0 C 19.7 9.8 20.9 10.6 20.7 11.8 C 20.5 12.9 19.2 13.2 18.0 12.9 C 14.0 12.4 9.0 12.9 5.2 13.7 C 4.1 13.9 3.1 12.3 3.5 10.9 Z")
@@ -424,10 +430,11 @@ let glyphs: [Glyph] = [
           line: [stroke(poly([(3.6, 6.6), (9, 4.3), (15, 6.6), (20.4, 4.3), (20.4, 17.4), (15, 19.7), (9, 17.4), (3.6, 19.7)], closed: true))],
           tone: [fuji(11.2, 16.2, 11.4, 5.8)], sun: [disc(16.6, 8.8, 1.5)]),
 
-    // 最基本的记号：保持最朴素，一眼能认。添加、关闭、完成是同一支笔写的
+    // 最基本的记号：保持最朴素，一眼能认。添加、关闭、完成、返回是同一支笔写的
     Glyph("plus", line: [brushedCross()]),
     Glyph("xmark", line: [brushedX()]),
     Glyph("checkmark", line: [brushedCheck()]),
+    Glyph("back", line: [brushedKu()]),
     Glyph("chevron.right", line: [stroke(poly([(9, 5.6), (15.4, 12), (9, 18.4)]), 2.2)]),
     Glyph("chevron.down", line: [stroke(poly([(5.6, 9), (12, 15.4), (18.4, 9)]), 2.2)]),
     Glyph("chevron.up", line: [stroke(poly([(5.6, 15), (12, 8.6), (18.4, 15)]), 2.2)]),
@@ -446,9 +453,6 @@ let glyphs: [Glyph] = [
     Glyph("trash", line: basket().line, tone: basket().tone),
     slipWithPlus(),
     Glyph("refresh", line: [tomoe().a], tone: [tomoe().b]),
-    Glyph("eye",
-          line: [stroke(curve("M 2.8 12 C 5.4 7.4 8.5 5.8 12 5.8 C 15.5 5.8 18.6 7.4 21.2 12 C 18.6 16.6 15.5 18.2 12 18.2 C 8.5 18.2 5.4 16.6 2.8 12 Z")),
-                 disc(12, 12, 2.7)]),
     Glyph("keyboard.down",
           line: [stroke(rr(2.6, 3.6, 18.8, 11.6, 2.8)), stroke(poly([(8.8, 18.6), (12, 21.4), (15.2, 18.6)]))],
           tone: [disc(6.6, 7.6, 0.95), disc(10.2, 7.6, 0.95), disc(13.8, 7.6, 0.95), disc(17.4, 7.6, 0.95), stroke(line(8.4, 11.6, 15.6, 11.6), 1.7)]),
@@ -502,7 +506,6 @@ let glyphs: [Glyph] = [
     Glyph("circle", line: [stroke(disc(12, 12, 8.3), 1.6)]),
     Glyph("check.circle", line: [stroke(disc(12, 12, 8.3)), stroke(check(12, 12.2, 8.6), 1.9)]),
     Glyph("check.circle.fill", line: [minus(disc(12, 12, 9.2), stroke(check(12, 12.2, 8.6), 2.0))]),
-    Glyph("xmark.circle.fill", line: [minus(disc(12, 12, 9.2), stroke(cross(12, 12, 3.1)[0], 1.9), stroke(cross(12, 12, 3.1)[1], 1.9))]),
     Glyph("calendar.plus", line: dayCalendar() + [stroke(line(11.4, 10.6, 11.4, 16.8), 1.7), stroke(line(8.3, 13.7, 14.5, 13.7), 1.7)]),
 
     // 系统外壳和 Watch：写、那年今日、发出、没写进
@@ -582,7 +585,7 @@ func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
     CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
 }
 
-let labels: [String: String] = ["journal": "日记 · 邮票", "review": "回顾 · 初日と青海波", "search": "搜索 · 镜中富士", "list": "列表 · 日之丸", "calendar": "日历 · 日めくり", "photos": "照片 · 市松", "map": "地图 · 绘图", "plus": "添加 · 笔写的十", "xmark": "关闭 · 笔写的乂", "checkmark": "完成 · 笔写的レ", "chevron.right": "前往", "chevron.down": "展开", "chevron.up": "收起", "more": "更多", "edit": "编辑 · 毛笔", "pencil": "改名 · 毛笔", "share": "分享 · 和矢", "trash": "删除 · 屑笼", "append": "追加感想 · 短册", "refresh": "同步 · 巴", "arrow.out": "跳转", "eye": "取消隐藏", "keyboard.down": "收起键盘", "collapse": "收起", "tag": "标签 · 荷札", "hashtag": "插入标签 · 井桁", "place": "地点 · 鸟居", "settings": "设置 · 源氏车", "camera": "拍照", "album": "相册", "mic": "口述", "mic.fill": "口述中", "people": "人物 · 木芥子", "suggestion": "建议 · 梅", "doc": "导出 · 和綴じ", "video": "视频", "live": "实况", "phone": "手机", "cloud": "iCloud · 瑞云", "circle": "未选", "check.circle": "选择", "check.circle.fill": "已选", "xmark.circle.fill": "清除", "calendar.plus": "选日期", "list.small": "列表 · 小尺寸", "photos.small": "照片 · 小尺寸", "write": "写 · 短册と筆", "onthisday": "那年今日 · 日めくり", "send": "发出 · 折り紙", "alert": "没写进 · 風と短册", "empty.photo": "照片库是空的 · 相角", "empty.search": "没有找到 · 霞", "sun": "浅色 · 初日", "moon": "深色 · 月と星", "auto": "跟随系统 · 半日半月"]
+let labels: [String: String] = ["journal": "日记 · 邮票", "review": "回顾 · 初日と青海波", "search": "搜索 · 镜中富士", "list": "列表 · 日之丸", "calendar": "日历 · 日めくり", "photos": "照片 · 市松", "map": "地图 · 绘图", "plus": "添加 · 笔写的十", "xmark": "关闭 · 笔写的乂", "checkmark": "完成 · 笔写的レ", "back": "返回 · 笔写的く", "chevron.right": "前往", "chevron.down": "展开", "chevron.up": "收起", "more": "更多", "edit": "编辑 · 毛笔", "pencil": "改名 · 毛笔", "share": "分享 · 和矢", "trash": "删除 · 屑笼", "append": "追加感想 · 短册", "refresh": "同步 · 巴", "arrow.out": "跳转", "keyboard.down": "收起键盘", "collapse": "收起", "tag": "标签 · 荷札", "hashtag": "插入标签 · 井桁", "place": "地点 · 鸟居", "settings": "设置 · 源氏车", "camera": "拍照", "album": "相册", "mic": "口述", "mic.fill": "口述中", "people": "人物 · 木芥子", "suggestion": "建议 · 梅", "doc": "导出 · 和綴じ", "video": "视频", "live": "实况", "phone": "手机", "cloud": "iCloud · 瑞云", "circle": "未选", "check.circle": "选择", "check.circle.fill": "已选", "calendar.plus": "选日期", "list.small": "列表 · 小尺寸", "photos.small": "照片 · 小尺寸", "write": "写 · 短册と筆", "onthisday": "那年今日 · 日めくり", "send": "发出 · 折り紙", "alert": "没写进 · 風と短册", "empty.photo": "照片库是空的 · 相角", "empty.search": "没有找到 · 霞", "sun": "浅色 · 初日", "moon": "深色 · 月と星", "auto": "跟随系统 · 半日半月"]
 func sheet(dark: Bool) -> CGImage {
     let columns = 8, cell: CGFloat = 132, rows = (glyphs.count + columns - 1) / columns
     let width = Int(cell) * columns + 40, height = Int(cell) * rows + 40

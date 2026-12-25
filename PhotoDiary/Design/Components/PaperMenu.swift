@@ -29,7 +29,7 @@ struct PaperMenuItem: Identifiable {
     var enabled = true
     var identifier: String? = nil
 
-    /// `glyph` 是资源名去掉 `glyph.`，和 `Button(_:menuGlyph:)` 一样。
+    /// `glyph` 是资源名去掉 `glyph.`，和 `Button(_:glyph:)` 一样。
     static func action(_ title: LocalizedStringKey, glyph: String? = nil, destructive: Bool = false, selected: Bool? = nil, enabled: Bool = true,
                        identifier: String? = nil, perform: @escaping () -> Void) -> Self {
         Self(title: title, glyph: glyph, kind: .action(perform), destructive: destructive, selected: selected, enabled: enabled, identifier: identifier)

@@ -13,7 +13,6 @@ struct EditorView: View {
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(Intelligence.self) private var intelligence
-    @Environment(\.brand) private var brand
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var weight
@@ -296,7 +295,7 @@ struct EditorView: View {
     // MARK: 顶栏：✕ / 日期 / ✓
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
+        PaperToolbarItem(placement: .cancellationAction) {
             Button("取消", glyph: "xmark") {
                 if isDirty { ask($confirmDiscard) } else { close(saved: false) }
             }
@@ -304,7 +303,7 @@ struct EditorView: View {
         ToolbarItem(placement: .principal) {
             EditorTitle(day: DayStamp(photoDate), heading: heading)
         }
-        ToolbarItem(placement: .confirmationAction) {
+        PaperToolbarItem(placement: .confirmationAction, primary: true) {
             Button {
                 // 保存中不用 disabled：按钮会变灰，白色的转圈就看不见了。
                 guard !saving else { return }
@@ -320,8 +319,6 @@ struct EditorView: View {
                     GlyphIcon("完成", "checkmark", color: canSave ? .white : Color(.tertiaryLabel))
                 }
             }
-            .buttonStyle(.glassProminent)
-            .tint(brand)
             .disabled(!canSave)
         }
     }

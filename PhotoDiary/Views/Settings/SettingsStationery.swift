@@ -27,9 +27,8 @@ struct SamplePostcardHeader: View {
 /// 示例是写死在包里的，不读相册、不进索引。
 struct SamplePostcard: View {
     let width: CGFloat
-    /// 下边的纸边上印不印示例的标签（主题色）。
+    /// 下边的纸边上挂不挂示例的标签（荷札）。
     var tag = false
-    @Environment(\.brand) private var brand
     @Environment(\.colorScheme) private var colorScheme
 
     /// 样片是 3:2。
@@ -51,12 +50,13 @@ struct SamplePostcard: View {
                 .padding(.top, margin)
             if tag {
                 // 画的一部分，不跟着动态字体变。
-                Text(verbatim: sample.tagLine)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(brand)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, margin + 1)
-                    .frame(height: 28)
+                HStack(spacing: 6) {
+                    ForEach(sample.display.tags, id: \.self) { TagLabel(name: $0) }
+                }
+                .dynamicTypeSize(.large)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, margin)
+                .padding(.vertical, 8)
             } else {
                 Color.clear.frame(height: margin)
             }
