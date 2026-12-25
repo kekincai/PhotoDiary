@@ -52,9 +52,12 @@ struct JournalViewsTests {
 
     @Test func monthPillStaysWhileScrollingAndLeavesAfterward() async throws {
         let month = MediaMonth()
-        month.look(at: try #require(DayStamp(year: 2026, month: 12, day: 25)))
+        // look(at:) 收的是可选值（nil 是“让开”）：日子先取出来，写错了在这里就不过，不会悄悄变成“让开”。
+        let christmas = try #require(DayStamp(year: 2026, month: 12, day: 25)), third = try #require(DayStamp(year: 2026, month: 12, day: 3))
+        let november = try #require(DayStamp(year: 2026, month: 11, day: 14))
+        month.look(at: christmas)
         let shown = month.month
-        month.look(at: try #require(DayStamp(year: 2026, month: 12, day: 3)))
+        month.look(at: third)
         #expect(month.month == shown, "同一个月里不该换")
         #expect(!month.shown, "没滚动就出现了")
         // 回顶、换视图是程序自己滚的，不把它叫出来。
@@ -75,7 +78,7 @@ struct JournalViewsTests {
         #expect(month.shown && month.clear)
         month.look(at: nil)
         #expect(!month.clear && month.shown && month.month == shown)
-        month.look(at: try #require(DayStamp(year: 2026, month: 11, day: 14)))
+        month.look(at: november)
         #expect(month.shown && month.clear && month.month != shown)
         // 滚着时点标签回顶：立刻收，后面没有 idle 也不留着。
         month.phaseChanged(to: .animating)

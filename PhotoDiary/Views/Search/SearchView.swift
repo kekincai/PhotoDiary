@@ -53,7 +53,7 @@ struct SearchView: View {
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
     private var isTypingTag: Bool { trimmed.hasPrefix("#") || trimmed.hasPrefix("＃") }
-    private var filterKey: [String] { tags + [place ?? "", "\(range)", "\(customFrom)", "\(customTo)"] }
+    private var filterKey: [String] { tags + [place ?? "", "\(range)", customFrom?.captionString ?? "", customTo?.captionString ?? ""] }
     private var isFiltering: Bool { !trimmed.isEmpty || !tags.isEmpty || place != nil || range != .any }
     /// 搜索页的起点：浏览页顶部，没有输入、筛选，键盘收着。
     private var isAtStart: Bool { query.isEmpty && !isFiltering && !focused && nearTop }

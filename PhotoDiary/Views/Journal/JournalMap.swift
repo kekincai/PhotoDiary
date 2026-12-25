@@ -80,7 +80,7 @@ struct JournalMap<More: View>: View {
                 }
             }
             .overlay { if places.isEmpty, store.hasLoaded { empty } }
-            .onGeometryChange(for: Room.self, of: { Room(size: $0.size, insets: $0.safeAreaInsets) }) { room in
+            .onGeometryChange(for: MapRoom.self, of: { MapRoom(size: $0.size, insets: $0.safeAreaInsets) }) { room in
                 insets = room.insets
                 size = CGSize(width: room.size.width + room.insets.leading + room.insets.trailing, height: room.size.height + room.insets.top + room.insets.bottom)
                 frame(located)
@@ -99,8 +99,6 @@ struct JournalMap<More: View>: View {
             .sensoryFeedback(.selection, trigger: taps)
             .sensoryFeedback(.selection, trigger: raised)
     }
-
-    private nonisolated struct Room: Equatable { let size: CGSize, insets: EdgeInsets }
 
     private var empty: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -235,6 +233,9 @@ struct JournalMap<More: View>: View {
 // MARK: 图上的票
 
 /// 图上的一枚票：票立在准确位置的小圆点上，圆点下面是地名。
+/// 地图占的地方。放在 `JournalMap` 外面：量尺寸的闭包会被系统拿到别的线程上调，写在里面的话要带着 `More` 这个类型过去。
+private nonisolated struct MapRoom: Equatable { let size: CGSize, insets: EdgeInsets }
+
 struct MapPin: Identifiable {
     let cluster: MapCluster
     let point: MKMapPoint

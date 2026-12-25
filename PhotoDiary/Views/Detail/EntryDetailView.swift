@@ -521,7 +521,7 @@ private struct TrackLastSegment: ViewModifier {
 
 /// 追加回来时要用的几何信息。是个普通的类：滚动、排版时只记下来，不让详情页跟着重绘。
 final class LandingGeometry {
-    static let space = "entry-article"
+    nonisolated static let space = "entry-article"
     struct Viewport: Equatable { var top: CGFloat = 0; var bottom: CGFloat = 0 }
     var viewport = Viewport()
     var segment: CGRect?

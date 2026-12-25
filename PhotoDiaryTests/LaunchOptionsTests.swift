@@ -18,7 +18,7 @@ struct LaunchOptionsTests {
             ("-uiTesting", \.isUITesting), ("-fakeIntelligence", \.fakesIntelligence), ("-failCaptionWrites", \.failsCaptionWrites),
             ("-holdSplash", \.holdsSplash), ("-playOpening", \.playsOpening), ("-failFirstFullPhoto", \.failsFirstFullPhoto),
         ]
-        for (name, key) in names {
+        for (name, _) in names {
             let options = LaunchOptions(arguments: ["app", "-AppleLanguages", "(zh-Hans)", name, "-openURL", "photodiary://today", "-whatever"])
             for (other, otherKey) in names {
                 #expect(options[keyPath: otherKey] == (other == name), "\(name) 之下 \(other)")

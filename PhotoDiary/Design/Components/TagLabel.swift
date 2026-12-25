@@ -455,11 +455,24 @@ struct TagSlip<Face: View, Stub: View>: View {
                 TagPaper(drawing: TagDrawing(shape: shape, inks: inks, part: .face))
             }
         }
-        .keyframeAnimator(initialValue: 0.0, trigger: selected) { [pose] content, swing in
+        .modifier(TagSwing(pose: pose, lane: lane, selected: selected, still: reduceMotion))
+    }
+}
+
+/// 选中、取消选中时荡一下。单独成一个修饰器：系统会把动画的闭包拿到别的线程上调，
+/// 写在 `TagSlip` 里的话要带着 `Face`、`Stub` 两个类型过去。
+private struct TagSwing: ViewModifier {
+    let pose: TagPose
+    let lane: CGFloat
+    let selected: Bool
+    let still: Bool
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 0.0, trigger: selected) { [pose, lane] content, swing in
             content.posed(pose, swing: swing, lane: lane)
         } keyframes: { _ in
             KeyframeTrack {
-                CubicKeyframe(TagMotion.swing(selected: selected, still: reduceMotion), duration: TagMotion.kick)
+                CubicKeyframe(TagMotion.swing(selected: selected, still: still), duration: TagMotion.kick)
                 SpringKeyframe(0, duration: TagMotion.settle, spring: Spring(response: 0.28, dampingRatio: 0.5))
             }
         }

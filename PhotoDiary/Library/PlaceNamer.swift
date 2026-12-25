@@ -46,9 +46,22 @@ final class PlaceNamer: PlaceNaming {
         request.preferredLocale = Locale(identifier: language)
         guard let item = try? await request.mapItems.first else { return nil }
         let reps = item.addressRepresentations
-        // 新的地址接口里没有单独的邮编，只有拼好的整行地址；邮编还得从 placemark 取（系统标了弃用，值照样有）。
+        let postal: any PostalReading = PlacemarkPostal()
+        return (reps?.cityName ?? reps?.cityWithContext ?? item.name, item.timeZone?.identifier, postal.postal(of: item))
+    }
+}
+
+/// 邮编只能从 `placemark` 取：新的地址接口（`address`、`addressRepresentations`）里没有单独的邮编，只有拼好的整行地址。
+/// `placemark` 在 iOS 26 标了弃用，值照样有。弃用的调用收在这一个标了弃用的方法里，经协议去调，
+/// 别处不再报这条警告；系统哪天给出取邮编的新接口，只改这里。
+private protocol PostalReading {
+    func postal(of item: MKMapItem) -> PostalCode
+}
+
+private struct PlacemarkPostal: PostalReading {
+    @available(iOS, deprecated: 26.0)
+    func postal(of item: MKMapItem) -> PostalCode {
         let mark = item.placemark
-        return (reps?.cityName ?? reps?.cityWithContext ?? item.name, item.timeZone?.identifier,
-                PostalCode(country: mark.isoCountryCode, code: mark.postalCode))
+        return PostalCode(country: mark.isoCountryCode, code: mark.postalCode)
     }
 }
