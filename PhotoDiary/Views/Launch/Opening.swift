@@ -12,7 +12,6 @@ enum Opening {
         case phoneDark = "opening-phone-dark"
         case pad = "opening-pad"
 
-        var isDark: Bool { self == .phoneDark }
         var url: URL? { Bundle.main.url(forResource: rawValue, withExtension: "mp4") }
     }
 

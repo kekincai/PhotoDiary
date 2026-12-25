@@ -298,11 +298,9 @@ struct PlaceEntriesView: View {
     }
 }
 
-/// 大照片卡片的网格：iPhone 一栏，iPad 自适应多栏。日记列表的每个月、标签、地点都用。
+/// 大照片卡片的网格：iPhone 一栏，iPad 自适应多栏。标签和地点页用。
 struct EntryCardGrid: View {
     let entries: [DiaryEntry]
-    /// 一张卡片出现时（日记列表用来预取后面几张的照片）。
-    var onAppear: ((DiaryEntry) -> Void)? = nil
     @Environment(\.zoomNamespace) private var namespace
     @Environment(\.isWide) private var wide
 
@@ -319,7 +317,6 @@ struct EntryCardGrid: View {
                 }
                 .buttonStyle(.press)
                 .entryContextMenu(entry)
-                .onAppear { onAppear?(entry) }
             }
         }
         .padding(.horizontal, Metrics.page)

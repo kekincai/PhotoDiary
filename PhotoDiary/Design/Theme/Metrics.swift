@@ -29,8 +29,6 @@ enum Metrics {
     enum Radius {
         /// 照片自己：几乎是直角。照片是内容，不是卡片。
         static let photo: CGFloat = 3
-        /// 日历格子、小缩略图。
-        static let thumb: CGFloat = 8
         /// 行里的 80pt 缩略图。
         static let tile: CGFloat = 12
         /// 画廊卡片里的照片：hero 圆角减去衬纸边（22 − 10 ≈ 13，略放宽一点看起来才同心）。
@@ -49,8 +47,6 @@ enum Metrics {
     static let primaryAction: CGFloat = 62
     /// 底部浮动标签栏占用的高度，滚动内容要留出来。
     static let bottomBarInset: CGFloat = 170
-    /// 底部只有一个浮动分段控件（“从照片添加”）时要留出来的高度。
-    static let bottomControlInset: CGFloat = 110
     /// 列表里行的缩略图边长。
     static let rowThumb: CGFloat = 80
 }

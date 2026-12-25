@@ -37,8 +37,6 @@ enum DiaryDates {
     /// 2023年10月31日 周二
     static func fullWithWeekday(_ date: Date) -> String { format("yMMMdEEE", date) }
     static func weekday(_ date: Date) -> String { format("EEE", date) }
-    /// 月份标题下面每篇只写日和星期：31日 周二 / 31日(火) / Tue 31
-    static func dayOfMonth(_ date: Date) -> String { format("dEEE", date) }
     static func short(_ day: DayStamp) -> String { format("MMMd", day.date) }
     static func full(_ day: DayStamp) -> String { format("yMMMd", day.date) }
     /// 日期范围，重复的部分只写一次：10月3日至12日 / Oct 3 – 12；不在今年才写年份。

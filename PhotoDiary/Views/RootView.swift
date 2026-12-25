@@ -72,7 +72,6 @@ extension EnvironmentValues {
 ///   搜索框在页面顶上，拿着键盘时标签栏让开。
 /// - iPad（宽屏）：系统标签栏（顶部，可展开成侧栏）；“+”在导航栏右上角，视图切换一直在底部。
 private struct MainTabs: View {
-    @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass

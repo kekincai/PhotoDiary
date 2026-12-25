@@ -186,14 +186,11 @@ struct MonthColumns {
     var grid: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: spacing), count: 7) }
 }
 
-/// 星期行。选日期时吸顶、下方一条细线，所有月份共用；日记的日历里每个月自己带一行，没有底色和线。
+/// 星期行：日记的日历里每个月自己带一行，没有底色和线。
 struct WeekdayHeader: View {
-    var columns = MonthColumns.sheet
-    var ruled = true
-
     var body: some View {
         let names = DiaryDates.weekdaySymbols
-        HStack(spacing: columns.spacing) {
+        HStack(spacing: MonthColumns.sheet.spacing) {
             ForEach(Array(names.enumerated()), id: \.offset) { i, name in
                 Text(name)
                     .font(.caption.weight(.medium))
@@ -201,13 +198,8 @@ struct WeekdayHeader: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, columns.inset)
-        .padding(.vertical, ruled ? 8 : 0)
+        .padding(.horizontal, MonthColumns.sheet.inset)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .background(ruled ? Color.canvas : .clear)
-        .overlay(alignment: .bottom) {
-            if ruled { Rectangle().fill(Color.hairline).frame(height: 0.5) }
-        }
         .accessibilityHidden(true)
     }
 }
@@ -255,11 +247,10 @@ struct CalendarContent: View {
     }
 }
 
-/// 一个月：标题（有日记时带篇数）+ 七列格子，月初前面空出一周起始日之前的格子。日记的日历和选日期的日历共用。
+/// 一个月：标题（有日记时带篇数）+ 七列格子，月初前面空出一周起始日之前的格子。
+/// 是一整版邮票：纸上打着齿孔，写过的日子各是一枚票。
 struct MonthFrame<Cell: View>: View {
     let firstDay: Date
-    /// 日记的日历是一整版邮票：纸上打着齿孔，写过的日子各是一枚票。选日期的日历不是。
-    var sheet = false
     @ViewBuilder let cell: (DayStamp) -> Cell
     @Environment(DiaryStore.self) private var store
 
@@ -274,39 +265,29 @@ struct MonthFrame<Cell: View>: View {
             // 月份标题跟刊头“日记”和它下面的细线同一条左右边（文字边距，不是卡片边距）。
             MonthHeading(date: firstDay, count: total == 0 ? nil : total)
                 .padding(.horizontal, Metrics.text)
-            if sheet {
-                WeekdayHeader(ruled: false)
-                    .padding(.bottom, -6)
-                LazyVGrid(columns: MonthColumns.sheet.grid, spacing: MonthColumns.sheet.spacing) {
-                    ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
-                    ForEach(days, id: \.self) { day in cell(day) }
-                }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .overlay { PerforationLines(columns: 7, rows: (leading + count + 6) / 7) }
-                .padding([.horizontal, .top], 7)
-                .padding(.bottom, 18)
-                // 版铭：整版邮票的纸边上印着一行极小的字。
-                .overlay(alignment: .bottomLeading) {
-                    Text(DiaryDates.year(firstDay))
-                        .font(.system(size: 9, weight: .medium, design: .rounded).monospacedDigit())
-                        .foregroundStyle(Color.meta)
-                        .padding(.leading, 11)
-                        .padding(.bottom, 6)
-                        .accessibilityHidden(true)
-                }
-                .background(Color.paperCard, in: StampEdge(radius: 3.5))
-                .compositingGroup()
-                .shadow(color: Color.ink.opacity(0.08), radius: 6, y: 2)
-                .padding(.horizontal, Metrics.page - 4)
-            } else {
-            LazyVGrid(columns: MonthColumns.plain.grid, spacing: MonthColumns.plain.spacing) {
+            WeekdayHeader()
+                .padding(.bottom, -6)
+            LazyVGrid(columns: MonthColumns.sheet.grid, spacing: MonthColumns.sheet.spacing) {
                 ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
                 ForEach(days, id: \.self) { day in cell(day) }
             }
-            // 七列的格子不能变宽：日期字号封顶，读不清的靠 VoiceOver 和大字查看。
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .padding(.horizontal, MonthColumns.plain.inset)
+            .overlay { PerforationLines(columns: 7, rows: (leading + count + 6) / 7) }
+            .padding([.horizontal, .top], 7)
+            .padding(.bottom, 18)
+            // 版铭：整版邮票的纸边上印着一行极小的字。
+            .overlay(alignment: .bottomLeading) {
+                Text(DiaryDates.year(firstDay))
+                    .font(.system(size: 9, weight: .medium, design: .rounded).monospacedDigit())
+                    .foregroundStyle(Color.meta)
+                    .padding(.leading, 11)
+                    .padding(.bottom, 6)
+                    .accessibilityHidden(true)
             }
+            .background(Color.paperCard, in: StampEdge(radius: 3.5))
+            .compositingGroup()
+            .shadow(color: Color.ink.opacity(0.08), radius: 6, y: 2)
+            .padding(.horizontal, Metrics.page - 4)
         }
     }
 }
@@ -321,7 +302,7 @@ private struct MonthGrid: View {
     @Environment(\.zoomNamespace) private var namespace
 
     var body: some View {
-        MonthFrame(firstDay: firstDay, sheet: true) { day in
+        MonthFrame(firstDay: firstDay) { day in
             cell(day: day, entries: store.entries(on: day))
         }
     }

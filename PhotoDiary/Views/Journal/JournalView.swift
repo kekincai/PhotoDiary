@@ -95,8 +95,6 @@ struct JournalView: View {
 
     /// 第一行内容和右上角的纸钮并排：不是版铭、刊头的（进度、提示、空状态）要让到纸钮下面。
     static let buttonRow: CGFloat = 48
-    /// 右上角的纸钮连左边的空，从版纸的右边纸量起占多宽。
-    static let buttonWidth: CGFloat = 48
 
     private var scroll: some View {
         ScrollViewReader { proxy in

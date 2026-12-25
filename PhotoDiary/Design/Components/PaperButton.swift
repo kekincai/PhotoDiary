@@ -43,8 +43,6 @@ struct PaperDisc<Label: View>: View {
 extension ButtonStyle where Self == PaperDiscStyle {
     /// 圆的纸钮。
     static var paperDisc: PaperDiscStyle { PaperDiscStyle() }
-    /// 主动作：平涂主题色。
-    static var paperStamp: PaperDiscStyle { PaperDiscStyle(primary: true) }
 }
 
 /// 一张能按的单子：图标加字的按钮（“追加感想”“合并 2 个标签”）。`primary` 平涂主题色。

@@ -466,8 +466,6 @@ private struct StampPress: ButtonStyle {
 extension Color {
     /// 照片还没到时：比版纸暗一档。
     static let sheetBlank = pair(0xEFECE4, 0x1B2737)
-    /// 色标里的水色：深色下比主题色浅一档，两枚不印成一个颜色。
-    static let sheetTone = pair(0x5C9CCB, 0xB4D2E8)
     /// 角标上的墨，浅色深色都压在白圆上。
     static let sheetBadgeInk = pair(0x14243A, 0x14243A)
 

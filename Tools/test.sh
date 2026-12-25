@@ -16,7 +16,6 @@ BUNDLE=com.kejincai.photodiary
 DERIVED=build/test
 keep=0
 if [[ "${1:-}" == "--keep" ]]; then keep=1; shift; fi
-if [[ "${1:-}" == "--fresh" ]]; then shift; fi  # 旧写法：现在默认就是抹掉重来
 what="${1:-all}"
 
 device=$(xcrun simctl list devices | grep -F "$NAME (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)

@@ -57,7 +57,6 @@ private extension Metrics {
 
 private struct OnThisDaySection: View {
     @Environment(DiaryStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: String?
 
     var body: some View {
