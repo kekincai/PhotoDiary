@@ -69,7 +69,7 @@ Apple 的“手记”App 会为附加的照片保存一份副本，内容锁在�
 - 照片日期按拍摄地当地时区计算，和照片 App 一致
 - 界面遵循 Apple 的设计原则：Liquid Glass 浮动标签栏（往下滚收起成小胶囊）、临界阻尼弹簧动画、zoom 转场、下拉拉伸照片、日记正文用系统字体；图标是自己画的一套日式图标，回顾页顶上是图标里那幅富士山（今天写了太阳才升起）；适配深色模式、动态字体（辅助功能大字号下行内容改成上下排，浮动控件长按显示大字）、VoiceOver（日记读成完整的句子，长按菜单里的操作可以直接选，下拉清除等手势有对应的按钮）、切换控制、“减少动态效果”、“降低透明度”、“增强对比度”和“粗体文本”
 - Apple Watch 通过 WatchConnectivity 同步：快照（不含图）走 applicationContext，缩略图按需逐张拉取并缓存在表上；表上口述的段落可达时直接送达，否则排队
-- 开屏：第一帧和系统启动屏一样（纸色底，正中一枚朱红的圆印），日记读好了印往下按一下、整屏淡出，约半秒，每次打开都一样。图标是一枚邮票（清晨的富士山，太阳是那枚刻着篆书“本”的印），印章的画法见 `docs/seal-design.md`
+- 开屏：第一帧和系统启动屏一样（纸色底，正中一枚朱红的圆印），日记读好了印往下按一下、整屏淡出，约半秒。首次安装和大版本更新后的第一次启动，开屏换成一段 3 秒多的开场片。图标是一枚邮票（清晨的富士山，太阳是那枚刻着篆书“本”的印），印章的画法见 `docs/seal-design.md`
 
 ## 工程结构
 
@@ -89,7 +89,12 @@ PhotoDiaryWatch/    Apple Watch App
 PhotoDiaryWidgets/  小组件和控制中心按钮
 PhotoDiaryTests/    单元测试（假照片库）和真实照片库测试
 PhotoDiaryUITests/  界面测试：每一条用户操作走一遍
-Tools/              测试脚本、图标生成、测试照片导入
+PhotoDiaryWatchTests/ 手表上的单元测试
+Tools/              测试和约定检查脚本（test.sh、lint.sh）、测试照片导入
+  AppIcon/          图标、启动图
+  Glyphs/           自己画的那套图标（App 带全套，Watch 和小组件只带用到的）
+  MapData/          自绘地图的海岸线数据
+docs/               设计和架构文档：界面改版、印章、设置页、架构（docs/architecture）
 ```
 
 用 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 生成工程：`xcodegen generate`。用 `-holdSplash` 启动可让开屏多停 6 秒（截图用）。
@@ -116,7 +121,7 @@ xcodegen generate
 Tools/test.sh
 ```
 
-脚本在一台专用的模拟器“照片日记 自动测试”上跑（没有就新建，选最新 iOS 支持的 iPhone），不碰平时看效果用的模拟器。每次先抹掉它、重新导入测试照片（`Tools/TestPhotos/seed.sh`：不联网，3 张带日记、3 张空白、2 张说明只有“0”，日期按当天算），所以每次都是同一个起点。`Tools/test.sh unit` 只跑单元测试，`Tools/test.sh ui` 只跑界面测试，`--keep` 不抹掉、接着上次的照片库跑（调试单个测试时省时间）。
+脚本在一台专用的模拟器“照片日记 自动测试”上跑（没有就新建，选最新 iOS 支持的 iPhone），不碰平时看效果用的模拟器。每次先抹掉它、重新导入测试照片（`Tools/TestPhotos/seed.sh`：不联网，3 张带日记、3 张空白、2 张说明只有“0”，日期按当天算），所以每次都是同一个起点。`Tools/test.sh unit` 只跑单元测试（末尾借一台已有的手表模拟器跑 `PhotoDiaryWatchTests`，没有就跳过），`Tools/test.sh ui` 只跑界面测试，`Tools/test.sh only <目标/类[/用例]>…` 只跑点名的那几条，`--keep` 不抹掉、接着上次的照片库跑（调试单个测试时省时间）。每次开头先跑约定检查 `Tools/lint.sh`（几秒）：界面约束、文字表的出入、每个概念只有一处出处。
 
 三层测试：
 
