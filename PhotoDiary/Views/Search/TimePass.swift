@@ -117,7 +117,7 @@ struct TimePass: View {
         GeometryReader { proxy in
             let layout = TimePassLayout(size: proxy.size, type: k, blank: days == nil, low: low), face = layout.face
             ZStack(alignment: .topLeading) {
-                PaperCanvas(drawing: TimePassDrawing(layout: layout, paper: PlaceStamp.paper(inks, dark: dark), band: .glyphTone, inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()
+                PaperCanvas(drawing: TimePassDrawing(layout: layout, paper: inks.ticket(dark: dark), band: .glyphTone, inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()
                     .cardShadow(dark: dark, pressed: pressed)
                 Text(verbatim: title)
                     .font(.system(size: 12.5 * k, weight: .bold)).foregroundStyle(Color.navy)
@@ -224,7 +224,7 @@ struct DateForm: View {
         GeometryReader { proxy in
             let layout = TimePassLayout(size: proxy.size, type: k, blank: true, form: true), face = layout.face, boxes = layout.boxes
             ZStack(alignment: .topLeading) {
-                PaperCanvas(drawing: TimePassDrawing(layout: layout, paper: PlaceStamp.paper(inks, dark: dark), band: .glyphTone, inks: inks, pixel: stock.pixel)).equatable()
+                PaperCanvas(drawing: TimePassDrawing(layout: layout, paper: inks.ticket(dark: dark), band: .glyphTone, inks: inks, pixel: stock.pixel)).equatable()
                     .cardShadow(dark: dark, pressed: false)
                 Text(verbatim: title)
                     .font(.system(size: 12.5 * k, weight: .bold)).foregroundStyle(Color.navy)

@@ -344,7 +344,7 @@ struct ReplyCard<Photo: View>: View {
         .background {
             ZStack {
                 if !pressed { RoundedRectangle(cornerRadius: 3).fill(inks.edge).offset(y: 1) }
-                RoundedRectangle(cornerRadius: 3).fill(PlaceStamp.paper(inks, dark: dark))
+                RoundedRectangle(cornerRadius: 3).fill(inks.ticket(dark: dark))
             }
             .compositingGroup()
             .cardShadow(dark: dark, pressed: pressed)

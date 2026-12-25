@@ -82,7 +82,7 @@ struct BlankCard<Photo: View>: View {
 
     var body: some View {
         let k = CardType.scale(type), layout = BlankCardLayout(type: k), inks = stock(), dark = scheme == .dark
-        let paper = PlaceStamp.paper(inks, dark: dark)
+        let paper = inks.ticket(dark: dark)
         func sheet(_ layer: BlankCardDrawing.Layer) -> some View {
             PaperCanvas(drawing: BlankCardDrawing(layer: layer, layout: layout, paper: paper, inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()
         }

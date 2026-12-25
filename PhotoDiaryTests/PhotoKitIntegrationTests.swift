@@ -287,8 +287,8 @@ struct PhotoKitIntegrationTests {
             #expect(!images.isObservingLibrary)
             #expect(AssetImages.recentAssets(limit: 5).isEmpty)
             #expect(AssetImages.asset(takenAt: [.now], orIn: DateInterval(start: .now.addingTimeInterval(-60), duration: 120)) == nil)
-            #expect(Reminder.photos(on: today).isEmpty)
-            #expect(!Reminder.exists(id))
+            #expect(DayPhotos.photos(on: today).isEmpty)
+            #expect(!DayPhotos.exists(id))
         }
 
         // 授权以后：第一次取 PHAsset 时补上观察者，取图、提醒照常。
@@ -296,8 +296,8 @@ struct PhotoKitIntegrationTests {
             #expect(images.asset(id) != nil)
             #expect(images.isObservingLibrary, "授权后没有补注册照片库观察者")
             #expect(!AssetImages.recentAssets(limit: 50).isEmpty)
-            #expect(Reminder.photos(on: today).contains { $0.id == id })
-            #expect(Reminder.exists(id))
+            #expect(DayPhotos.photos(on: today).contains { $0.id == id })
+            #expect(DayPhotos.exists(id))
         }
 
         // 补注册的观察者真的收得到（照片库在后台队列上回调，不能因为隔离不对而终止）。
@@ -349,7 +349,7 @@ struct PhotoKitIntegrationTests {
         let now = Date.now
         let id = try await PhotoFixtures.makePhoto(date: now)
         let today = DayStamp(now)
-        #expect(Reminder.photos(on: today).contains { $0.id == id })
+        #expect(DayPhotos.photos(on: today).contains { $0.id == id })
 
         let store = makeStore(library: FakeLibrary())
         let picked = await ReminderScheduler.shared.editorRequest(
@@ -364,7 +364,7 @@ struct PhotoKitIntegrationTests {
 
         // 只拍了视频的日子也算拍了。
         let video = try await PhotoFixtures.makeVideo()
-        #expect(Reminder.photos(on: DayStamp(.now)).contains { $0.id == video })
+        #expect(DayPhotos.photos(on: DayStamp(.now)).contains { $0.id == video })
 
         let gone = await ReminderScheduler.shared.editorRequest(
             for: Reminder.Response(assetID: "不存在的照片/L0/001", day: today, reply: "x"), store: store)

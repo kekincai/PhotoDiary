@@ -113,7 +113,7 @@ struct MemoryCard<Photo: View>: View {
 
     private var sheet: some View {
         let dark = scheme == .dark, inks = stock()
-        return PaperCanvas(drawing: CardSheetDrawing(radius: MemoryCardLayout.corner, paper: PlaceStamp.paper(inks, dark: dark), inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()
+        return PaperCanvas(drawing: CardSheetDrawing(radius: MemoryCardLayout.corner, paper: inks.ticket(dark: dark), inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()
             .cardShadow(dark: dark, pressed: pressed)
     }
 

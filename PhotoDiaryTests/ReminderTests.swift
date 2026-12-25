@@ -69,35 +69,35 @@ struct ReminderPlanTests {
 
     @Test func prefersFavourite() {
         let photos = [
-            Reminder.Photo(id: "a", date: early, isFavorite: true),
-            Reminder.Photo(id: "b", date: latest, isFavorite: false),
+            DayPhotos.Photo(id: "a", date: early, isFavorite: true),
+            DayPhotos.Photo(id: "b", date: latest, isFavorite: false),
         ]
         #expect(Reminder.choosePhoto(photos) == "a")
     }
 
     @Test func latestFavouriteAmongSeveral() {
         let photos = [
-            Reminder.Photo(id: "a", date: early, isFavorite: true),
-            Reminder.Photo(id: "b", date: late, isFavorite: true),
-            Reminder.Photo(id: "c", date: latest, isFavorite: false),
+            DayPhotos.Photo(id: "a", date: early, isFavorite: true),
+            DayPhotos.Photo(id: "b", date: late, isFavorite: true),
+            DayPhotos.Photo(id: "c", date: latest, isFavorite: false),
         ]
         #expect(Reminder.choosePhoto(photos) == "b")
     }
 
     @Test func otherwiseLatest() {
         let photos = [
-            Reminder.Photo(id: "a", date: late, isFavorite: false),
-            Reminder.Photo(id: "b", date: latest, isFavorite: false),
-            Reminder.Photo(id: "c", date: early, isFavorite: false),
+            DayPhotos.Photo(id: "a", date: late, isFavorite: false),
+            DayPhotos.Photo(id: "b", date: latest, isFavorite: false),
+            DayPhotos.Photo(id: "c", date: early, isFavorite: false),
         ]
         #expect(Reminder.choosePhoto(photos) == "b")
     }
 
     @Test func skipsPhotosWithDiary() {
         let photos = [
-            Reminder.Photo(id: "fav", date: latest, isFavorite: true, hasDiary: true),
-            Reminder.Photo(id: "a", date: early, isFavorite: false),
-            Reminder.Photo(id: "b", date: late, isFavorite: false, hasDiary: true),
+            DayPhotos.Photo(id: "fav", date: latest, isFavorite: true, hasDiary: true),
+            DayPhotos.Photo(id: "a", date: early, isFavorite: false),
+            DayPhotos.Photo(id: "b", date: late, isFavorite: false, hasDiary: true),
         ]
         #expect(Reminder.choosePhoto(photos) == "a")
         #expect(Reminder.choosePhoto(photos.map { var p = $0; p.hasDiary = true; return p }) == nil)

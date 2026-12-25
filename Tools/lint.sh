@@ -76,6 +76,9 @@ check "按语言找文字包走 Bundle.language(_:)" 'ofType: "lproj"' $all \
 check "一排孔的匀法走 Perforation.centres" 'length / \(radius \*' $all \
     -- '^Shared/Design/StampEdge\.swift:'
 check "要按月分组的列表用 DiaryEntry.newestFirst 排" 'sorted \{ \$0\.sortDate > \$1\.sortDate \}' PhotoDiary/Views/Search PhotoDiary/Library/DiaryStore.swift
+check "照片库这一层不认识上面的 App 层（提醒、路由、手表和小组件的桥）" '(^|[^A-Za-z.])(Reminder|ReminderScheduler|Router|WatchBridge|WidgetBridge|HomeScreenShortcuts|PhotoDiaryApp)\.' PhotoDiary/Library
+check "票面的纸走 PaperInks.ticket(dark:)" '\? *[A-Za-z]+\.paper *: *(Color)?\.paperCard' $all \
+    -- '/Design/Components/Paper\.swift:'
 check "有没有相机问 Router.hasCamera" 'isSourceTypeAvailable' $all \
     -- '^PhotoDiary/App/HomeScreenShortcuts\.swift:'
 check "启动参数只在 LaunchOptions 里读" 'ProcessInfo\.processInfo\.(arguments|environment)' $all \

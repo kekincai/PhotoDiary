@@ -1,5 +1,4 @@
 import Foundation
-import Photos
 import UserNotifications
 import OSLog
 
@@ -53,48 +52,16 @@ nonisolated enum Reminder {
         return items
     }
 
-    struct Photo: Equatable, Sendable {
-        var id: String
-        var date: Date
-        var isFavorite: Bool
-        var hasDiary = false
-    }
-
     /// 提醒写哪一张：还没写的里面，优先收藏的，其次最后拍的。
-    static func choosePhoto(_ photos: [Photo]) -> String? {
+    static func choosePhoto(_ photos: [DayPhotos.Photo]) -> String? {
         let open = photos.filter { !$0.hasDiary }
-        let latest = { (list: [Photo]) in list.max { $0.date < $1.date } }
+        let latest = { (list: [DayPhotos.Photo]) in list.max { $0.date < $1.date } }
         return (latest(open.filter(\.isFavorite)) ?? latest(open))?.id
     }
 
     /// 这一天写过日记没有（任何一条说明里有这一天的写作日期行）。
     static func wrote(on day: DayStamp, in diaries: [DiaryEntry]) -> Bool {
         diaries.contains { $0.writingDays.contains(day) }
-    }
-
-    /// 这一天拍的照片和视频（不读说明）。没有照片权限时是空的。
-    static func photos(on day: DayStamp) -> [Photo] {
-        // 不去取：没授权时取照片会让系统自己弹出授权框。
-        guard PhotoAccess.canRead else { return [] }
-        let range = DayPhotos.range(of: day)
-        let (start, end) = (range.lowerBound, range.upperBound)
-        let options = PHFetchOptions()
-        options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@ AND (mediaType == %d OR mediaType == %d)",
-                                        start as NSDate, end as NSDate, PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
-        options.includeAssetSourceTypes = LibraryScanner.sourceTypes
-        let result = PHAsset.fetchAssets(with: options)
-        var out: [Photo] = []
-        result.enumerateObjects { asset, _, _ in
-            out.append(Photo(id: asset.localIdentifier, date: asset.creationDate ?? start, isFavorite: asset.isFavorite))
-        }
-        return out
-    }
-
-    static func exists(_ id: String) -> Bool {
-        guard PhotoAccess.canRead else { return false }
-        let options = PHFetchOptions()
-        options.includeAssetSourceTypes = LibraryScanner.sourceTypes
-        return PHAsset.fetchAssets(withLocalIdentifiers: [id], options: options).count > 0
     }
 
     /// 点开或回复了通知：交给界面打开编辑器。
@@ -175,7 +142,7 @@ final class ReminderScheduler {
 
         let now = Date.now
         let today = DayStamp(now)
-        var photos = store.canRead ? await Task.detached { Reminder.photos(on: today) }.value : []
+        var photos = store.canRead ? await Task.detached { DayPhotos.photos(on: today) }.value : []
         for index in photos.indices { photos[index].hasDiary = store.entry(photos[index].id) != nil }
         let items = Reminder.plan(now: now, minutes: minutes, todayPhotoCount: photos.count,
                                   wroteToday: Reminder.wrote(on: today, in: store.diaries))
@@ -209,7 +176,7 @@ final class ReminderScheduler {
     }
 
     /// 一条提醒的内容。知道今天拍了几张的那条带照片：点开就写它，配图也是它。
-    static func content(for item: Reminder.Item, photos: [Reminder.Photo], picture: UNNotificationAttachment?) -> UNMutableNotificationContent {
+    static func content(for item: Reminder.Item, photos: [DayPhotos.Photo], picture: UNNotificationAttachment?) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         if let count = item.photoCount {
             content.body = String(localized: "今天拍了 \(count) 张，写一句？", bundle: .app, locale: .app)
@@ -229,10 +196,10 @@ final class ReminderScheduler {
     func editorRequest(for response: Reminder.Response, store: DiaryStore) async -> EditorRequest? {
         let id: String?
         if let assetID = response.assetID {
-            id = await Task.detached { Reminder.exists(assetID) }.value ? assetID : nil
+            id = await Task.detached { DayPhotos.exists(assetID) }.value ? assetID : nil
         } else {
             let day = response.day
-            var photos = await Task.detached { Reminder.photos(on: day) }.value
+            var photos = await Task.detached { DayPhotos.photos(on: day) }.value
             for index in photos.indices { photos[index].hasDiary = store.entry(photos[index].id) != nil }
             id = Reminder.choosePhoto(photos)
         }

@@ -31,7 +31,7 @@ struct ReminderPictureTests {
     @Test func onlyTodaysReminderCarriesThePhoto() async throws {
         let picture = try await ReminderPicture.attachment(photo: photo, day: day)
         defer { try? FileManager.default.removeItem(at: picture.url) }
-        let photos = [Reminder.Photo(id: "a", date: .now, isFavorite: false)]
+        let photos = [DayPhotos.Photo(id: "a", date: .now, isFavorite: false)]
         let today = ReminderScheduler.content(for: .init(dayOffset: 0, date: .now, photoCount: 1), photos: photos, picture: picture)
         #expect(today.attachments == [picture])
         #expect(today.userInfo[Reminder.assetKey] as? String == "a")

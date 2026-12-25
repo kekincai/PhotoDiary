@@ -80,7 +80,7 @@ struct YearStamp<Photo: View>: View {
 
     var body: some View {
         let layout = YearStampLayout(width: width), dark = scheme == .dark
-        let inks = PaperInks(brand: brand, dark: dark, high: contrast == .increased), paper = PlaceStamp.paper(inks, dark: dark)
+        let inks = PaperInks(brand: brand, dark: dark, high: contrast == .increased), paper = inks.ticket(dark: dark)
         ZStack(alignment: .topLeading) {
             PaperCanvas(drawing: YearStampDrawing(layout: layout, months: review.monthCounts, busiest: review.busiestMonth,
                                                   paper: paper, inks: inks, pixel: 1 / max(scale, 1))).equatable()

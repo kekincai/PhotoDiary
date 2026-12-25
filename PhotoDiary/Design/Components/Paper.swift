@@ -33,6 +33,9 @@ struct PaperInks: Equatable {
             ink = Color(line); faded = Color(line.withAlphaComponent(high ? 0.85 : 0.55))
         }
     }
+
+    /// 票面的纸（邮票、定期券、回忆卡、明信片上贴的票）：浅色是白的票纸，深色用纸件共用的那张纸，不刺眼。
+    func ticket(dark: Bool) -> Color { dark ? paper : .paperCard }
 }
 
 /// 某一种深浅、对比度下的定色。纸上的颜色是混出来的：先把会跟着系统变的颜色定成这一种情形下的值，再混。

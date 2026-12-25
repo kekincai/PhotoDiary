@@ -143,12 +143,9 @@ struct PlaceStamp: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.cardPressed) private var pressed
 
-    /// 浅色是白的票纸，深色用纸件共用的那张纸，不刺眼。
-    static func paper(_ inks: PaperInks, dark: Bool) -> Color { dark ? inks.paper : .paperCard }
-
     var body: some View {
         let layout = PlaceStampLayout(type: CardType.scale(type)), inks = stock(), k = layout.type
-        let paper = Self.paper(inks, dark: scheme == .dark)
+        let paper = inks.ticket(dark: scheme == .dark)
         ZStack(alignment: .topLeading) {
             PaperCanvas(drawing: PlaceStampDrawing(layout: layout, paper: paper, inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()
                 .cardShadow(dark: scheme == .dark, pressed: pressed)

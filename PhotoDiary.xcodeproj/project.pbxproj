@@ -249,6 +249,7 @@
 		D8FEB1DC0B32D9816B650D07 /* WatchEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E67CD7DDD7DC5A1AB1BDDD0D /* WatchEntryView.swift */; };
 		D9CC44EFF5779D8BFF2A0B43 /* InkSpinner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C57A42034C3A55F6A6B81C0E /* InkSpinner.swift */; };
 		DACE0EBF3685CCDBE4AFCE11 /* AssetImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = F38DE9402282B9C6E53C611D /* AssetImages.swift */; };
+		DADCF68FE7C675FA302C2688 /* CardPieces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BFD822039359072B295673 /* CardPieces.swift */; };
 		DC8184E52D18396797DCE58F /* PhotoDiaryWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D0F186A4CD31CF026EDDDBA /* PhotoDiaryWidgetsBundle.swift */; };
 		DEA2F5F1CFB11592CCC0272C /* StampScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ADCF85B2AFF9049355BEE4F /* StampScene.swift */; };
 		E005ACAAAD4B3092542888FE /* libSealKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BF2D514F1FBFE88A79C5EA94 /* libSealKit.a */; };
@@ -437,6 +438,7 @@
 		2E6D263197946BC1AC0CC66F /* DiaryEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryEntry.swift; sourceTree = "<group>"; };
 		3005743011DE482C2E500259 /* WatchComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchComposeView.swift; sourceTree = "<group>"; };
 		31BCCD5C2464C9AB32A2363A /* SealSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SealSettingsTests.swift; sourceTree = "<group>"; };
+		32BFD822039359072B295673 /* CardPieces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPieces.swift; sourceTree = "<group>"; };
 		33A974368FF9917067D23FB6 /* CaptionFormatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptionFormatTests.swift; sourceTree = "<group>"; };
 		359DB26C6118D7F07AA748CF /* LimitedLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimitedLibrary.swift; sourceTree = "<group>"; };
 		36371977C1B897609743636C /* WidgetStamps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStamps.swift; sourceTree = "<group>"; };
@@ -971,6 +973,7 @@
 				EE42DCC1030E6118441429D6 /* Accessibility.swift */,
 				A5C8C4E6ED8555AF56B1D7E2 /* AssetImage.swift */,
 				1B823EE6387B56A51B3E23DA /* Badges.swift */,
+				32BFD822039359072B295673 /* CardPieces.swift */,
 				A9F74D2876AA5B68EFCF8D4E /* Coast.metal */,
 				F272D37C3E828A85ADB1C66B /* CoastAtlas.swift */,
 				DBB0C03A459A78D054CC3DF1 /* CoastView.swift */,
@@ -1569,6 +1572,7 @@
 				36411BAFB6DE0E0A18FCE36A /* CaptionFilter.swift in Sources */,
 				97AFE4CFC711638B4B69CFDE /* CaptionFormat.swift in Sources */,
 				9367155A47FB20758E123699 /* CaptionFormatView.swift in Sources */,
+				DADCF68FE7C675FA302C2688 /* CardPieces.swift in Sources */,
 				34F0FEA59EBAE0ED4306694E /* Coast.metal in Sources */,
 				519AD1607044C6B8A7F1F8D3 /* CoastAtlas.swift in Sources */,
 				7622967DD8DBB1D601CAD3A2 /* CoastView.swift in Sources */,
