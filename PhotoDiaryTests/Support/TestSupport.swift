@@ -7,6 +7,8 @@ final class FakePlaceNamer: PlaceNaming {
     var results: [String: FoundPlace] = [:]
     private(set) var lookups = 0
     private(set) var languages: [String] = []
+    /// 依次问过哪些坐标（“纬度,经度”，两位小数）。
+    private(set) var asked: [String] = []
     /// 每次查询前等这么久（真实的地理编码要几百毫秒），用来在查到一半时插入操作。
     var delay: Duration = .zero
 
@@ -17,6 +19,7 @@ final class FakePlaceNamer: PlaceNaming {
     func place(for coordinate: CLLocationCoordinate2D, language: String) async -> FoundPlace? {
         lookups += 1
         languages.append(language)
+        asked.append(Self.key(coordinate.latitude, coordinate.longitude))
         if delay > .zero { try? await Task.sleep(for: delay) }
         return results[Self.key(coordinate.latitude, coordinate.longitude)]
     }
