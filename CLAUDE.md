@@ -31,7 +31,7 @@
 
 ## 测试
 
-- 设计和功能还在改的阶段不写也不跑测试，也不编测试目标：只做设计、实现、编译装到模拟器看效果。“交付”只有一个时刻——用户看过说这一轮定了。到那时再给定下来的用户操作补测试（改了写入、同步、界面流程，就在 `PhotoDiaryTests`（逻辑）或 `PhotoDiaryUITests`（流程）里补上），推送前跑**一次** `Tools/test.sh`（全量和 `unit` 的末尾会借一台已有的手表模拟器跑 `PhotoDiaryWatchTests`，没有手表模拟器就跳过）；它一次要一个多小时、占满整台机器，不要为中间版本跑。
-- `Tools/test.sh unit` 只跑单元测试（连手表的），约 5 分钟，改了逻辑随时可以跑；一个多小时的是带界面测试的全量。
+- 改了逻辑（写入、同步、解析、日期这些）就在 `PhotoDiaryTests` 里补单元测试，改了界面流程就在 `PhotoDiaryUITests` 里补一条，补完只跑相关的：`Tools/test.sh --keep only <目标/类[/用例]>…`（界面测试一条一两分钟）。全量 `Tools/test.sh`（全量和 `unit` 的末尾会借一台已有的手表模拟器跑 `PhotoDiaryWatchTests`，没有手表模拟器就跳过）一次约 80 分钟、占满整台机器：只在一轮改动收尾、推送前跑**一次**，不要为中间版本跑。用户说又进了设计阶段（画面还在来回改）的那一段例外：只做设计、实现、编译装到模拟器看效果，不写也不跑测试，等他看过说这一轮定了再补。
+- `Tools/test.sh unit` 只跑单元测试（连手表的），约 5 分钟，改了逻辑随时可以跑；约 80 分钟的是带界面测试的全量。
 - `Tools/lint.sh` 是约定检查（几秒，只用 grep）：上面这些能机械检查的界面约束，加上 `docs/architecture/README.md` 里“每个概念的唯一出处”。`Tools/test.sh` 开头先跑它。新定下一条“只在一处”的规矩，就在里面加一条检查，并在旧写法上确认它会报；确实要破例的那一行行尾写 `// lint:allow <理由>`。
 - 系统在后台队列上调用的代码（PhotoKit 的观察者和回调、`performChanges` 的闭包、WCSession 代理、`requestPlayerItem` 等）必须是 `nonisolated` 或 `@Sendable` 闭包：工程默认主线程隔离，写错了不会编译报错，运行时直接闪退。新加这类回调要在 `PhotoKitIntegrationTests` 里真的触发一次。

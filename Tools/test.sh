@@ -7,6 +7,9 @@
 #   Tools/test.sh              全部
 #   Tools/test.sh unit         只跑单元测试和真实照片库测试
 #   Tools/test.sh ui           只跑界面测试
+#   Tools/test.sh only <目标/类[/用例]>…   只跑点名的这几个，不编也不跑手表的。界面测试写
+#                              PhotoDiaryUITests/MoreFlowsTests/testOpenEntryFromPhotoGridAndMap，
+#                              单元测试的用例名带括号：'PhotoDiaryTests/DayStampTests/ordersByDay()'
 #   Tools/test.sh --keep ...   不抹掉模拟器，接着上次的照片库跑（调试单个测试时省时间）
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -17,6 +20,11 @@ DERIVED=build/test
 keep=0
 if [[ "${1:-}" == "--keep" ]]; then keep=1; shift; fi
 what="${1:-all}"
+(( $# )) && shift
+if [[ "$what" == only ]] && (( ! $# )); then
+    echo "only 后面写要跑的测试，例如 PhotoDiaryUITests/MoreFlowsTests" >&2
+    exit 2
+fi
 
 # 约定检查先跑：几秒钟，不过就不必往下编了。
 Tools/lint.sh
@@ -48,12 +56,15 @@ if [[ ! -f "$DERIVED/.seeded-$device" ]]; then
 fi
 xcrun simctl privacy "$device" grant photos "$BUNDLE"
 
-echo "▸ 编译 Watch App"
-xcodebuild -scheme PhotoDiaryWatch -destination 'generic/platform=watchOS Simulator' -derivedDataPath "$DERIVED" build -quiet
+if [[ "$what" != only ]]; then
+    echo "▸ 编译 Watch App"
+    xcodebuild -scheme PhotoDiaryWatch -destination 'generic/platform=watchOS Simulator' -derivedDataPath "$DERIVED" build -quiet
+fi
 
 case "$what" in
     unit) only=(-only-testing:PhotoDiaryTests) ;;
     ui) only=(-only-testing:PhotoDiaryUITests) ;;
+    only) only=(); for t in "$@"; do only+=(-only-testing:"$t"); done ;;
     *) only=() ;;
 esac
 
@@ -69,7 +80,7 @@ TEST_RUNNER_PHOTODIARY_PHOTOKIT_TESTS=1 xcodebuild test -scheme PhotoDiary \
 echo "完整日志：$log"
 
 # 手表的单元测试：借一台已有的手表模拟器，没有就跳过，不新建。原来关着的跑完关回去。
-if [[ "$what" != ui ]]; then
+if [[ "$what" != ui && "$what" != only ]]; then
     watch=$(xcrun simctl list devices available | grep -F "Apple Watch" | head -1 || true)
     if [[ -z "$watch" ]]; then
         echo "跳过手表测试：没有手表模拟器"
