@@ -114,21 +114,34 @@ fi
 # —— 图标 ——
 # 图标名字写错了不报错，界面上是一块空白：提到 glyph / bridged 的那些行里，名字都得是画出来的图标。
 # （名字经别的函数转一手的，比如键盘上方那一排的 key("hashtag", …)，这里查不到。）
-for name in $(grep -rnE '[Gg]lyph|bridged\(' --include='*.swift' $all \
+glyph_names() {
+    grep -rnE '[Gg]lyph|bridged\(' --include='*.swift' "$@" \
         | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' | grep -v 'lint:allow' \
-        | grep -oE '"(glyph\.)?[a-z][a-z0-9]*(\.[a-z0-9]+)*"' | tr -d '"' | sed 's/^glyph\.//' | sort -u); do
+        | grep -oE '"(glyph\.)?[a-z][a-z0-9]*(\.[a-z0-9]+)*"' | tr -d '"' | sed 's/^glyph\.//' | sort -u
+}
+for name in $(glyph_names $all); do
     if [[ ! -d PhotoDiary/Assets.xcassets/Glyphs/glyph.$name.symbolset ]]; then
         print -r -- "✘ 没有 glyph.$name 这个图标（Tools/Glyphs/make-glyphs.swift 里画了才有）"
         grep -rnE "\"(glyph\.)?${name//./\\.}\"" --include='*.swift' $all | grep -E '[Gg]lyph|bridged\(' | cut -c1-160 | sed 's/^/    /'
         failed=1
     fi
 done
-# 三个目标的图标是同一个脚本写出来的三份，手改其中一份就对不上了。
-for copy in PhotoDiaryWatch PhotoDiaryWidgets; do
-    if ! diff -rq PhotoDiary/Assets.xcassets/Glyphs $copy/Assets.xcassets/Glyphs >/dev/null; then
-        print -r -- "✘ $copy 的图标和 App 的不一样：跑 Tools/Glyphs/generate.sh 重新写，别手改"
-        failed=1
-    fi
+# 手表和小组件只带自己用到的图标（清单在 Tools/Glyphs/make-glyphs.swift）。带的每一个都是同一个脚本写出来的，
+# 得和 App 那份逐字节相同；它们的代码（连同编进去的 Shared、WidgetShared）用到的每一个都得带着。
+for pair in "PhotoDiaryWatch:PhotoDiaryWatch Shared" "PhotoDiaryWidgets:PhotoDiaryWidgets Shared WidgetShared"; do
+    copy=${pair%%:*}
+    for set in $copy/Assets.xcassets/Glyphs/*.symbolset(N); do
+        if ! diff -rq $set PhotoDiary/Assets.xcassets/Glyphs/${set:t} >/dev/null 2>&1; then
+            print -r -- "✘ $copy 的 ${set:t:r} 和 App 的不一样：跑 Tools/Glyphs/generate.sh 重新写，别手改"
+            failed=1
+        fi
+    done
+    for name in $(glyph_names ${=pair#*:}); do
+        if [[ ! -d $copy/Assets.xcassets/Glyphs/glyph.$name.symbolset ]]; then
+            print -r -- "✘ $copy 用了 glyph.$name 但没带它：加进 Tools/Glyphs/make-glyphs.swift 里它的清单，再跑 Tools/Glyphs/generate.sh"
+            failed=1
+        fi
+    done
 done
 
 # —— 文字表 ——

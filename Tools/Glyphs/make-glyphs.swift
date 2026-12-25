@@ -728,8 +728,15 @@ func write(_ image: CGImage, to url: URL) {
 // MARK: - 入口
 
 let arguments = CommandLine.arguments
-/// 三个目标各一份：扩展和 Watch App 读不到 App 的资源目录。
-let catalogs = ["PhotoDiary", "PhotoDiaryWatch", "PhotoDiaryWidgets"].map { URL(filePath: "\($0)/Assets.xcassets", directoryHint: .isDirectory) }
+/// 三个目标各一份：扩展和 Watch App 读不到 App 的资源目录。App 带全套；手表和小组件只带自己用到的
+/// （连同编进它们的 Shared、WidgetShared 里用到的）。它们要用新的图标就在这里加一行；漏了 Tools/lint.sh 会报。
+let catalogs: [(target: String, only: Set<String>?)] = [
+    ("PhotoDiary", nil),
+    ("PhotoDiaryWatch", ["alert", "check.circle.fill", "empty.photo", "live", "mic", "mic.fill", "onthisday", "phone", "place",
+                         "refresh", "send", "trash", "video"]),
+    ("PhotoDiaryWidgets", ["empty.photo", "place", "refresh", "write"]),
+]
+func catalogURL(_ target: String) -> URL { URL(filePath: "\(target)/Assets.xcassets", directoryHint: .isDirectory) }
 /// HomeScreenShortcut 的四项用的模板图（`shortcut.<名字>`），只有 App 要。
 let shortcuts = ["write", "camera", "onthisday", "search"]
 let folderInfo = #"{"info":{"author":"xcode","version":1}}"#
@@ -744,9 +751,12 @@ func emptyFolder(_ name: String, in catalog: URL) throws -> URL {
 }
 
 if !arguments.contains("--no-assets") {
-    for catalog in catalogs {
-        let folder = try emptyFolder("Glyphs", in: catalog)
-        for glyph in glyphs {
+    for (target, only) in catalogs {
+        if let missing = only?.subtracting(glyphs.map(\.name)), !missing.isEmpty {
+            fatalError("\(target) 的清单里有没画的图标：\(missing.sorted().joined(separator: "、"))")
+        }
+        let folder = try emptyFolder("Glyphs", in: catalogURL(target))
+        for glyph in glyphs where only?.contains(glyph.name) ?? true {
             let set = folder.appending(path: "glyph.\(glyph.name).symbolset", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
             try symbolSVG(glyph).write(to: set.appending(path: "\(glyph.name).svg"), atomically: true, encoding: .utf8)
@@ -754,7 +764,7 @@ if !arguments.contains("--no-assets") {
                 .write(to: set.appending(path: "Contents.json"), atomically: true, encoding: .utf8)
         }
     }
-    let folder = try emptyFolder("Shortcuts", in: catalogs[0])
+    let folder = try emptyFolder("Shortcuts", in: catalogURL("PhotoDiary"))
     for name in shortcuts {
         let set = folder.appending(path: "shortcut.\(name).imageset", directoryHint: .isDirectory), glyph = glyphs.first { $0.name == name }!
         try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)

@@ -87,7 +87,7 @@ struct KindBadge: View {
 
     var body: some View {
         if let name = Self.glyph(kind) {
-            Image("glyph.\(name)")
+            Image(name)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.6), radius: 2)
@@ -98,8 +98,8 @@ struct KindBadge: View {
     static func glyph(_ kind: MediaKind) -> String? {
         switch kind {
         case .photo: nil
-        case .video: "video"
-        case .livePhoto: "live"
+        case .video: "glyph.video"
+        case .livePhoto: "glyph.live"
         }
     }
 }
