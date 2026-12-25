@@ -160,7 +160,8 @@ struct ReviewViewsTests {
             let k = width / 166
             let stamp = YearStamp(review: many, width: width) { _, _ in Color.blue }.environment(\.locale, AppLanguage.current.locale)
             let shot = try await Shot(stamp, size: width)
-            let photos = try #require(shot.bounds(in: CGRect(x: 0, y: 0, width: width, height: 220 * k), where: isBlue))
+            // 只看到照片那一版的下沿：再往下的纸边上是十二个月的圆，也是蓝的。
+            let photos = try #require(shot.bounds(in: CGRect(x: 0, y: 0, width: width, height: 195 * k), where: isBlue))
             #expect(abs(photos.minX - 12 * k) < 0.7 && abs(photos.maxX - 154 * k) < 0.7, "\(photos)")
             #expect(abs(photos.minY - 45 * k) < 0.7 && abs(photos.maxY - 187 * k) < 0.7, "\(photos)")
             // 四格之间留着纸。

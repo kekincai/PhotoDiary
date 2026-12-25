@@ -89,16 +89,14 @@ struct SharedPartsTests {
 
     // MARK: 导航栏标题的墨色
 
-    /// 行内标题是藏青的墨色，不是纯黑：系统画的（设置各页）和自己画的（日记、选日期）都是。
+    /// 行内标题是藏青的墨色，不是纯黑。日记、选日期这些页面顶上没有条，标题在内容里（PageTitle），不在这里看。
     @Test func inlineTitlesAreInk() async throws {
         let library = FakeLibrary()
         library.seed("a", caption: "风很舒服 #旅行#\n— 2026.10.31", date: date(2026, 10, 31))
         let store = await startedStore(library)
         let system = NavigationStack { HiddenCaptionsView() }
-        let journal = NavigationStack { JournalView(mode: .constant(.list)) }
         let day = NavigationStack { DayEntriesView(day: DayStamp(date(2026, 10, 31))) }
-        let range = DateRangeCalendar(initial: nil) { _, _ in }
-        for (name, page) in [("隐藏的说明", AnyView(system)), ("日记", AnyView(journal)), ("某一天", AnyView(day)), ("选日期", AnyView(range))] {
+        for (name, page) in [("隐藏的说明", AnyView(system)), ("某一天", AnyView(day))] {
             let host = try await Host(page.environment(store).environment(Router()).environment(Intelligence())
                 .environment(\.locale, AppLanguage.current.locale))
             let title = try #require(host.title, "\(name)：没有导航栏标题")
@@ -181,7 +179,7 @@ struct SharedPartsTests {
     // MARK: 文字
 
     @Test func newStringsAreTranslated() throws {
-        let keys = ["正在加载", "清除条件", "没有这个标签", "没有隐藏的说明", "写下第一篇，这里就有东西可看了", "正在改 %lld 张照片的说明"]
+        let keys = ["正在加载", "清除条件", "没有这个标签", "没有隐藏的说明", "写下第一篇，这里就有东西可看了"]
         for language in ["en", "ja"] {
             let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
             let bundle = try #require(Bundle(path: path))

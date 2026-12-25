@@ -4,17 +4,17 @@ import CoreLocation
 
 /// 按坐标返回预设地名，并记下查询次数和用的语言。
 final class FakePlaceNamer: PlaceNaming {
-    var results: [String: (name: String?, timeZone: String?)] = [:]
+    var results: [String: FoundPlace] = [:]
     private(set) var lookups = 0
     private(set) var languages: [String] = []
     /// 每次查询前等这么久（真实的地理编码要几百毫秒），用来在查到一半时插入操作。
     var delay: Duration = .zero
 
-    func set(_ name: String?, timeZone: String? = nil, latitude: Double, longitude: Double) {
-        results[Self.key(latitude, longitude)] = (name, timeZone)
+    func set(_ name: String?, timeZone: String? = nil, postal: PostalCode = PostalCode(country: nil, code: nil), latitude: Double, longitude: Double) {
+        results[Self.key(latitude, longitude)] = (name, timeZone, postal)
     }
 
-    func place(for coordinate: CLLocationCoordinate2D, language: String) async -> (name: String?, timeZone: String?)? {
+    func place(for coordinate: CLLocationCoordinate2D, language: String) async -> FoundPlace? {
         lookups += 1
         languages.append(language)
         if delay > .zero { try? await Task.sleep(for: delay) }

@@ -158,14 +158,14 @@ struct MonthSpreadDataTests {
             DiaryEntry(id: "p", caption: "字", keywords: [], creationDate: date(2026, 10, 1), latitude: nil, longitude: nil,
                        mediaKind: .photo, isCloudShared: false, pixelWidth: w, pixelHeight: h)
         }
-        let landscape = layout.leadPhotoSize(for: photo(4032, 3024))
-        // 明信片：左右各留 12，照片四周再留一圈 14 的纸边。
-        #expect(landscape.width == 390 - 24 - 28)
-        #expect(abs(landscape.height - 253.5) <= 1)
-        let portrait = layout.leadPhotoSize(for: photo(3024, 4032))
+        let landscape = layout.photoSize(for: photo(4032, 3024), isLead: true)
+        // 明信片：左右各留 12，照片四周再留一圈 12 的纸边。
+        #expect(landscape.width == 390 - 24 - ReplyCardLayout.leadMargin * 2)
+        #expect(abs(landscape.height - landscape.width * 3 / 4) <= 0.01)
+        let portrait = layout.photoSize(for: photo(3024, 4032), isLead: true)
         #expect(portrait.height == (700 * 0.48).rounded())
         #expect(abs(portrait.width / portrait.height - 0.75) < 0.01)
-        let unknown = layout.leadPhotoSize(for: photo(0, 0))
+        let unknown = layout.photoSize(for: photo(0, 0), isLead: true)
         #expect(abs(unknown.width / unknown.height - 4 / 3) < 0.01)
     }
 }

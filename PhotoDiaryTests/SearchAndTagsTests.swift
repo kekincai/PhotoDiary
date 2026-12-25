@@ -26,12 +26,6 @@ struct SearchAndTagsTests {
 
     // MARK: 时间块
 
-    @Test func timeTilesEachHaveTheirOwnGlyph() {
-        let ranges: [SearchView.Range] = [.onThisDay, .month, .year, .custom]
-        #expect(ranges.map(\.glyph) == ["onthisday", "calendar", "review", "calendar.plus"])
-        for range in ranges { #expect(UIImage(named: "glyph.\(range.glyph)") != nil) }
-    }
-
     // MARK: 下拉清除的镜子
 
     /// 富士随下拉沉下去，拉到底时镜里是空的；没到位镜面不变色，到位镜面是主题色。
@@ -110,7 +104,7 @@ struct SearchAndTagsTests {
     /// 画出来是一条不断的带：整周那一行从左到右都是主题色 0.15，中间隔着有照片的 14 日也不断；起止是主题色实心圆。
     @Test func rangeBandIsUnbrokenAcrossPhotoDays() async throws {
         let store = await filledStore()
-        let host = try await Host(page(DateRangeCalendar(initial: (day(10, 7), day(10, 20))) { _, _ in }, store: store))
+        let host = try await Host(page(DateRangeCalendar(from: day(10, 7), to: day(10, 20), active: .start) { _, _, _ in }, store: store))
         defer { host.close() }
         let shot = host.shot()
         // 纸色 #FBF9F4 上盖 15% 的 #2F6690。
@@ -133,7 +127,7 @@ struct SearchAndTagsTests {
     /// 星期行和下面的日期是同一套七列：每个星期正对着它那一列的数字。
     @Test func weekdaysLineUpWithTheDays() async throws {
         let store = await filledStore()
-        let host = try await Host(page(DateRangeCalendar(initial: nil) { _, _ in }, store: store))
+        let host = try await Host(page(DateRangeCalendar(from: nil, to: nil, active: .start) { _, _, _ in }, store: store))
         defer { host.close() }
         let rows = host.shot().textRows(in: host.window.safeAreaLayoutGuide.layoutFrame).filter { $0.count == 7 }
         let weekdays = try #require(rows.first, "没有找到星期行")
@@ -154,12 +148,8 @@ struct SearchAndTagsTests {
         let top = CGRect(x: 0, y: 0, width: host.window.bounds.width * 0.6, height: 180)
         let shot = host.shot()
         let brand = shot.pixels(in: top) { r, g, b in abs(r - 47) < 14 && abs(g - 102) < 14 && abs(b - 144) < 14 }.count
-        // iPhone Duo 右边让出一条时，大标题和按钮同一行：自己画的标题会把返回钮挤进“…”，那里用系统的标题，没有荷札（见 TagsView 的 LargeHeading）。
-        if host.window.safeAreaInsets.right > 20 {
-            #expect(brand < 60, "侧栏机型上标题前不该有荷札")
-        } else {
-            #expect(brand > 300, "名字前没有主题色的荷札")
-        }
+        // 标题是内容里的 PageTitle，跟着滚走：哪种机型都是自己画的，都有荷札。
+        #expect(brand > 300, "名字前没有主题色的荷札")
         // 系统的标题在侧栏机型上排在按钮那一行，不一定落在左上这块里：整个顶部都算。
         let titleArea = host.window.safeAreaInsets.right > 20 ? CGRect(x: 0, y: 0, width: host.window.bounds.width, height: 180) : top
         let ink = shot.pixels(in: titleArea) { r, g, b in abs(r - 20) < 14 && abs(g - 36) < 14 && abs(b - 58) < 14 }

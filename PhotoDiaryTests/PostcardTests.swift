@@ -15,17 +15,18 @@ struct PostcardTests {
 
     // MARK: 大小
 
-    /// 照片按原比例完整显示，四边纸边一样宽，纸卡离屏幕边 12。
+    /// 照片按原比例完整显示；左右和上面的纸边一样宽，下面宽一些嵌日期；纸卡离屏幕边 12。
     @Test func layoutKeepsThePhotoWhole() {
-        let phone = CGSize(width: 390, height: 640)
+        let phone = CGSize(width: 390, height: 640), margin = PostcardLayout.margin, foot = PostcardLayout.foot
         let wide = PostcardLayout(viewport: phone, ratio: 1.5)
-        #expect(wide.card.width == 390 - 24 && wide.photo.width == wide.card.width - 28)
+        #expect(wide.card.width == 390 - 24 && wide.photo.width == wide.card.width - margin * 2)
         #expect(abs(wide.photo.width / wide.photo.height - 1.5) < 0.01)
-        #expect(wide.card.height == wide.photo.height + 28)
-        // 竖图：高度到顶，纸卡跟着变窄，不裁也不留白。
+        #expect(wide.card.height == wide.photo.height + margin + foot && foot > margin)
+        #expect(wide.photoOrigin == CGPoint(x: margin, y: margin))
+        // 竖图：高度到顶（可用高度的 66%），纸卡跟着变窄，不裁也不留白。
         let tall = PostcardLayout(viewport: phone, ratio: 2 / 3)
-        #expect(tall.photo.height == 352 && abs(tall.photo.width / tall.photo.height - 2 / 3) < 0.01)
-        #expect(tall.card.width == tall.photo.width + 28)
+        #expect(tall.photo.height == (640 * 0.66).rounded() && abs(tall.photo.width / tall.photo.height - 2 / 3) < 0.01)
+        #expect(tall.card.width == tall.photo.width + margin * 2)
         // 长截图、全景：照片还是原比例，纸卡留出贴票盖戳的地方。
         for ratio in [CGFloat(0.2), 8] {
             let odd = PostcardLayout(viewport: phone, ratio: ratio)
@@ -133,20 +134,26 @@ struct PostcardTests {
         return (host.shot(), frame)
     }
 
-    /// 浅色、深色：纸边是纸色，照片在纸边里；票有齿孔，票上有太阳；戳在照片上是白的，在票上是墨的。
+    /// 浅色、深色：照片裱在和纸卡里，纸边上压着两道藏青的框线，下边的线断开嵌日期；票有齿孔，票上有太阳；戳在照片上是白的，在票上是墨的。
     @Test(arguments: [false, true]) func postcardIsPaperPhotoStampAndMark(dark: Bool) async throws {
         let layout = PostcardLayout(viewport: CGSize(width: 360, height: 640), ratio: 1.5)
         let (shot, card) = try await render(entry(place: "镰仓市"), layout: layout, dark: dark)
 
-        // 左边、下边的纸边：一整条都是纸色，没有照片。
-        let expected = dark ? (0x13, 0x1C, 0x29) : (0xFF, 0xFF, 0xFE)
-        func paper(_ r: Int, _ g: Int, _ b: Int) -> Bool { abs(r - expected.0) + abs(g - expected.1) + abs(b - expected.2) < 12 }
-        for strip in [CGRect(x: card.minX + 3, y: card.midY, width: 9, height: 40), CGRect(x: card.midX - 40, y: card.maxY - 12, width: 80, height: 9)] {
-            let all = shot.pixels(in: strip) { _, _, _ in true }
-            #expect(shot.pixels(in: strip, where: paper).count == all.count, "纸边不是纸色")
-        }
+        // 下面的纸边，框线和纸窗之间那一条：和纸的颜色（带一层细纸纹），没有照片。
+        let expected = dark ? (38, 54, 74) : (249, 246, 241)
+        func paper(_ r: Int, _ g: Int, _ b: Int) -> Bool { abs(r - expected.0) < 26 && abs(g - expected.1) < 26 && abs(b - expected.2) < 26 }
+        let strip = CGRect(x: card.minX + 30, y: card.maxY - 20, width: 60, height: 7)
+        let all = shot.pixels(in: strip) { _, _, _ in true }
+        #expect(shot.pixels(in: strip, where: paper).count == all.count, "纸边不是和纸的颜色")
         let photo = try #require(shot.bounds(in: card.insetBy(dx: 1, dy: 1), where: Self.isGreen))
-        #expect(abs(photo.minX - card.minX - 14) < 0.7 && abs(photo.maxY - card.maxY + 14) < 0.7, "\(photo) 在 \(card) 里")
+        #expect(abs(photo.minX - card.minX - PostcardLayout.margin) < 1 && abs(card.maxY - photo.maxY - PostcardLayout.foot) < 1, "\(photo) 在 \(card) 里")
+
+        // 框线是藏青的：左边的纸边上从上到下一直有；下边正中是日期，也是藏青。
+        func indigo(_ r: Int, _ g: Int, _ b: Int) -> Bool { dark ? b > 150 && b - r > 60 : r < 100 && b - r > 30 }
+        let left = CGRect(x: card.minX + 4, y: card.midY - 30, width: 5.5, height: 60)
+        #expect(shot.pixels(in: left, where: indigo).count > 60 * 3, "左边的纸边上没有框线")
+        let date = CGRect(x: card.midX - 30, y: card.maxY - 17, width: 60, height: 14)
+        #expect(shot.pixels(in: date, where: indigo).count > 150, "下边没有嵌日期")
 
         // 邮票下沿右半边（戳压不到）：沿着边走，纸和照片一格一格交替，就是齿孔。
         let center = CGPoint(x: card.minX + layout.stampCenter.x, y: card.minY + layout.stampCenter.y)

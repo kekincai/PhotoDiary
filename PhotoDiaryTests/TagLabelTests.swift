@@ -414,7 +414,7 @@ struct TagLabelTests {
         try UIImage(cgImage: #require(renderer.cgImage)).pngData()?.write(to: folder.appending(path: "share-v3.png"))
         for dark in [false, true] {
             try save(dark ? "cards-dark" : "cards-light", dark: dark, VStack(alignment: .leading, spacing: 20) {
-                EntryCard(entry: entry); EntryRow(entry: entry); EntryLine(entry: only); ExcerptText(entry: only, meta: "10月30日")
+                EntryCard(entry: entry); EntryRow(entry: entry); EntryRow(entry: only)
             })
         }
 

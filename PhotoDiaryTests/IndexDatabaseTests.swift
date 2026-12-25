@@ -18,13 +18,14 @@ struct IndexDatabaseTests {
         entry.timeZoneID = "Asia/Tokyo"
         entry.writtenInApp = true
         try await db.apply(.init(upserts: [entry], changeToken: Data("7".utf8),
-                                 places: ["35.40,139.60": ("横滨", "Asia/Tokyo")]))
+                                 places: ["35.40,139.60": ("横滨", "Asia/Tokyo", "JP 2200012")]))
 
         let loaded = await loadIndex(dir)
         #expect(loaded.entries == [entry])
         #expect(loaded.entries.first?.title == "海边")
         #expect(loaded.changeToken == Data("7".utf8))
-        #expect(loaded.places == PlaceCache(names: ["35.40,139.60": "横滨"], timeZones: ["35.40,139.60": "Asia/Tokyo"]))
+        #expect(loaded.places == PlaceCache(names: ["35.40,139.60": "横滨"], timeZones: ["35.40,139.60": "Asia/Tokyo"],
+                                           postalCodes: ["35.40,139.60": "JP 2200012"]))
     }
 
     @Test func applyTouchesOnlyGivenRows() async throws {
@@ -55,7 +56,7 @@ struct IndexDatabaseTests {
     @Test func corruptedEntriesStoreIsRebuiltAndPlacesSurvive() async throws {
         do {
             let db = await IndexDatabase.open(directory: dir)
-            try await db.apply(.init(upserts: [sampleEntry("a")], changeToken: Data("1".utf8), places: ["1.00,1.00": ("某地", nil)]))
+            try await db.apply(.init(upserts: [sampleEntry("a")], changeToken: Data("1".utf8), places: ["1.00,1.00": ("某地", nil, nil)]))
         }
         let store = indexFolder(dir).appending(path: IndexDatabase.entriesStoreName)
         for suffix in ["-wal", "-shm"] {
