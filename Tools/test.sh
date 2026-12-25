@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 全部测试：单元测试、真实照片库测试、界面测试，iPhone 和 Watch 都编译一遍。
+# 全部测试：约定检查（Tools/lint.sh）、单元测试、真实照片库测试、界面测试，iPhone 和 Watch 都编译一遍。
 # 在一台专用的模拟器“照片日记 自动测试”上跑（没有就建一台），不碰平时用来看效果的模拟器。
 # 每次先抹掉它、重新导入种子照片：测试会删照片、造照片、改设置，种子照片的日期也按当天算，
 # 不抹掉的话跑过几次以后就不是同一个起点了。
@@ -17,6 +17,9 @@ DERIVED=build/test
 keep=0
 if [[ "${1:-}" == "--keep" ]]; then keep=1; shift; fi
 what="${1:-all}"
+
+# 约定检查先跑：几秒钟，不过就不必往下编了。
+Tools/lint.sh
 
 device=$(xcrun simctl list devices | grep -F "$NAME (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
 if [[ -z "$device" ]]; then
