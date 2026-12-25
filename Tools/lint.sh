@@ -1,0 +1,75 @@
+#!/bin/zsh
+# 约定检查：CLAUDE.md 里能机械检查的界面约束，加上 docs/architecture 里定下的“唯一出处”和依赖方向。
+# 只用 grep，一两秒跑完；不编译、不碰模拟器。有违反就列出来，退出码 1。
+#
+#   Tools/lint.sh
+#
+# 确实要破例的那一行，行尾写 `// lint:allow <理由>`。
+set -u
+cd "${0:A:h}/.."
+
+failed=0
+
+# check <说明> <正则> <目录…> [-- <不查的文件正则>]
+check() {
+    local title=$1 pattern=$2; shift 2
+    local -a dirs; local skip='^$'
+    while (( $# )); do
+        if [[ $1 == -- ]]; then skip=$2; break; fi
+        dirs+=$1; shift
+    done
+    local hits
+    hits=$(grep -rnE --include='*.swift' -- "$pattern" $dirs 2>/dev/null \
+        | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+        | grep -v 'lint:allow' \
+        | grep -vE "$skip" || true)
+    if [[ -n $hits ]]; then
+        print -r -- "✘ $title"
+        print -r -- "$hits" | cut -c1-200 | sed 's/^/    /'
+        failed=1
+    fi
+}
+
+app=(PhotoDiary)
+ui=(PhotoDiary Shared WidgetShared)
+all=(PhotoDiary Shared WidgetShared SealKit PhotoDiaryWatch PhotoDiaryWidgets)
+
+# —— 界面约束（CLAUDE.md）——
+check "等待用 InkSpinner，不用系统的转圈" 'ProgressView\(\)' $all
+check "弹窗用 .noteDialog，菜单用 PaperMenuButton / .paperContextMenu" \
+    '\.alert\(|\.confirmationDialog\(|(^|[^A-Za-z])Menu[[:space:]]*[({]|\.contextMenu([[:space:]]*[({]|$)' $app
+check "图标用自己画的 glyph，不用 SF Symbols（Watch、小组件、快捷指令除外）" 'systemName:|systemImage:' $app Shared \
+    -- '^PhotoDiary/App/(AppIntents|HomeScreenShortcuts)\.swift:'
+check "不用带系统文字的控件" 'ContentUnavailableView|\.searchable\(|\.onDelete\(|Tab\(role:' $ui
+check "字体不写死名字，走 Font.diary" 'Font\.custom\(|UIFont\(name:' $all
+
+# —— 文字和多语言 ——
+check "String(localized:) 要带 bundle: .app, locale: .app" 'String\(localized:[^)]*\)' $ui \
+    -- 'bundle: '
+check "日期用 DiaryDates 格式化，不另建 DateFormatter" 'DateFormatter\(\)' $ui \
+    -- '^Shared/Model/DiaryDates\.swift:'
+
+# —— 唯一出处（docs/architecture/README.md）——
+check "藏青的定值用 Color.navy，不写字面量" 'red: 0\.0(8|78),[[:space:]]*green: 0\.14' $all \
+    -- '^Shared/Design/StampColors\.swift:'
+check "深色纸用 Color.nightSheet，不写字面量" 'red: 0\.118,[[:space:]]*green: 0\.165' $all \
+    -- '^Shared/Design/StampColors\.swift:'
+check "三色图标用 .glyphTones()" 'foregroundStyle\(Color\.ink, Color\.glyphTone, Color\.sun\)' $all \
+    -- '^Shared/Design/StampColors\.swift:'
+check "按深浅定色用 ResolvedColors，不另建 UITraitCollection" 'UITraitCollection[[:space:]]*\{' $ui \
+    -- '^PhotoDiary/Design/Components/Paper\.swift:'
+check "日志走 Log，不用 print / NSLog" '(^|[^A-Za-z.])print\(|NSLog\(' $all
+check "Logger 只在 Log.swift 里建（手表自己一个）" '(^|[^A-Za-z])Logger\(' $all \
+    -- '^(PhotoDiary/App/Log|PhotoDiaryWatch/WatchStore)\.swift:'
+
+# —— 依赖方向 ——
+check "Shared、WidgetShared 不认识 App 里的类型" \
+    '(^|[^A-Za-z.])(AppLanguage|BrandColor|DiaryStore|Router|WatchBridge|WidgetBridge|AssetImages|PhotoDiaryApp)([^A-Za-z]|$)' Shared WidgetShared
+check "SealKit 只用 CoreGraphics / CoreText / Foundation" '^import (SwiftUI|UIKit|WatchKit|Photos)' SealKit
+check "Library、Intelligence 不碰 SwiftUI" '^import SwiftUI' PhotoDiary/Library PhotoDiary/Intelligence
+
+if (( failed )); then
+    print "有违反约定的地方。确实要破例的，在那一行行尾写 // lint:allow <理由>。"
+    exit 1
+fi
+print "约定检查通过"
