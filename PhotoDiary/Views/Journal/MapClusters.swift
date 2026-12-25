@@ -129,7 +129,7 @@ nonisolated enum MapClustering {
     static let openingPadding: Double = 1.5
 
     /// 日记分布得太开、一屏放不下时（跨了几个大洲），第一次打开地图看哪里：
-    /// 最新那篇，加上离它最近、还能一起放进一屏的那些。全部放得下时返回 nil，交给地图自己框。
+    /// 最新那篇，加上离它最近、还能一起放进一屏的那些。全部放得下时返回 nil（见 homeRect）。
     /// 不这样的话地图会停在所有日记的正中间，那里常常是海，一个点都看不到。
     static func openingRect(_ entries: [DiaryEntry], viewSize: CGSize) -> MKMapRect? {
         guard viewSize.width > 0, viewSize.height > 0 else { return nil }
@@ -156,9 +156,26 @@ nonisolated enum MapClustering {
             kept.append(item.entry)
         }
         guard kept.count < points.count else { return nil }
-        // 四周比 initialRect 多留一些：点的照片有 54 pt 宽，贴着边会被屏幕切掉半张。
-        let rect = initialRect(kept)
+        return roomy(kept)
+    }
+
+    /// 四周比 initialRect 多留一些：点的照片有 54 pt 宽，贴着边会被屏幕切掉半张。
+    private static func roomy(_ entries: [DiaryEntry]) -> MKMapRect {
+        let rect = initialRect(entries)
         let extra = (openingPadding / 1.2 - 1) / 2
         return rect.insetBy(dx: -rect.size.width * extra, dy: -rect.size.height * extra)
+    }
+
+    /// 刚打开地图、回到全部标注时看哪里。
+    static func homeRect(_ entries: [DiaryEntry], viewSize: CGSize) -> MKMapRect {
+        openingRect(entries, viewSize: viewSize) ?? roomy(entries)
+    }
+
+    /// 刚打开地图时看得到的标注，现在有没有跑出屏幕的。
+    static func isAway(_ entries: [DiaryEntry], visible: MKMapRect, viewSize: CGSize) -> Bool {
+        let points = entries.compactMap(\.coordinate).filter(CLLocationCoordinate2DIsValid).map(MKMapPoint.init)
+        guard !points.isEmpty else { return false }
+        let home = homeRect(entries, viewSize: viewSize)
+        return points.contains { home.contains($0) && !visible.contains($0) }
     }
 }

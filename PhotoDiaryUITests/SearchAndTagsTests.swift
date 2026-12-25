@@ -93,8 +93,18 @@ final class SearchAndTagsTests: DiaryUITestCase {
         XCTAssertTrue(rename.isEnabled)
         tap(kyoto)
         tap(app.buttons["合并 2 个标签"], "合并按钮")
-        XCTAssertTrue(app.alerts.textFields.firstMatch.waitForExistence(timeout: 5), "没有弹出合并的输入框")
-        app.alerts.buttons["取消"].tap()
+        XCTAssertTrue(note.textFields.firstMatch.waitForExistence(timeout: 5), "没有弹出合并的输入框")
+        tap(note.buttons["取消"], "便笺上的取消")
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "取消后便笺没有收起")
+
+        // 名字清空再确定：说清为什么不行，标签没动。
+        tap(app.buttons["合并 2 个标签"])
+        tap(note.buttons["清除"], "输入框的清除键")
+        tap(note.buttons["确定"])
+        XCTAssertTrue(app.staticTexts["没有完成"].waitForExistence(timeout: 5), "空的名字没有提示")
+        tap(note.buttons["好"])
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "点“好”便笺没有收起")
+        XCTAssertTrue(travel.exists && kyoto.exists, "没改成却动了标签")
         tap(app.buttons["完成"], "退出选择")
         XCTAssertTrue(app.buttons["选择"].waitForExistence(timeout: 5), "没有退出选择")
     }

@@ -29,27 +29,25 @@ struct EntryContextMenu: ViewModifier {
                 if entry.coordinate != nil { Button("在地图上看") { router.showOnMap(entry.id) } }
                 Button("删除照片…") { askDelete += 1 }
             }
-            .contextMenu {
-            Button("追加感想", menuGlyph: "append") {
-                router.editor = EditorRequest(assetID: entry.id, mode: .append)
-            }
-            Button("编辑", menuGlyph: "edit") {
-                router.editor = EditorRequest(assetID: entry.id, mode: .edit)
-            }
-            Divider()
-            let shared = SharedDiary(entry: entry, brand: brand, store: store)
-            ShareLink(item: shared, preview: SharePreview(entry.title, image: shared)) {
-                Label { Text("分享") } icon: { Image.bridged("share") }
-            }
-            Button("拷贝文字", menuGlyph: "doc") { copyText() }
-            if entry.coordinate != nil {
-                Button("在地图上看", menuGlyph: "map") { router.showOnMap(entry.id) }
-            }
-            Divider()
-            Button("删除照片…", menuGlyph: "trash", role: .destructive) { askDelete += 1 }
-        } preview: {
-            EntryPreview(entry: entry)
+            .paperContextMenu(items: { items }) { _ in EntryPreview(entry: entry) }
+    }
+
+    private var items: [PaperMenuItem] {
+        let shared = SharedDiary(entry: entry, brand: brand, store: store)
+        var out: [PaperMenuItem] = [
+            .action("追加感想", glyph: "append") { router.editor = EditorRequest(assetID: entry.id, mode: .append) },
+            .action("编辑", glyph: "edit") { router.editor = EditorRequest(assetID: entry.id, mode: .edit) },
+            .divider,
+            .system("分享", glyph: "share") { row in
+                AnyView(ShareLink(item: shared, preview: SharePreview(entry.title, image: shared)) { row })
+            },
+            .action("拷贝文字", glyph: "doc") { copyText() },
+        ]
+        if entry.coordinate != nil {
+            out.append(.action("在地图上看", glyph: "map") { router.showOnMap(entry.id) })
         }
+        out += [.divider, .action("删除照片…", glyph: "trash", destructive: true) { askDelete += 1 }]
+        return out
     }
 
     private func copyText() { UIPasteboard.general.string = entry.copyText }
@@ -77,49 +75,43 @@ private struct EntryDeletion: View {
         Color.clear
             .accessibilityHidden(true)
             .modifier(PhotoDeletion(id: id, ask: ask, onFailure: { errorMessage = $0 }))
-            .alert("没有完成", isPresented: .constant(errorMessage != nil)) {
-                Button("好") { errorMessage = nil }
-            } message: {
-                Text(errorMessage ?? "")
-            }
+            .noteDialog("没有完成", isPresented: .constant(errorMessage != nil), message: Text(errorMessage ?? ""),
+                        actions: [.stay("好") { errorMessage = nil }])
             .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
     }
 }
 
-/// 上下文菜单的预览：照片按原比例，下面一行日期和标题。
-private struct EntryPreview: View {
+/// 长按时浮起来的那一张：和详情页一样的明信片，照片下面的纸上写着日期和第一句。
+struct EntryPreview: View {
     let entry: DiaryEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.Spacing.m) {
-            Color.clear
-                .aspectRatio(min(max(entry.aspectRatio, 0.75), 1.6), contentMode: .fit)
-                .overlay { AssetImage(id: entry.id, allowNetwork: true) }
-                .clipShape(.rect(cornerRadius: Metrics.Radius.photo, style: .continuous))
-                // 照片贴在纸上，四周留一圈纸边。
-                .padding([.horizontal, .top], Metrics.mat)
+        // 很长、很扁的照片裁一点，纸上才放得下字。
+        let ratio = min(max(entry.aspectRatio, 0.75), 1.9)
+        let layout = PostcardLayout(viewport: CGSize(width: 320 + (Metrics.page - 4) * 2, height: 520), ratio: ratio)
+        VStack(alignment: .leading, spacing: 0) {
+            // 票上只是一轮红日：底下那一页也许已经盖着刻字的印。
+            Postcard(entry: entry, layout: layout, carved: false) {
+                Color.clear.overlay { AssetImage(id: entry.id, allowNetwork: true) }
+            }
             VStack(alignment: .leading, spacing: Metrics.Spacing.xs) {
                 Text(metaLine)
                     .font(.footnote.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                     .foregroundStyle(Color.meta)
-                if !entry.title.isEmpty {
-                    Text(entry.title)
-                        .font(.diary(18, bold: true, relativeTo: .headline))
-                        .foregroundStyle(Color.ink)
-                        .lineLimit(2)
-                }
-                if !entry.preview.isEmpty {
-                    Text(entry.preview)
-                        .font(.diary(15, relativeTo: .subheadline))
-                        .lineSpacing(5)
-                        .foregroundStyle(Color.inkSecondary)
-                        .lineLimit(3)
-                }
+                Text(entry.title.isEmpty ? entry.preview : entry.title)
+                    .font(.diary(18, bold: true, relativeTo: .headline))
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(2)
             }
-            .padding(.horizontal, Metrics.Spacing.l)
-            .padding(.bottom, Metrics.Spacing.l)
+            .padding(.horizontal, PostcardLayout.margin)
+            .padding(.top, 12)
+            // 票条压着下沿，字让开。
+            .padding(.bottom, 24)
+            .frame(width: layout.card.width, alignment: .leading)
+            // 接着同一张纸：盖住照片那张卡自己的下边。
+            .background(Color.paperCard)
+            .padding(.top, -6)
         }
-        .frame(width: 320)
         .background(Color.paperCard)
     }
 

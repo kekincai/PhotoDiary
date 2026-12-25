@@ -32,7 +32,7 @@ struct PhotoViewer: View {
             if showsChrome {
                 Button { dismiss() } label: {
                     Image("glyph.xmark")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 19, weight: .semibold))
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.glass)

@@ -1,4 +1,6 @@
 import Testing
+import AVFoundation
+import Combine
 import Foundation
 import Photos
 import UIKit
@@ -237,6 +239,23 @@ struct PhotoKitIntegrationTests {
         let id = try await PhotoFixtures.makeVideo()
         let item = await AssetImages.shared.playerItem(for: id)
         #expect(item != nil)
+    }
+
+    /// 视频放起来：播放器的通知切回主线程才到（详情页据此让邮票让开），中途不会因为线程不对而终止。
+    @Test func playbackIsReportedOnMainThread() async throws {
+        let id = try await PhotoFixtures.makeVideo()
+        let item = try #require(await AssetImages.shared.playerItem(for: id))
+        let player = AVPlayer(playerItem: item)
+        let started = Counter()
+        let watching = player.playing.sink { playing in
+            #expect(Thread.isMainThread)
+            if playing { started.value += 1 }
+        }
+        defer { watching.cancel(); player.pause() }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(started.value == 0, "还没放就说在放")
+        player.play()
+        #expect(await eventually(timeout: .seconds(10)) { started.value > 0 })
     }
 
     /// 不是实况照片时也要回来（nil），不能一直等。

@@ -19,7 +19,6 @@ final class WatchBridge: NSObject {
     }
 
     private(set) var status: Status = .unsupported
-    private(set) var lastSent: Date?
     private(set) var isSending = false
     /// 从表上收到、还没写进照片说明的。
     private(set) var pendingWrites: [WatchWrite] = [] {
@@ -89,23 +88,26 @@ final class WatchBridge: NSObject {
         }
     }
 
-    func syncNow() async {
+    /// 马上发一次，内容没变也发。返回发出去了没有。
+    @discardableResult
+    func syncNow() async -> Bool {
         syncTask?.cancel()
         lastPayload = nil
-        await sync()
+        return await sync()
     }
 
-    private func sync() async {
-        guard status == .ready, let store, !isSending else { return }
+    @discardableResult
+    private func sync() async -> Bool {
+        guard status == .ready, let store, !isSending else { return false }
         // 索引还没读出来时不发：发出去的是空快照，表会删光缩略图再一张张重要。
-        guard store.hasLoaded || !store.canRead else { return }
+        guard store.hasLoaded || !store.canRead else { return false }
         isSending = true
         defer { isSending = false }
         // 没有照片权限时发一份空快照（表上不留旧的日记），也不碰照片库：取照片会触发系统的授权弹窗。
         var snapshot = store.canRead ? await buildSnapshot(store: store) : WatchSnapshot(generated: .now, today: .today)
         if let last = lastPayload {
             snapshot.generated = last.generated
-            if snapshot == last { return }
+            if snapshot == last { return false }
         }
         snapshot.generated = .now
         do {
@@ -114,10 +116,11 @@ final class WatchBridge: NSObject {
             let data = try Self.encodeWithinLimit(&sending)
             try WCSession.default.updateApplicationContext([WatchMessage.snapshotKey: data])
             lastPayload = snapshot
-            lastSent = snapshot.generated
             Log.watch.info("发送快照：\(sending.entries.count) 篇，\(data.count / 1024) KB")
+            return true
         } catch {
             Log.watch.error("发送快照失败：\(error, privacy: .public)")
+            return false
         }
     }
 

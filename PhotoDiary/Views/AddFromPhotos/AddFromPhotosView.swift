@@ -217,12 +217,8 @@ struct AddFromPhotosView: View {
             }
             .ignoresSafeArea()
         }
-        .alert(failure?.message ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            if failure == .unavailable, store.isLimited {
-                Button(String(localized: "选择更多", bundle: .app, locale: .app)) { LimitedLibrary.present(store: store) }
-            }
-            Button(String(localized: "好", bundle: .app, locale: .app), role: .cancel) {}
-        }
+        .noteDialog(Text(verbatim: failure?.message ?? ""), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+                    actions: (failure == .unavailable && store.isLimited ? [.plain("选择更多") { LimitedLibrary.present(store: store) }] : []) + [.stay("好")])
         .sensoryFeedback(.selection, trigger: tileTaps)
         .sensoryFeedback(.error, trigger: failure) { _, new in new != nil }
         .task {

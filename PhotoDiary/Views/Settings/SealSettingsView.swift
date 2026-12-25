@@ -9,12 +9,13 @@ struct SealSettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.brand) private var brand
 
     /// 选了“自己的字”：下面出现输入框和白文/朱文、方/圆。
     @State private var custom = false
     @State private var draft = ""
+    /// 清除键点了几次：组字到一半也要清掉。
+    @State private var clears = 0
     @State private var cut: SealFace.Cut = .white
     @State private var shape: SealFace.Shape = .square
     /// 正在打印文（键盘弹着）：换成紧凑版式，印、输入框、两个分段选择都在键盘上方。
@@ -36,41 +37,34 @@ struct SealSettingsView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            Form {
-                Section {
+            SettingsPage(spacing: editing ? Metrics.Spacing.m : Metrics.Spacing.xl, top: editing ? Metrics.Spacing.s : Metrics.Spacing.l) {
+                SettingsCard(fill: (colorScheme == .dark ? MarkPalette.dark : .light).background) {
                     bigSeal
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, layout.paperPadding)
                 }
                 .id(Anchor.paper)
-                .listRowBackground((colorScheme == .dark ? MarkPalette.dark : .light).background)
 
                 if layout.showsPresets {
-                    Section {
-                        presets
-                            .listRowInsets(EdgeInsets())
-                    }
-                    .listRowBackground(Color.paperCard)
+                    SettingsCard { presets }
                 }
 
                 if custom {
                     customSection
                 }
             }
-            .listSectionSpacing(editing ? .compact : .default)
-            .scrollContentBackground(.hidden)
-            .background(Color.canvas)
+            .scrollDismissesKeyboard(.interactively)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
             // 键盘弹出：版式收紧后把最上面那张纸滚到顶，下面紧跟输入框和两个分段选择。收起键盘恢复原版式。
             .onChange(of: editing) {
                 guard editing else { return }
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
-                    withAnimation(.snappy) { proxy.scrollTo(Anchor.paper, anchor: .top) }
+                    withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(Anchor.paper, anchor: .top) }
                 }
             }
         }
-        .animation(.snappy, value: editing)
+        .animation(reduceMotion ? nil : .snappy, value: editing)
         .navigationTitle("印章")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.impact(weight: .medium), trigger: landed)
@@ -91,7 +85,6 @@ struct SealSettingsView: View {
     }
 
     private enum Anchor: Hashable { case paper }
-
 
     // MARK: 当前的印
 
@@ -202,37 +195,35 @@ struct SealSettingsView: View {
 
     private var customSection: some View {
         let roundAllowed = SealSettings.roundAllowed(for: draft)
-        return Section {
-            SealTextField(text: $draft, editing: $editing, placeholder: String(localized: "印文", bundle: .app, locale: .app))
-                .frame(minHeight: 44)
-            picker(selection: $cut) {
-                Text("白文").tag(SealFace.Cut.white)
-                Text("朱文").tag(SealFace.Cut.red)
+        return SettingsCard {
+            FormCells { Text("印文") } value: {
+                HStack(spacing: 0) {
+                    SealTextField(text: $draft, editing: $editing, clears: clears, name: String(localized: "印文", bundle: .app, locale: .app))
+                    if !draft.isEmpty {
+                        ClearButton {
+                            clears += 1
+                            draft = ""
+                        }
+                        .padding(.vertical, -4)
+                        .padding(.trailing, -12)
+                    }
+                }
+            }
+            FormCells { Text("刻法") } value: {
+                SettingsSegments(name: Text("刻法"), options: [SealFace.Cut.white, .red], selection: $cut) {
+                    $0 == .white ? String(localized: "白文", bundle: .app, locale: .app) : String(localized: "朱文", bundle: .app, locale: .app)
+                }
             }
             // 字数超过 2 时只能是方印：显示“方”，整组不可选；删回 2 个字，原来选的圆印回来。
-            picker(selection: roundAllowed ? $shape : .constant(.square)) {
-                Text("方").tag(SealFace.Shape.square)
-                Text("圆").tag(SealFace.Shape.round)
+            FormCells { Text("印形") } value: {
+                SettingsSegments(name: Text("印形"), options: [SealFace.Shape.square, .round], selection: roundAllowed ? $shape : .constant(.square)) {
+                    $0 == .square ? String(localized: "方", bundle: .app, locale: .app) : String(localized: "圆", bundle: .app, locale: .app)
+                }
+                .disabled(!roundAllowed)
             }
-            .disabled(!roundAllowed)
         }
-        .listRowBackground(Color.paperCard)
         .onChange(of: cut) { carve() }
         .onChange(of: shape) { carve() }
-    }
-
-    /// 两段选择；辅助功能大字号放不下，换成菜单。
-    @ViewBuilder
-    private func picker<Value: Hashable, Options: View>(selection: Binding<Value>, @ViewBuilder options: () -> Options) -> some View {
-        if typeSize.isAccessibilitySize {
-            Picker(selection: selection, content: options) { EmptyView() }
-                .pickerStyle(.menu)
-                .labelsHidden()
-        } else {
-            Picker(selection: selection, content: options) { EmptyView() }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-        }
     }
 
     /// 按输入框和两个分段选择刻印；还没有字就不动。
@@ -250,16 +241,20 @@ struct SealSettingsView: View {
 private struct SealTextField: UIViewRepresentable {
     @Binding var text: String
     @Binding var editing: Bool
-    let placeholder: String
+    /// 变一次就清空一次。
+    let clears: Int
+    /// 给旁白读的；栏目格里已经写着，框里不再放占位字。
+    let name: String
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
-        field.placeholder = placeholder
+        field.accessibilityLabel = name
+        field.textColor = UIColor(Color.ink)
+        field.tintColor = UIColor(Color.ink)
         field.text = text
         field.font = .preferredFont(forTextStyle: .body)
         field.adjustsFontForContentSizeCategory = true
         field.returnKeyType = .done
-        field.clearButtonMode = .whileEditing
         field.accessibilityIdentifier = "seal-text"
         field.delegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
@@ -269,6 +264,12 @@ private struct SealTextField: UIViewRepresentable {
 
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.parent = self
+        if context.coordinator.clears != clears {
+            context.coordinator.clears = clears
+            // 组字到一半：先把候选的字落定再清，不然只清掉已经上屏的。
+            field.unmarkText()
+            field.text = ""
+        }
         if field.markedTextRange == nil, field.text != text { field.text = text }
     }
 
@@ -276,7 +277,11 @@ private struct SealTextField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: SealTextField
-        init(parent: SealTextField) { self.parent = parent }
+        var clears: Int
+        init(parent: SealTextField) {
+            self.parent = parent
+            clears = parent.clears
+        }
 
         @objc func changed(_ field: UITextField) {
             // 输入法还在组字：先不截，也不刻。

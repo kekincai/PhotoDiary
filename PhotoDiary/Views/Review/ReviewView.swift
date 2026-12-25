@@ -474,9 +474,7 @@ private struct SuggestionsSection: View {
         .journalingSuggestionsPicker(isPresented: $picking) { suggestion in
             await open(suggestion)
         }
-        .alert("这段时间没有照片", isPresented: $noPhoto) {
-            Button("好") {}
-        }
+        .noteDialog("这段时间没有照片", isPresented: $noPhoto, actions: [.stay("好")])
         #endif
     }
 

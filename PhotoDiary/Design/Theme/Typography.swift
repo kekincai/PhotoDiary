@@ -1,50 +1,16 @@
 import SwiftUI
 
-// MARK: 字体：日记正文用系统字体，字形可以在设置里换
+// MARK: 字体
 
-/// 日记正文的字形。都是系统字体，只换设计：默认、圆体、衬线。
-enum DiaryTypeface: String, CaseIterable, Identifiable {
-    case system, rounded, serif
-
-    static let storageKey = "diaryTypeface"
-
-    var id: String { rawValue }
-
-    var name: String {
-        switch self {
-        case .system: String(localized: "默认", bundle: .app, locale: .app)
-        case .rounded: String(localized: "圆体", bundle: .app, locale: .app)
-        case .serif: String(localized: "衬线", bundle: .app, locale: .app)
-        }
-    }
-
-    var design: UIFontDescriptor.SystemDesign {
-        switch self {
-        case .system: .default
-        case .rounded: .rounded
-        case .serif: .serif
-        }
-    }
-}
-
-@Observable
+/// 日记正文的字体：系统字体。正文都从这里取（`Font.diary`），不在各处写死。
 final class DiaryFonts {
     static let shared = DiaryFonts()
 
-    /// 当前的字形。正文的视图在 body 里取字体时读到它，换了就跟着重画。
-    var typeface: DiaryTypeface = DiaryTypeface(rawValue: UserDefaults.standard.string(forKey: DiaryTypeface.storageKey) ?? "") ?? .system {
-        didSet {
-            guard typeface != oldValue else { return }
-            cache = [:]
-            UserDefaults.standard.set(typeface.rawValue, forKey: DiaryTypeface.storageKey)
-        }
-    }
-
-    /// 每段正文每次刷新都要用，按字号缓存。
-    @ObservationIgnored private var cache: [String: Font] = [:]
+    /// 每段正文每次刷新都要用，按字号缓存。算好的字体不会自己变大：系统字号也算在里面，改了就重算。
+    private var cache: [String: Font] = [:]
 
     func font(size: CGFloat, bold: Bool, style: Font.TextStyle) -> Font {
-        let key = "\(typeface.rawValue)|\(size)|\(bold)|\(style)"
+        let key = "\(size)|\(bold)|\(style)|\(UIApplication.shared.preferredContentSizeCategory.rawValue)"
         if let font = cache[key] { return font }
         let font = Font(uiFont(size: size, bold: bold, textStyle: style.uiKit))
         cache[key] = font
@@ -53,9 +19,7 @@ final class DiaryFonts {
 
     /// 随动态字体缩放；“粗体文本”由系统字体自己加粗。
     func uiFont(size: CGFloat, bold: Bool = false, textStyle: UIFont.TextStyle = .body) -> UIFont {
-        let system = UIFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular)
-        let base = UIFont(descriptor: system.fontDescriptor.withDesign(typeface.design) ?? system.fontDescriptor, size: size)
-        return UIFontMetrics(forTextStyle: textStyle).scaledFont(for: base)
+        UIFontMetrics(forTextStyle: textStyle).scaledFont(for: .systemFont(ofSize: size, weight: bold ? .semibold : .regular))
     }
 }
 

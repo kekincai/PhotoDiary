@@ -447,8 +447,10 @@ struct MapContent: View {
     @State private var position: MapCameraPosition = .automatic
     /// 地图当前看到的范围；还没报上来时按全部日记的范围分。
     @State private var visible: MKMapRect?
-    @State private var width: CGFloat = 390
-    /// 第一次知道地图多大时定过一次开场范围了（之后镜头归用户）。
+    @State private var size = CGSize(width: 390, height: 700)
+    /// 知道地图有多大了。
+    @State private var measured = false
+    /// 点过标注、从“在地图上看”来的：镜头归用户，不再自己框。
     @State private var framed = false
     /// 点了几次标注，配触感用。
     @State private var pinTaps = 0
@@ -456,8 +458,9 @@ struct MapContent: View {
     var body: some View {
         let located = store.diaries.filter { $0.coordinate != nil }
         let clusters = MapClustering.clusters(located, visible: visible ?? MapClustering.initialRect(located),
-                                              columns: max(1, width / MapClustering.cellPoints))
+                                              columns: max(1, size.width / MapClustering.cellPoints))
         Map(position: $position) {
+            MapPaper()
             ForEach(clusters) { cluster in
                 Annotation(cluster.lead.title, coordinate: cluster.coordinate, anchor: .bottom) {
                     Button { open(cluster) } label: { MapTicket(cluster: cluster, namespace: namespace) }
@@ -469,27 +472,35 @@ struct MapContent: View {
         }
         .onMapCameraChange(frequency: .onEnd) { context in visible = context.rect }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
-            width = size.width
-            // 日记跨了几个大洲、一屏放不下：先看最新那篇一带，不停在正中间的海上。
-            guard !framed, size.width > 0, size.height > 0 else { return }
-            framed = true
-            if let rect = MapClustering.openingRect(located, viewSize: size) {
-                visible = rect
-                position = .rect(rect)
-            }
+            self.size = size
+            measured = size.width > 0 && size.height > 0
+            frame(located)
         }
+        // 日记还在读进来：没动过地图就跟着重新框。
+        .onChange(of: located.count) { frame(located) }
         // 长按菜单的“在地图上看”：居中到那一篇。刚换到地图时直接定位，已经在地图上就移过去。
         .onChange(of: router.mapFocus, initial: true) { _, id in
             guard let id else { return }
             router.mapFocus = nil
             guard let entry = store.entry(id), let rect = MapClustering.focusRect(entry) else { return }
-            let arriving = !framed
+            let arriving = visible == nil
             framed = true
             visible = rect
             withAnimation(arriving || reduceMotion ? nil : .move) { position = .rect(rect) }
         }
-        .mapControls { MapCompass(); MapScaleView() }
+        .diaryMapStyle()
         .sensoryFeedback(.selection, trigger: pinTaps)
+        // 地图铺满屏幕，浮在上面的按钮留在安全区里。
+        .ignoresSafeArea()
+        // 有标注跑出屏幕了才出现，回到刚打开地图时的范围。
+        .overlay(alignment: .topTrailing) {
+            if let visible, MapClustering.isAway(located, visible: visible, viewSize: size) {
+                MapHomeButton {
+                    withAnimation(reduceMotion ? nil : .move) { position = .rect(MapClustering.homeRect(located, viewSize: size)) }
+                }
+                .transition(.opacity)
+            }
+        }
         .overlay {
             if located.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -505,6 +516,15 @@ struct MapContent: View {
         }
     }
 
+    /// 开场范围：全部标注，跨了几个大洲、一屏放不下时先看最新那篇一带。
+    /// 不用 `.automatic`：它会把铺满世界的那层纸（MapPaper）也算进去，一打开就是整个地球。
+    private func frame(_ located: [DiaryEntry]) {
+        guard measured, !framed, !position.positionedByUser, !located.isEmpty else { return }
+        let rect = MapClustering.homeRect(located, viewSize: size)
+        visible = rect
+        position = .rect(rect)
+    }
+
     /// 一篇读这一篇；几篇先说篇数，再读看得到的那张。
     private func label(_ cluster: MapCluster) -> String {
         guard cluster.count > 1 else { return cluster.lead.spokenSummary }
@@ -517,6 +537,7 @@ struct MapContent: View {
         case .open(let id): router.push(.entry(id))
         case .place(let name): router.push(.place(name))
         case .zoom(let rect):
+            framed = true
             withAnimation(reduceMotion ? nil : .move) { position = .rect(rect) }
         }
     }

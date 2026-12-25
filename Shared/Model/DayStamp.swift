@@ -45,32 +45,19 @@ nonisolated struct DayStamp: Hashable, Comparable, Codable, Sendable {
     }
 }
 
-/// 一周从哪天开始。默认周一；设置里可改，Watch 跟随 iPhone 的快照。
-nonisolated enum WeekStart: Int, CaseIterable, Identifiable, Sendable {
-    case monday = 2
-    case sunday = 1
-
-    static let storageKey = "weekStart"
-    static let `default` = WeekStart.monday
-
-    var id: Int { rawValue }
-
-    /// 应用里当前生效的设定（UserDefaults 里没有就是周一）。
-    static var stored: WeekStart {
-        WeekStart(rawValue: UserDefaults.standard.integer(forKey: storageKey)) ?? .default
-    }
-}
-
 nonisolated extension Calendar {
-    /// 日记用的公历；一周从哪天开始由 `diaryFirstWeekday` 决定（启动时和设置改动时写入）。
+    /// 日记用的公历；一周从哪天开始由 `diaryFirstWeekday` 决定（启动时和系统的地区设置改动时写入）。
     static var diary: Calendar {
         var c = base
         c.firstWeekday = diaryFirstWeekday
         return c
     }
 
-    /// 1 = 周日，2 = 周一。只在主线程改，各处读；写入后要重算按周归并的数据（DiaryStore.weekStartChanged）。
-    nonisolated(unsafe) static var diaryFirstWeekday = WeekStart.default.rawValue
+    /// 系统设置里的一周从哪天开始：地区的习惯，或用户在“语言与地区”里自己选的。
+    static var systemFirstWeekday: Int { Calendar.autoupdatingCurrent.firstWeekday }
+
+    /// 1 = 周日，2 = 周一，7 = 周六。App 跟系统走，Watch 跟 iPhone 的快照。只在主线程改，各处读；写入后要重算按周归并的数据（DiaryStore.weekStartChanged）。
+    nonisolated(unsafe) static var diaryFirstWeekday = 2
 
     /// 时区跟着系统走（autoupdating）：App 留在后台时坐飞机换了时区，“今天”和写进说明的日期也跟着换。
     private static let base: Calendar = {

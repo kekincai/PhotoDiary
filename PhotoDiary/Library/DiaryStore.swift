@@ -41,6 +41,9 @@ final class DiaryStore {
     /// 至少完成过一次同步。之前列表为空不代表真的没有日记。
     private(set) var hasSynced = false
 
+    /// 索引可能不对：本次运行里读取出过错，或照片权限刚变过。设置里这时才列出“重建索引”；重建一次就清掉。
+    private(set) var indexDoubtful = false
+
     /// 所有带说明的照片，按 localIdentifier 索引。
     private(set) var entries: [String: DiaryEntry] = [:] {
         didSet {
@@ -68,7 +71,7 @@ final class DiaryStore {
     private(set) var places: [PlaceGroup] = []
     /// 那年今日：往年同月同日的照片日记。
     private(set) var onThisDay: [DiaryEntry] = []
-    /// 本周（从设置的一周起始日起）每一天是否写过日记。
+    /// 本周（从系统的一周起始日起）每一天是否写过日记。
     private(set) var weekWriting: [WeekDay] = []
     /// 本周写了几段（按说明里的写作日期行计数：一篇里这周追加了两段算两次）。
     private(set) var writtenThisWeek = 0
@@ -197,6 +200,7 @@ final class DiaryStore {
             writtenInApp = Set(loaded.entries.lazy.filter(\.writtenInApp).map(\.id))
             changeToken = loaded.changeToken
             tokenAccess = loaded.tokenAccess.flatMap(PHAuthorizationStatus.init(rawValue:))
+            if loaded.failed { indexDoubtful = true }
             entries = Dictionary(loaded.entries.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
             // 刚从库里读出来的不算变化。
             clearDirty()
@@ -247,11 +251,13 @@ final class DiaryStore {
                     Log.signposter.endInterval("sync.incremental", state)
                     guard !Task.isCancelled else { return }
                     Log.sync.notice("增量同步失败，改为全量读取：\(error, privacy: .public)")
+                    indexDoubtful = true
                     await fullScan()
                 }
             } else {
                 if changeToken != nil {
                     Log.sync.notice("照片权限变了（\(self.tokenAccess?.rawValue ?? -1, privacy: .public) → \(self.authorization.rawValue, privacy: .public)），全量读取")
+                    indexDoubtful = true
                 }
                 await fullScan()
             }
@@ -270,6 +276,7 @@ final class DiaryStore {
 
     func rebuildIndex() {
         Log.sync.notice("手动重建索引")
+        indexDoubtful = false
         syncTask?.cancel()
         syncTask = nil
         changeToken = nil
@@ -625,7 +632,7 @@ final class DiaryStore {
     /// 设置里改了说明过滤规则后，重新整理列表。
     func captionFilterChanged() { rebuildDerived() }
 
-    /// 设置里改了一周起始日后，本周写作要按新的一周重算。
+    /// 系统的一周起始日变了，本周写作要按新的一周重算。
     func weekStartChanged() { rebuildDerived() }
 
     /// 系统时区变了（旅行时 App 留在后台）：照片日期按新时区重算，“今天”、那年今日、本周跟着重算。

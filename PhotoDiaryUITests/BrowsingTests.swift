@@ -157,20 +157,17 @@ final class BrowsingTests: DiaryUITestCase {
     }
 
     @MainActor private func rename(_ tag: XCUIElement, to name: String) {
-        // 模拟器在转场后常吞掉手势：长按没出菜单、“确定”没关掉弹窗时各补一次。
+        // 模拟器在转场后常吞掉手势：长按没出菜单时补一次。
         tag.press(forDuration: 1.2)
         if !app.buttons["改名"].waitForExistence(timeout: 3) { tag.press(forDuration: 1.2) }
         tap(app.buttons["改名"], "长按菜单里的改名")
-        let field = app.alerts.textFields.firstMatch
+        let field = note.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        if let current = field.value as? String, !current.isEmpty {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
-        }
-        field.typeText(name)
-        let ok = app.alerts.buttons["确定"]
-        ok.tap()
-        if !app.alerts.firstMatch.waitForNonExistence(timeout: 3), ok.exists { ok.tap() }
+        // 光标已经在框里：用清除键清空，键盘留着，直接打新名字；回车等于“确定”。
+        tap(note.buttons["清除"], "改名框的清除键")
+        XCTAssertTrue(note.buttons["清除"].waitForNonExistence(timeout: 5), "清空后清除键还在")
+        field.typeText(name + "\n")
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "回车以后改名的便笺没有收起")
         allowPhotoChangeIfAsked()
         assertAlive()
     }
@@ -310,6 +307,22 @@ final class BrowsingTests: DiaryUITestCase {
         XCTAssertTrue(app.buttons["展开"].exists)
         tap(app.buttons["关闭"])
         XCTAssertTrue(tab("日记").waitForExistence(timeout: 5))
+    }
+
+    /// 地图：标注跑出屏幕才有“显示全部地点”，点了回到刚打开时的范围，按钮跟着消失。
+    @MainActor func testMapHomeButtonBringsBackAllPlaces() {
+        switchJournal(to: "地图")
+        XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 15), "地图上没有今天的日记")
+        let home = app.buttons["显示全部地点"]
+        XCTAssertTrue(home.waitForNonExistence(timeout: 5), "标注都在，不该有这个按钮")
+        for _ in 0..<4 where !home.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.45)))
+            _ = home.waitForExistence(timeout: 3)
+        }
+        tap(home, "拖开以后没有“显示全部地点”")
+        XCTAssertTrue(home.waitForNonExistence(timeout: 10), "没有回到全部标注")
+        XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 5))
+        switchJournal(to: "列表")
     }
 }
 

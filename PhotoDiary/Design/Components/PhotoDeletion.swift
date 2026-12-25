@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// “删除照片…”：先在 App 里确认，再由系统确认，删完配一次 warning 触感。详情页的“更多”和长按菜单共用这一份。
-/// 确认框从挂着它的视图上长出来。
+/// “删除照片…”：先在 App 里说清日记也会跟着没了（系统那一问只说照片），再由系统确认，删完配一次 warning 触感。
+/// 详情页的“更多”和长按菜单共用这一份。
 struct PhotoDeletion: ViewModifier {
     let id: String
     /// 每加一问一次。
@@ -16,12 +16,11 @@ struct PhotoDeletion: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: ask, initial: true) { if ask > 0 { confirming = true } }
-            .confirmationDialog("删除这张照片？", isPresented: $confirming, titleVisibility: .visible) {
-                Button("删除照片和日记", role: .destructive) { delete() }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text("日记写在这张照片的说明里，删除照片后日记也会一起删除。照片会移到“最近删除”。")
-            }
+            .noteDialog("删除这张照片？", isPresented: $confirming,
+                        message: Text("日记写在这张照片的说明里，删除照片后日记也会一起删除。照片会移到“最近删除”。"), actions: [
+                .destructive("删除照片和日记") { delete() },
+                .stay("取消"),
+            ])
     }
 
     private func delete() {

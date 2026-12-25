@@ -67,28 +67,6 @@ extension View {
     func shimmer() -> some View { modifier(Shimmer()) }
 }
 
-/// 滚动视图里顶部的照片：下拉时跟着拉伸放大（照片、音乐 App 的做法），上滑时正常滚走。
-/// 照片本身要铺满给定高度；拉伸发生在 ScrollView 坐标系里，所以只在 ScrollView 里有效。
-struct StretchyHeader: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content.visualEffect { [reduceMotion] content, geo in
-            let minY = geo.frame(in: .scrollView(axis: .vertical)).minY
-            let pull = reduceMotion ? 0 : max(0, minY)
-            let height = geo.size.height
-            // 顶边钉在屏幕顶上，照片向下长高，正好接上下面的正文。
-            return content
-                .scaleEffect(height > 0 ? 1 + pull / height : 1, anchor: .top)
-                .offset(y: -pull)
-        }
-    }
-}
-
-extension View {
-    func stretchyHeader() -> some View { modifier(StretchyHeader()) }
-}
-
 // MARK: 画廊：照片框、卡片
 
 /// 照片的框：连续圆角裁切，内侧一圈 0.5pt 细边；需要时加一层贴地投影和一层环境投影。

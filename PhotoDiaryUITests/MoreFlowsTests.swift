@@ -18,19 +18,15 @@ final class MoreFlowsTests: DiaryUITestCase {
         tap(button(containing: "标签“\(a)”"), "要合并的第一个标签")
         tap(button(containing: "标签“\(b)”"), "要合并的第二个标签")
         tap(app.buttons["合并 2 个标签"], "合并按钮")
-        let field = app.alerts.textFields.firstMatch
+        let field = note.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "没有弹出合并的输入框")
         field.tap()
         if let current = field.value as? String, !current.isEmpty {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
         }
         field.typeText(merged)
-        // 刚打完字就点“确定”，这台模拟器常把这一下吞掉（弹窗还在，字也还在）；等两秒再点就一次成功。
-        // 和改名一样：没关掉就补点一次，再确认弹窗真的关了。
-        let ok = app.alerts.buttons["确定"]
-        ok.tap()
-        if !app.alerts.firstMatch.waitForNonExistence(timeout: 3), ok.exists { ok.tap() }
-        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "点“确定”后合并的弹窗没有关掉")
+        tap(note.buttons["确定"], "便笺上的确定")
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "点“确定”后合并的便笺没有收起")
         allowPhotoChangeIfAsked()
         XCTAssertTrue(button(containing: "标签“\(merged)”").waitForExistence(timeout: 15), "合并后没有新标签")
         XCTAssertFalse(button(containing: "标签“\(a)”").exists, "合并后旧标签还在")
@@ -82,6 +78,37 @@ final class MoreFlowsTests: DiaryUITestCase {
         let closeShare = app.buttons.matching(NSPredicate(format: "label IN %@", ["关闭", "Close"])).firstMatch
         if closeShare.exists { closeShare.tap() } else { app.swipeDown(velocity: .fast) }
         assertAlive()
+    }
+
+    /// 菜单点空白、往下滑都收起，收起后还在列表：长按松手不会顺带点进那一篇，点空白也不会落到底下的日记上。
+    /// 收起后菜单不留东西挡着：再点一下照样进详情；在卡片上划动只是滚动，不出菜单。
+    @MainActor func testMenusCloseWithoutTouchingWhatIsBelow() {
+        goToJournalRoot()
+        let more = button(containing: "更多选项")
+        tap(more)
+        XCTAssertTrue(app.buttons["设置"].waitForExistence(timeout: 5), "“更多”没有出菜单")
+        XCTAssertTrue(app.buttons["标签"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)).tap()
+        XCTAssertTrue(app.buttons["设置"].waitForNonExistence(timeout: 5), "点空白菜单没有收起")
+        XCTAssertFalse(app.buttons["追加感想"].waitForExistence(timeout: 1), "点空白落到了底下的日记上")
+
+        let card = button(containing: "银杏开始黄了")
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.press(forDuration: 1.2)
+        if !app.buttons["拷贝文字"].waitForExistence(timeout: 3) { card.press(forDuration: 1.2) }
+        XCTAssertTrue(app.buttons["拷贝文字"].waitForExistence(timeout: 5), "长按没有出菜单")
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.4))
+        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: 200)))
+        XCTAssertTrue(app.buttons["拷贝文字"].waitForNonExistence(timeout: 5), "往下滑菜单没有收起")
+        XCTAssertTrue(more.exists && card.exists, "长按松手点进了那一篇")
+        XCTAssertFalse(app.buttons["追加感想"].exists, "长按松手点进了那一篇")
+
+        card.swipeUp()
+        XCTAssertFalse(app.buttons["拷贝文字"].waitForExistence(timeout: 2), "滚动时出了菜单")
+        app.swipeDown()
+        app.swipeDown()
+        openEntry("银杏开始黄了")
+        goToJournalRoot()
     }
 
     /// 照片视图里点一张、地图视图里点一个点，都进到那一篇。

@@ -119,6 +119,8 @@ actor IndexDatabase {
         var changeToken: Data?
         var tokenAccess: Int?
         var places = PlaceCache()
+        /// 没读完就出错了，前面这些可能不全。
+        var failed = false
     }
 
     /// 一次要写进库里的变化。
@@ -230,6 +232,7 @@ actor IndexDatabase {
             Log.index.info("读入索引：\(loaded.entries.count) 条，地名 \(loaded.places.names.count) 个")
         } catch {
             Log.index.error("读取索引失败：\(error, privacy: .public)")
+            loaded.failed = true
         }
         return loaded
     }

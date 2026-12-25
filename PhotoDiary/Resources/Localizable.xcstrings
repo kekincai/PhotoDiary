@@ -640,22 +640,6 @@
         }
       }
     },
-    "一周从" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Week Starts On"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "週の始まり"
-          }
-        }
-      }
-    },
     "一年回顾" : {
       "localizations" : {
         "en" : {
@@ -668,22 +652,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1年の振り返り"
-          }
-        }
-      }
-    },
-    "上次发送 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last sent · %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "前回の送信 · %@"
           }
         }
       }
@@ -1340,22 +1308,6 @@
         }
       }
     },
-    "取消隐藏" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unhide"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "非表示を解除"
-          }
-        }
-      }
-    },
     "取消隐藏“%@”" : {
       "localizations" : {
         "en" : {
@@ -1480,38 +1432,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同じ日"
-          }
-        }
-      }
-    },
-    "周一" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monday"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "月曜日"
-          }
-        }
-      }
-    },
-    "周日" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sunday"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日曜日"
           }
         }
       }
@@ -1793,7 +1713,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Export Diagnostic Log"
+            "value" : "Diagnostic Log"
           }
         },
         "ja" : {
@@ -1938,22 +1858,6 @@
         }
       }
     },
-    "已连接" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接続済み"
-          }
-        }
-      }
-    },
     "已隐藏" : {
       "localizations" : {
         "en" : {
@@ -1966,22 +1870,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "非表示"
-          }
-        }
-      }
-    },
-    "帮助" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Help"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ヘルプ"
           }
         }
       }
@@ -2387,22 +2275,6 @@
         }
       }
     },
-    "日常" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everyday"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日々の設定"
-          }
-        }
-      }
-    },
     "日期范围" : {
       "localizations" : {
         "en" : {
@@ -2595,6 +2467,22 @@
         }
       }
     },
+    "显示全部地点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show All Places"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての場所を表示"
+          }
+        }
+      }
+    },
     "更多选项" : {
       "localizations" : {
         "en" : {
@@ -2739,22 +2627,6 @@
         }
       }
     },
-    "未安装" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not Installed"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未インストール"
-          }
-        }
-      }
-    },
     "未注明日期" : {
       "localizations" : {
         "en" : {
@@ -2783,22 +2655,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未設定"
-          }
-        }
-      }
-    },
-    "未配对" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not Paired"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未ペアリング"
           }
         }
       }
@@ -2911,38 +2767,6 @@
         }
       }
     },
-    "查看照片和之前写的" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows the photo and what you wrote before"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写真と前に書いたことを表示します"
-          }
-        }
-      }
-    },
-    "查看说明格式" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows the caption format"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キャプションの形式を表示します"
-          }
-        }
-      }
-    },
     "标签" : {
       "localizations" : {
         "en" : {
@@ -3019,22 +2843,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タグ：%@"
-          }
-        }
-      }
-    },
-    "正在发送…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sending…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信中…"
           }
         }
       }
@@ -3327,22 +3135,6 @@
         }
       }
     },
-    "照片与日记" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photos & Diary"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写真と日記"
-          }
-        }
-      }
-    },
     "照片中的说明" : {
       "localizations" : {
         "en" : {
@@ -3419,22 +3211,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "写真へのアクセス"
-          }
-        }
-      }
-    },
-    "状态" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "状態"
           }
         }
       }
@@ -3531,54 +3307,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
-          }
-        }
-      }
-    },
-    "示例 · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sample · %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サンプル · %@"
-          }
-        }
-      }
-    },
-    "示例日记" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sample Entry"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サンプルの日記"
-          }
-        }
-      }
-    },
-    "立即同步到手表" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync to Watch Now"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今すぐ Watch に同期"
           }
         }
       }
@@ -3819,38 +3547,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自動"
-          }
-        }
-      }
-    },
-    "自定义" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Custom"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カスタム"
-          }
-        }
-      }
-    },
-    "自定义颜色" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Custom Color"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カスタムカラー"
           }
         }
       }
@@ -4610,22 +4306,6 @@
         }
       }
     },
-    "隐藏这段说明" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide a Caption"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キャプションを非表示"
-          }
-        }
-      }
-    },
     "需要“完整访问”才能读取和写入照片说明。也可以只选部分照片。" : {
       "localizations" : {
         "en" : {
@@ -4670,70 +4350,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "風が気持ちいい。新しいレンズで初めての夕日 #旅行#\n— 2026.10.31\n\n3年後に見返しても、やっぱりこの一枚が好き\n— 2029.11.02"
-          }
-        }
-      }
-    },
-    "字体" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Font"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フォント"
-          }
-        }
-      }
-    },
-    "默认" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Default"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デフォルト"
-          }
-        }
-      }
-    },
-    "圆体" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rounded"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "丸ゴシック"
-          }
-        }
-      }
-    },
-    "衬线" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serif"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セリフ"
           }
         }
       }
@@ -4994,6 +4610,182 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld文字"
+          }
+        }
+      }
+    },
+    "拷贝" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピー"
+          }
+        }
+      }
+    },
+    "已拷贝" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしました"
+          }
+        }
+      }
+    },
+    "小时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時"
+          }
+        }
+      }
+    },
+    "分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minute"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分"
+          }
+        }
+      }
+    },
+    "返回" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻る"
+          }
+        }
+      }
+    },
+    "邮票" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stamps"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切手"
+          }
+        }
+      }
+    },
+    "收寄" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "差出"
+          }
+        }
+      }
+    },
+    "信箱" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Box"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "私書箱"
+          }
+        }
+      }
+    },
+    "问询" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquiries"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窓口"
+          }
+        }
+      }
+    },
+    "刻法" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cut"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "彫り"
+          }
+        }
+      }
+    },
+    "印形" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shape"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "形"
           }
         }
       }

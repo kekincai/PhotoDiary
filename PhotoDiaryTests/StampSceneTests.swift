@@ -4,7 +4,7 @@ import CoreGraphics
 import UIKit
 @testable import PhotoDiary
 
-/// 回顾页那幅画、自己画的图标、字体设置。
+/// 回顾页那幅画、自己画的图标、日记正文的字体。
 struct StampSceneTests {
     private func date(_ y: Int, _ m: Int, _ d: Int, hour: Int = 12) -> Date {
         Calendar.diary.date(from: DateComponents(year: y, month: m, day: d, hour: hour))!
@@ -72,16 +72,13 @@ struct StampSceneTests {
         }
     }
 
-    /// 日记正文的字体：默认系统字体，换了以后记住，字形跟着变。
-    @Test func typefaceSetting() {
-        let fonts = DiaryFonts.shared, before = fonts.typeface
-        defer { fonts.typeface = before }
-        fonts.typeface = .system
-        let system = fonts.uiFont(size: 17, bold: false, textStyle: .body).fontName
-        fonts.typeface = .rounded
-        #expect(UserDefaults.standard.string(forKey: DiaryTypeface.storageKey) == DiaryTypeface.rounded.rawValue)
-        #expect(fonts.uiFont(size: 17, bold: false, textStyle: .body).fontName != system)
-        fonts.typeface = .serif
-        #expect(fonts.uiFont(size: 17, bold: false, textStyle: .body).fontName != system)
+    /// 日记正文一律用系统字体，随动态字体缩放；以前在设置里选过圆体、衬线的，存着的值不再起作用。
+    @Test func diaryTextUsesTheSystemFont() {
+        UserDefaults.standard.set("serif", forKey: "diaryTypeface")
+        defer { UserDefaults.standard.removeObject(forKey: "diaryTypeface") }
+        for (bold, weight) in [(false, UIFont.Weight.regular), (true, .semibold)] {
+            let expected = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 17, weight: weight))
+            #expect(DiaryFonts.shared.uiFont(size: 17, bold: bold) == expected)
+        }
     }
 }

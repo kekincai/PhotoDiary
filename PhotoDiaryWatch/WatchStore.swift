@@ -63,8 +63,8 @@ final class WatchStore: NSObject {
 
     private func apply(_ snapshot: WatchSnapshot) {
         self.snapshot = snapshot
-        // 星期行的顺序跟 iPhone 的设置走，和快照里的一周对齐。
-        Calendar.diaryFirstWeekday = snapshot.firstWeekday ?? WeekStart.default.rawValue
+        // 星期行的顺序跟 iPhone 走，和快照里的一周对齐。
+        Calendar.diaryFirstWeekday = snapshot.firstWeekday ?? 2
         let all = snapshot.entries.map(\.entry)
         byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // 快照前面是最近的日记（已经按照片日期倒序），后面补的是那年今日。

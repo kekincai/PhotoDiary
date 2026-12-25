@@ -23,6 +23,14 @@ enum JournalMode: String, CaseIterable, Identifiable {
         case .map: "glyph.map"
         }
     }
+
+    /// 底部视图切换里 15 pt 的图标：列表和照片在这个大小换成线条更少的那一版。
+    var smallSymbol: String {
+        switch self {
+        case .list, .media: symbol + ".small"
+        case .calendar, .map: symbol
+        }
+    }
 }
 
 extension EnvironmentValues {
@@ -55,7 +63,7 @@ struct JournalView: View {
             case .list, .calendar: scroll
             // 还没有日记时，照片视图和列表一样显示空状态。
             case .media: if store.diaries.isEmpty { scroll } else { mediaScroll }
-            case .map: MapContent().ignoresSafeArea()
+            case .map: MapContent()
             }
         }
         .id(mode)
@@ -220,15 +228,13 @@ struct JournalView: View {
     }
 
     private var moreMenu: some View {
-        Menu {
-            Button("标签", menuGlyph: "tag") { router.push(.tags) }
-            Divider()
-            Button("设置", menuGlyph: "settings") { router.showSettings = true }
+        PaperMenuButton {
+            [.action("标签", glyph: "tag") { router.push(.tags) },
+             .divider,
+             .action("设置", glyph: "settings") { router.showSettings = true }]
         } label: {
             GlyphIcon("更多选项", "more")
         }
-        // 菜单里的图标跟着 tint 走：用墨色，不跟主题色（主题色留给“+”和选中的标签页）。
-        .tint(Color.ink)
     }
 }
 

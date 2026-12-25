@@ -1,6 +1,6 @@
 import XCTest
 
-/// 设置里的每一项：外观、主题色、语言、一周起始日、晚间提醒、隐藏的说明、导出、重建索引。改完都还原。
+/// 设置里的每一项：外观、主题色、印章、语言、晚间提醒、隐藏的说明、说明格式、导出、重建索引；和一周从哪天开始跟系统走。改完都还原。
 final class SettingsTests: DiaryUITestCase {
     @MainActor private func openSettings() {
         tap(button(containing: "更多选项"))
@@ -13,7 +13,7 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(app.navigationBars["设置"].waitForNonExistence(timeout: 5))
     }
 
-    /// 外观和主题色：色板默认收起，点“主题色”展开；选色后色板不收起，能连着比较。关掉再开，颜色还在、色板收起。
+    /// 外观和主题色：一版小邮票默认收起，点“主题色”展开；选色后不收起，能连着比较。关掉再开，颜色还在、票收起。
     @MainActor func testAppearanceAndThemeColor() {
         openSettings()
         tap(app.buttons["深色"], "外观里的深色")
@@ -33,6 +33,31 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(button(containing: "主题色").value as? String == "湖蓝"
                       || text(containing: "湖蓝").exists, "重新打开后主题色不是湖蓝")
         closeSettings()
+    }
+
+    /// 深浅色三段（图标加名字）：点哪段选中哪段。
+    @MainActor func testAppearanceSegments() {
+        openSettings()
+        for name in ["浅色", "深色", "自动"] {
+            tap(app.buttons[name], "外观里的\(name)")
+            XCTAssertTrue(app.buttons[name].isSelected, "点了\(name)没有选中")
+            for other in ["浅色", "深色", "自动"] where other != name {
+                XCTAssertFalse(app.buttons[other].isSelected, "选了\(name)，\(other)还亮着")
+            }
+        }
+        closeSettings()
+    }
+
+    /// 说明格式页的“拷贝”：点了变成“已拷贝”，过一会儿变回来。
+    @MainActor func testCopyCaptionFormat() {
+        openSettings()
+        openCaptionFormat()
+        let copy = app.buttons["拷贝"]
+        for _ in 0..<4 where !(copy.exists && copy.isHittable) { app.swipeUp() }
+        tap(copy, "原文下面的拷贝")
+        XCTAssertTrue(app.buttons["已拷贝"].waitForExistence(timeout: 3), "点了拷贝按钮没有变")
+        XCTAssertTrue(copy.waitForExistence(timeout: 10), "“已拷贝”没有变回来")
+        assertAlive()
     }
 
     /// 印章：选一个预设，返回后那一行的值变了，重启 App 还在；自己的字最多 4 个，多打的截掉。最后换回原印。
@@ -84,6 +109,14 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: carved, evaluatedWith: current)], timeout: 5), .completed,
                        "打完字当前的印没有换")
 
+        // 清除键清空输入框，印先不动；再写回来。
+        tap(app.buttons["清除"], "印文的清除键")
+        XCTAssertTrue(app.buttons["清除"].waitForNonExistence(timeout: 5), "清空后清除键还在")
+        XCTAssertTrue((current.value as? String)?.hasPrefix("一二三四") == true, "清空输入框后印换了")
+        field.typeText("山")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value BEGINSWITH %@", "山"), evaluatedWith: current)], timeout: 5),
+                       .completed, "清空后再写，印没有换")
+
         // 键盘上的“完成”收起键盘，恢复原版式；换回原印，别影响其他测试。
         field.typeText("\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "完成后键盘没有收起")
@@ -93,11 +126,19 @@ final class SettingsTests: DiaryUITestCase {
         closeSettings()
     }
 
-    /// 顶上的示例日记进说明格式页：上面是排版，下面是照片说明里的原文。
-    @MainActor func testSampleEntryOpensCaptionFormat() {
+    /// 从信箱窗口的“说明格式”进去。
+    @MainActor private func openCaptionFormat() {
+        scrollTo(button(containing: "说明格式"))
+        tap(button(containing: "说明格式"), "说明格式那一行")
+        XCTAssertTrue(app.navigationBars["说明格式"].waitForExistence(timeout: 5), "说明格式页没有打开")
+    }
+
+    /// 说明格式页：上面是排版，下面是照片说明里的原文。设置顶上的样张只是给人看的，不在旁白里、不能点。
+    @MainActor func testCaptionFormatPage() {
         openSettings()
-        tap(app.buttons["示例日记"], "设置顶上的示例日记")
-        XCTAssertTrue(app.navigationBars["说明格式"].waitForExistence(timeout: 5), "示例日记没有打开说明格式")
+        XCTAssertFalse(app.buttons["示例日记"].exists)
+        for name in ["邮票", "收寄"] { XCTAssertTrue(app.staticTexts[name].exists, "没有“\(name)”这个窗口") }
+        openCaptionFormat()
         XCTAssertTrue(text(containing: "照片中的说明").exists, "说明格式页没有原文")
         XCTAssertTrue(text(containing: "— 2029.11.02").exists, "原文里没有第二段的日期行")
         XCTAssertTrue(text(containing: "3 年后").exists, "排版里没有两段之间隔了多久")
@@ -109,6 +150,13 @@ final class SettingsTests: DiaryUITestCase {
     /// App 内切换语言：设置留在原处，整个界面（包括设置自己）立刻换成新语言，切回来也一样。
     @MainActor func testSwitchLanguageAndBack() {
         openSettings()
+        // 点开在行下展开，再点收起。
+        XCTAssertFalse(app.buttons["English"].exists, "语言的选项默认应该收起")
+        tap(button(containing: "界面语言"))
+        XCTAssertTrue(app.buttons["English"].waitForExistence(timeout: 5), "点了界面语言没有展开")
+        XCTAssertTrue(app.buttons["跟随系统"].isSelected)
+        tap(button(containing: "界面语言"))
+        XCTAssertTrue(app.buttons["English"].waitForNonExistence(timeout: 5), "再点没有收起")
         tap(button(containing: "界面语言"))
         tap(app.buttons["English"])
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "切到英文后设置标题没变")
@@ -126,8 +174,9 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(tab("日记").exists)
     }
 
-    /// 一周从周日开始：回顾里的本周换成从周日起的七天；改回周一再换回来。
-    @MainActor func testWeekStartChangesCalendar() {
+    /// 一周从哪天开始跟系统走：系统设置里的“每周第一天”是周日就从周日起，是周一就从周一起。App 的设置里没有这一项。
+    /// 模拟器会带上这台 Mac 的那一项，所以用启动参数写明，不靠地区。
+    @MainActor func testWeekStartFollowsTheSystem() {
         // 只在“从周日起”的这一周里的一天：今天是周日就取明天，否则取上一个周日。
         var sundayFirst = Calendar(identifier: .gregorian)
         sundayFirst.firstWeekday = 1
@@ -136,31 +185,26 @@ final class SettingsTests: DiaryUITestCase {
         let probe = isSunday ? sundayFirst.date(byAdding: .day, value: 1, to: today)!
                              : sundayFirst.dateInterval(of: .weekOfYear, for: today)!.start
         // 本周那一排的格子以日期开头；“给 12月20日 的照片写日记”这类按钮里也有日期，不算。
-        let probeDay = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", shortDate(probe))).firstMatch
+        // 没写的照片角上也写着日期（种子照片里有一张 5 天前的，周五跑正好是上个周日），是文字，不算。
+        let probeDay = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", shortDate(probe), XCUIElement.ElementType.staticText.rawValue)).firstMatch
 
+        relaunch(with: ["-AppleFirstWeekday", "<dict><key>gregorian</key><integer>1</integer></dict>"])
         openTab("回顾")
-        XCTAssertTrue(app.staticTexts["回顾"].waitForExistence(timeout: 10))
-        XCTAssertFalse(probeDay.exists, "一周从周一开始时不该有这一天")
-
-        // 设置在日记页的 ⋯ 菜单里。
+        XCTAssertTrue(probeDay.waitForExistence(timeout: 10), "系统说从周日起，本周没有从周日开始")
         openTab("日记")
         openSettings()
-        tap(button(containing: "一周从"))
-        tap(app.buttons["周日"])
+        XCTAssertFalse(app.buttons["周日"].exists, "设置里还有一周从哪天开始")
         closeSettings()
+
+        relaunch(with: ["-AppleFirstWeekday", "<dict><key>gregorian</key><integer>2</integer></dict>"])
         openTab("回顾")
-        XCTAssertTrue(probeDay.waitForExistence(timeout: 10), "改成周日开始后，本周没有换成从周日起的七天")
+        XCTAssertTrue(app.staticTexts["回顾"].waitForExistence(timeout: 10))
+        XCTAssertTrue(probeDay.waitForNonExistence(timeout: 10), "系统说从周一起，本周没有从周一开始")
         openTab("日记")
         switchJournal(to: "日历")
         assertAlive()
-
-        openSettings()
-        tap(button(containing: "一周从"))
-        tap(app.buttons["周一"])
-        closeSettings()
         switchJournal(to: "列表")
-        openTab("回顾")
-        XCTAssertTrue(probeDay.waitForNonExistence(timeout: 10), "改回周一后本周没有换回来")
     }
 
     /// 晚间提醒：打开时问通知权限，允许后出现时间；再关掉，不影响别的测试。
@@ -170,13 +214,35 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 10), "找不到晚间提醒")
         for _ in 0..<3 where !toggle.isHittable { app.swipeUp() }
         flip(toggle)
-        allowNotificationsIfAsked()
-        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 10), "打开提醒后没有出现时间")
+        // 设置刚弹出来时模拟器偶尔吞掉紧接着的点按：开关没动就再点一次。
+        let on = NSPredicate(format: "value == '1'")
+        if XCTWaiter.wait(for: [expectation(for: on, evaluatedWith: toggle)], timeout: 3) != .completed { flip(toggle) }
+        let time = app.buttons["reminder-time"]
+        // 机器忙的时候系统的弹窗出来得慢。
+        for _ in 0..<3 where !time.exists { allowNotificationsIfAsked() }
+        XCTAssertTrue(time.waitForExistence(timeout: 10), "打开提醒后没有出现时间")
         XCTAssertEqual(toggle.value as? String, "1", "允许通知后开关没有打开")
+        XCTAssertEqual(toggle.elementType, .switch)
+
+        // 点开时间那一行：两列滚轮。滑一下时那一列，停稳后上面的时间跟着变；再点收起。
+        let before = time.value as? String
+        let hour = app.descendants(matching: .any)["reminder-hour"], minute = app.descendants(matching: .any)["reminder-minute"]
+        XCTAssertFalse(hour.exists, "滚轮默认应该收起")
+        tap(time, "提醒时间那一行")
+        XCTAssertTrue(hour.waitForExistence(timeout: 5), "点了提醒时间没有展开滚轮")
+        for _ in 0..<3 where !hour.isHittable { app.swipeUp() }
+        XCTAssertEqual("\(hour.value ?? ""):\(minute.value ?? "")", before, "滚轮没有停在现在的时间上")
+        hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        let moved = NSPredicate(format: "value != %@", before ?? "")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: moved, evaluatedWith: time)], timeout: 5), .completed, "滑了时的滚轮，时间没变")
+        XCTAssertEqual("\(hour.value ?? ""):\(minute.value ?? "")", time.value as? String)
+        tap(time, "提醒时间那一行")
+        XCTAssertTrue(hour.waitForNonExistence(timeout: 5), "再点没有收起滚轮")
         assertAlive()
 
         flip(toggle)
-        XCTAssertTrue(app.datePickers.firstMatch.waitForNonExistence(timeout: 5), "关掉提醒后时间还在")
+        XCTAssertTrue(time.waitForNonExistence(timeout: 5), "关掉提醒后时间还在")
         XCTAssertEqual(toggle.value as? String, "0")
         closeSettings()
     }
@@ -201,13 +267,26 @@ final class SettingsTests: DiaryUITestCase {
 
         // 已经隐藏的不能再添加一次（大小写、空白不同也算同一条）。
         tap(button(containing: "添加…"))
-        let field = app.alerts.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "添加弹窗没有出现")
+        let field = app.textFields["caption-draft"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "点了添加没有变成输入框")
+        let submit = app.buttons.matching(NSPredicate(format: "label == %@", "隐藏")).firstMatch
+        XCTAssertFalse(submit.isEnabled, "没写字就能提交")
         field.typeText(" 0 ")
-        XCTAssertFalse(app.alerts.buttons["隐藏"].isEnabled, "重复的规则还能提交")
-        tap(app.alerts.buttons["取消"])
+        XCTAssertFalse(submit.isEnabled, "重复的规则还能提交")
+        // 清除键：有字才有，点了清空。
+        tap(app.buttons["清除"], "输入框的清除键")
+        XCTAssertTrue(app.buttons["清除"].waitForNonExistence(timeout: 5), "清空后清除键还在")
 
-        tap(hidden)
+        // 写一条新的，加进去；行尾的乂再去掉它。
+        field.typeText("测试用的说明")
+        tap(submit, "输入框旁边的隐藏")
+        let added = app.buttons["取消隐藏“测试用的说明”"]
+        XCTAssertTrue(added.waitForExistence(timeout: 5), "写的规则没有加进去")
+        XCTAssertTrue(button(containing: "添加…").waitForExistence(timeout: 5), "加完没有变回添加")
+        tap(added)
+        XCTAssertTrue(added.waitForNonExistence(timeout: 5))
+
+        tap(hidden, "行尾的乂")
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), "取消隐藏后它们没有回到日记里")
         XCTAssertFalse(hidden.exists)
         XCTAssertTrue(app.staticTexts["没有隐藏的说明"].waitForExistence(timeout: 5), "一条都没有时“已隐藏”下面是空的")
@@ -216,7 +295,7 @@ final class SettingsTests: DiaryUITestCase {
 
     @MainActor func testExportOpensShareSheet() {
         openSettings()
-        // “日记”组行数多，小屏上导出在屏幕外，先滚到它。
+        // 上面几个窗口行数多，小屏上导出在屏幕外，先滚到它。
         let export = button(containing: "导出全部日记")
         for _ in 0..<4 where !(export.exists && export.isHittable) { app.swipeUp() }
         tap(export)
@@ -225,13 +304,24 @@ final class SettingsTests: DiaryUITestCase {
         assertAlive()
     }
 
-    /// 重建索引：重新读整个照片库，日记都还在。
+    /// 重建索引平时不出现，出过错才有（测试里用参数叫出来）：重新读整个照片库，日记都还在。
     @MainActor func testRebuildIndex() {
+        openSettings()
+        scrollTo(button(containing: "导出诊断日志"))
+        XCTAssertFalse(button(containing: "重建索引").exists, "没出过错，不该列出重建索引")
+        XCTAssertFalse(button(containing: "Apple Watch").exists, "没配手表，不该有手表那一行")
+        relaunch(with: ["-showRebuildIndex"])
         openSettings()
         let rebuild = button(containing: "重建索引")
         for _ in 0..<5 where !rebuild.isHittable { app.swipeUp() }
+        // 取消：便笺盖在设置上面，收起后设置还开着。
         tap(rebuild)
-        tap(app.buttons["重新读取整个照片库"])
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "没有问要不要重建")
+        tap(note.buttons["取消"])
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "取消后便笺没有收起")
+        XCTAssertTrue(rebuild.exists, "取消后设置被关掉了")
+        tap(rebuild)
+        tap(note.buttons["重新读取整个照片库"])
         XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 30), "重建索引后日记不见了")
         assertAlive()
     }

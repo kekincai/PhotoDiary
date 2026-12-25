@@ -11,8 +11,9 @@ final class HomeScreenShortcutTests: DiaryUITestCase {
 
         // Tools/test.sh 每次抹掉模拟器重装，图标一定在桌面上（第一页满了就在后面几页）。
         guard let icon = homeScreenIcon() else {
+            let state = iconState
             app.activate()
-            XCTFail("桌面上找不到照片日记的图标")
+            XCTFail("桌面上找不到点得到的照片日记图标：\(state)")
             return
         }
         icon.press(forDuration: 1.5)
@@ -30,37 +31,65 @@ final class HomeScreenShortcutTests: DiaryUITestCase {
     }
 
     /// 回到桌面。测试机是 iPhone Duo 模拟器：press(.home) 和 springboard.activate() 在它上面都没有反应（App 一直在前台），
-    /// 只能像用户一样从屏幕底边往上划。XCUITest 合成的上划在这台模拟器上停在多任务界面，再点卡片外的空白回到桌面。
+    /// 只能像用户一样从屏幕底边往上划。XCUITest 合成的上划在这台模拟器上有时直接回到桌面，有时停在多任务界面：
+    /// 停下了就点卡片外的空白回到桌面。
     @MainActor private func goHome() {
         XCUIDevice.shared.press(.home)
-        if leftForeground(timeout: 3) { return }
-        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
-        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        bottom.press(forDuration: 0.01, thenDragTo: middle, withVelocity: XCUIGestureVelocity(4000), thenHoldForDuration: 0)
-        if leftForeground(timeout: 3) { return }
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.94)).tap()
+        for _ in 0..<3 {
+            if leftForeground(timeout: 3) { return }
+            let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
+            let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            bottom.press(forDuration: 0.01, thenDragTo: middle, withVelocity: XCUIGestureVelocity(4000), thenHoldForDuration: 0)
+            if leftForeground(timeout: 5) { return }
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.94)).tap()
+        }
     }
 
     /// App 不在前台了（退到后台或已挂起）。
+    /// app.state 只在主线程的 run loop 转起来、或者查过一次界面之后才更新：用 Thread.sleep 等的话，人已经在桌面上了它还说在前台。
     @MainActor private func leftForeground(timeout: TimeInterval) -> Bool {
         let deadline = Date.now.addingTimeInterval(timeout)
         repeat {
             if app.state == .runningBackground || app.state == .runningBackgroundSuspended { return true }
-            Thread.sleep(forTimeInterval: 0.3)
+            RunLoop.current.run(until: .now + 0.3)
+            _ = homeScreenIcons.count
         } while Date.now < deadline
-        return false
+        return app.state == .runningBackground || app.state == .runningBackgroundSuspended
     }
 
-    /// 桌面上照片日记的图标。图标名跟模拟器的系统语言走；不在第一页就往后翻几页。
+    /// 桌面上照片日记的图标。图标名跟模拟器的系统语言走；不在眼前这一页就往后翻，翻到头再往前翻。
     @MainActor private func homeScreenIcon() -> XCUIElement? {
-        let names = ["照片日记", "Photo Diary", "フォト日記", "PhotoDiary"]
-        let icon = springboard.icons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
-        if icon.waitForExistence(timeout: 5), icon.isHittable { return icon }
-        for _ in 0..<4 {
+        // 多等一会儿再翻页：翻早了会从图标在的这一页一路翻进 App 资源库，再也看不到它。
+        if let icon = hittableIcon(timeout: 10) { return icon }
+        for _ in 0..<3 {
             springboard.swipeLeft()
-            if icon.waitForExistence(timeout: 2), icon.isHittable { return icon }
+            if let icon = hittableIcon(timeout: 2) { return icon }
+        }
+        for _ in 0..<5 {
+            springboard.swipeRight()
+            if let icon = hittableIcon(timeout: 2) { return icon }
         }
         return nil
+    }
+
+    /// 界面树里同名的图标有时有两个，只有一个点得到，而且不一定是第一个：逐个看，不用 firstMatch。
+    @MainActor private func hittableIcon(timeout: TimeInterval) -> XCUIElement? {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        repeat {
+            let icons = homeScreenIcons.allElementsBoundByIndex
+            if let icon = icons.first(where: \.isHittable) { return icon }
+            RunLoop.current.run(until: .now + 0.5)
+        } while Date.now < deadline
+        return nil
+    }
+
+    @MainActor private var homeScreenIcons: XCUIElementQuery {
+        springboard.icons.matching(NSPredicate(format: "label IN %@", ["照片日记", "Photo Diary", "フォト日記", "PhotoDiary"]))
+    }
+
+    /// 失败信息用：找到几个图标、在哪、App 退到后台了没有。
+    @MainActor private var iconState: String {
+        "\(homeScreenIcons.allElementsBoundByIndex.map { "\($0.frame)" })，App 状态 \(app.state.rawValue)"
     }
 }
 

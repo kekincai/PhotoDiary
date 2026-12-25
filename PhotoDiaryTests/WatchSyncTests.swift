@@ -46,7 +46,7 @@ struct WatchSyncTests {
 
     /// 表上过了零点、iPhone 还没发新快照：那年今日换成快照里往后几天的，本周进了新的一周就从头算。
     @Test func watchFollowsItsOwnDayAfterMidnight() {
-        Calendar.diaryFirstWeekday = WeekStart.monday.rawValue
+        Calendar.diaryFirstWeekday = 2
         let sunday = DayStamp(year: 2026, month: 11, day: 1)!
         let monday = DayStamp(year: 2026, month: 11, day: 2)!
         let week = (26...31).map { WatchWeekDay(day: DayStamp(year: 2026, month: 10, day: $0)!, wrote: $0 == 30) }

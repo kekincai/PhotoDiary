@@ -311,19 +311,23 @@ struct QuickMenuOverlay: View {
         let action: () -> Void
         @State private var shown = false
 
+        private static let iconSide: CGFloat = 36
+
         var body: some View {
             Button(action: action) {
                 HStack(spacing: 12) {
                     if leading { icon }
                     Text(item.title)
                         .font(.body.weight(.semibold))
+                        // 照片那几颗写的是时间：数字用圆体。
+                        .fontDesign(item.photo == nil ? nil : .rounded)
                         .monospacedDigit()
                         .lineLimit(1)
                     if !leading { icon }
                 }
                 .foregroundStyle(item.selected ? brand : Color.ink)
-                .padding(.leading, leading ? 14 : 22)
-                .padding(.trailing, leading ? 22 : 14)
+                .padding(.leading, leading ? 13 : 22)
+                .padding(.trailing, leading ? 22 : 13)
                 .frame(height: 56)
                 .contentShape(.capsule)
             }
@@ -342,13 +346,15 @@ struct QuickMenuOverlay: View {
 
         @ViewBuilder private var icon: some View {
             if let photo = item.photo {
-                AssetImage(id: photo, pointSize: CGSize(width: 32, height: 32))
-                    .frame(width: 32, height: 32)
-                    .clipShape(.rect(cornerRadius: 8, style: .continuous))
+                AssetImage(id: photo, pointSize: CGSize(width: Self.iconSide, height: Self.iconSide))
+                    .frame(width: Self.iconSide, height: Self.iconSide)
+                    .clipShape(.rect(cornerRadius: Metrics.Radius.photo, style: .continuous))
             } else if let symbol = item.symbol {
                 Image(symbol)
-                    .font(.system(size: 19, weight: .medium))
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 22, weight: .medium))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(item.selected ? brand : Color.ink, Color.glyphTone, Color.sun)
+                    .frame(width: Self.iconSide, height: Self.iconSide)
             }
         }
     }

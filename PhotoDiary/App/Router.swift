@@ -200,6 +200,7 @@ final class Router {
         if link == .writeLatest, latestPhoto == nil { return }
         let hadSheet = showAddFromPhotos || showSettings || editor != nil
         quickMenu.close()
+        PaperMenus.shared.dismiss()
         showAddFromPhotos = false
         showSettings = false
         switch link {

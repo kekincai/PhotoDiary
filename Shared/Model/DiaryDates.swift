@@ -61,6 +61,10 @@ enum DiaryDates {
     static func monthAndYear(_ date: Date) -> String { "\(monthName(date)) \(year(date))" }
     /// 只写数字：2026
     static func year(_ date: Date) -> String { String(Calendar.diary.component(.year, from: date)) }
+    /// 邮戳上的日期，只写数字，月日的先后跟界面语言的地区走：12.24
+    static func postmark(_ date: Date) -> String {
+        format("Md", date).split { !$0.isNumber }.joined(separator: ".")
+    }
     /// 拍摄时间，读给 VoiceOver：10月30日 19:20
     static func dayAndTime(_ date: Date) -> String { format("MMMdjmm", date) }
     /// 14:24 / 2:24 PM
@@ -85,7 +89,7 @@ enum DiaryDates {
         DateFormatter.localized("MMMMM").veryShortStandaloneMonthSymbols ?? []
     }
 
-    /// 日历、本周写作的星期行，从设置的一周起始日开始：一 二 … 日 / 月 火 … / M T …
+    /// 日历、本周写作的星期行，从一周的第一天开始：一 二 … 日 / 月 火 … / M T …
     static var weekdaySymbols: [String] {
         let symbols = DateFormatter.localized("EEEEE").veryShortStandaloneWeekdaySymbols ?? []
         let first = Calendar.diary.firstWeekday - 1

@@ -92,23 +92,26 @@ final class WritingTests: DiaryUITestCase {
         XCTAssertTrue(todaySealHolds(text), "今天的印没有盖在刚写的那段上", file: file, line: line)
     }
 
-    /// 编辑器顶上只有一行参照；点小照片收起键盘看完整照片，点照片回到正文，写到一半的字还在、光标回来。
+    /// 右上角是照片做的邮票；点它收起键盘、揭起来看完整照片，点照片回到正文，写到一半的字还在、光标回来。
     @MainActor func testEditorReferenceExpandsAndReturnsToWriting() {
         openEntry("寺里的苔藓")
         tap(app.buttons["追加感想"])
         let field = editorText
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         type("写到一半")
-        tap(app.buttons["editor.reference"], "编辑器顶上的参照行")
+        // 以前写的多，卡会滚到光标那儿：往下拉一点，露出顶上的邮票。
+        let stamp = app.buttons["editor.reference"]
+        for _ in 0..<3 where !stamp.isHittable { field.swipeDown() }
+        tap(stamp, "卡片右上角的邮票")
         let photo = app.buttons["editor.reference.photo"]
-        XCTAssertTrue(photo.waitForExistence(timeout: 5), "点参照行后没有展开照片")
+        XCTAssertTrue(photo.waitForExistence(timeout: 5), "点邮票后没有揭起来看照片")
         tap(photo, "展开的照片")
-        XCTAssertTrue(app.buttons["editor.reference"].waitForExistence(timeout: 5), "点照片后没有收回参照行")
+        XCTAssertTrue(app.buttons["editor.reference"].waitForExistence(timeout: 5), "点照片后邮票没有贴回去")
         let deadline = Date.now.addingTimeInterval(3)
         while (field.value(forKey: "hasKeyboardFocus") as? Bool) != true, Date.now < deadline {
             Thread.sleep(forTimeInterval: 0.1)
         }
-        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "收回参照后正文没有拿回焦点")
+        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "贴回邮票后正文没有拿回焦点")
         XCTAssertTrue((field.value as? String)?.contains("写到一半") == true, "展开、收起后写到一半的字不见了")
         tap(app.buttons["取消"])
         tap(app.buttons["放弃"])
@@ -179,6 +182,35 @@ final class WritingTests: DiaryUITestCase {
         XCTAssertTrue(editorText.waitForExistence(timeout: 10))
         tap(app.buttons["取消"])
         XCTAssertTrue(editorText.waitForNonExistence(timeout: 5), "没改过也弹了确认")
+    }
+
+    /// 放弃的便笺：选“继续写”和往下滑都留在原处，字还在、键盘接着升起来，写完照样能存。
+    @MainActor func testKeepWritingFromDiscardNote() {
+        let mark = marker("继续")
+        openEntry("寺里的苔藓")
+        tap(app.buttons["追加感想"])
+        type(mark)
+        for swipes in [false, true] {
+            tap(app.buttons["取消"], "编辑器的取消按钮")
+            let title = app.staticTexts["放弃这次修改？"]
+            XCTAssertTrue(title.waitForExistence(timeout: 5), "没有问要不要放弃")
+            // 自绘的便笺是 modal，界面测试也把它归成 Alert：除了它不该有别的。
+            XCTAssertTrue(note.exists, "不是自绘的便笺")
+            XCTAssertEqual(app.alerts.matching(NSPredicate(format: "identifier != %@", "note-dialog")).count, 0, "还是系统的弹窗")
+            if swipes {
+                let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 120)))
+            } else {
+                tap(app.buttons["继续写"])
+            }
+            XCTAssertTrue(title.waitForNonExistence(timeout: 5), "便笺没有收起")
+            XCTAssertTrue((editorText.value as? String)?.contains(mark) == true, "写的字不见了")
+            let deadline = Date.now.addingTimeInterval(5)
+            while (editorText.value(forKey: "hasKeyboardFocus") as? Bool) != true, Date.now < deadline { Thread.sleep(forTimeInterval: 0.1) }
+            XCTAssertEqual(editorText.value(forKey: "hasKeyboardFocus") as? Bool, true, "留下以后不能接着写")
+        }
+        saveEditor()
+        XCTAssertTrue(text(containing: mark).waitForExistence(timeout: 10), "继续写的字没有存进去")
     }
 
     /// 在晚间提醒上直接回复：回到 App 打开那张照片的编辑器，回复的字已经填好，等用户点完成才写进照片。
@@ -277,6 +309,11 @@ final class WritingTests: DiaryUITestCase {
     }
 }
 
+extension DiaryUITestCase {
+    /// 自绘的便笺弹层（确认、改名、失败提示都是它）。
+    @MainActor var note: XCUIElement { app.descendants(matching: .any).matching(identifier: "note-dialog").firstMatch }
+}
+
 /// 写入照片失败：提示错误，编辑器留着，写的字不丢。
 final class SaveFailureTests: DiaryUITestCase {
     override var extraLaunchArguments: [String] { ["-failCaptionWrites"] }
@@ -287,9 +324,9 @@ final class SaveFailureTests: DiaryUITestCase {
         tap(app.buttons["追加感想"])
         type(mark)
         tap(app.buttons["完成"], "编辑器的完成按钮")
-        let alert = app.alerts["没有保存"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 10), "写入失败没有提示")
-        alert.buttons["好"].tap()
+        XCTAssertTrue(app.staticTexts["没有保存"].waitForExistence(timeout: 10), "写入失败没有提示")
+        tap(app.buttons["好"], "便笺上的“好”")
+        XCTAssertTrue(app.staticTexts["没有保存"].waitForNonExistence(timeout: 5), "点“好”便笺没有收起")
         XCTAssertTrue(editorText.exists, "写入失败后编辑器被关掉了")
         XCTAssertTrue((editorText.value as? String)?.contains(mark) == true, "写入失败后写的字丢了")
         XCTAssertTrue(app.buttons["完成"].isEnabled, "写入失败后不能再点完成")

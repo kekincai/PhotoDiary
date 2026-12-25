@@ -536,7 +536,7 @@ struct SearchView: View {
         }
     }
 
-    // MARK: 底部：🔍 + 玻璃搜索框
+    // MARK: 底部：🔍 + 一条纸做的搜索框
 
     private var searchBar: some View {
         GlassEffectContainer(spacing: 10) {
@@ -560,26 +560,24 @@ struct SearchView: View {
                 }
 
                 HStack(spacing: 10) {
-                    TextField("日记内容、地点、#标签#", text: $query)
+                    Image("glyph.search")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Color.ink)
+                        .accessibilityHidden(true)
+                    TextField(text: $query, prompt: Text("日记内容、地点、#标签#").foregroundStyle(Color.meta)) { Text("日记内容、地点、#标签#") }
                         .font(.body)
                         .focused($focused)
                         .submitLabel(.search)
                         .onSubmit(submit)
                     if !query.isEmpty {
                         // 清除只清空文字，键盘保留，方便接着输入（系统搜索框的做法）。
-                        Button { query = "" } label: {
-                            Image("glyph.xmark.circle.fill")
-                                .foregroundStyle(Color.meta)
-                                .frame(width: 44, height: 44)
-                                .contentShape(.rect)
-                        }
-                        .padding(.trailing, -12)
-                        .accessibilityLabel("清除")
+                        PaperClearButton { query = "" }
+                            .padding(.trailing, -12)
                     }
                 }
                 .padding(.horizontal, Metrics.page)
                 .frame(minHeight: 54)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .paperField(cornerRadius: Metrics.Radius.tile)
                 .onTapGesture { focused = true }
             }
         }

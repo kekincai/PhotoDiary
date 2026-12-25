@@ -17,7 +17,7 @@ struct SceneCard: View {
         TimelineView(.everyMinute) { timeline in
             let moment = Moment(timeline.date)
             ScenePicture(rise: rise, replay: CGFloat(replay.count), climb: moment.yearProgress, look: moment.look, night: moment.night,
-                         drift: moment.drift, sun: sun(night: moment.night))
+                         drift: moment.drift, sun: ScenePicture.sun(face, night: moment.night, pixels: Int(120 * displayScale)))
                 .aspectRatio(1 / (1 - StampScene.liveTop), contentMode: .fit)
                 .contentShape(.rect)
                 .onTapGesture(perform: play)
@@ -82,12 +82,6 @@ struct SceneCard: View {
         return store.wroteToday ? String(localized: "\(days)，今天写了", bundle: .app, locale: .app) : days
     }
 
-    /// 太阳用设置里的印面；方印当不了太阳，画一轮红日。
-    private func sun(night: Bool) -> CGImage? {
-        guard face.isOriginal || face.layoutShape == .round else { return nil }
-        return SealInk.impression(pixels: Int(120 * displayScale), style: SealInk.Style(tone: night ? .dark : .light, face: face))
-    }
-
     /// 此刻：天色和今年走了多少。
     struct Moment {
         let look: StampScene.Look
@@ -141,16 +135,25 @@ struct SceneCard: View {
     }
 }
 
-/// 画本身。`rise` 能做动画：太阳一帧一帧升上来。
-private struct ScenePicture: View, Animatable {
+/// 画本身：回顾页顶上是横的一幅，权限页的小票上是竖的一枚。`rise` 能做动画：太阳一帧一帧升上来。
+struct ScenePicture: View, Animatable {
     var rise: CGFloat
     /// 点一下的小动画放到了哪儿（`Replay.count`，小数部分是进度）。
-    var replay: CGFloat
+    var replay: CGFloat = 0
     let climb: CGFloat
     let look: StampScene.Look
     let night: Bool
-    let drift: StampScene.Drift?
+    var drift: StampScene.Drift?
     let sun: CGImage?
+    /// 取景：画是方的，按宽度放大几倍，从左边切掉画宽的多少。下沿总是对齐，竖着多出来的是天。
+    var zoom: CGFloat = 1
+    var left: CGFloat = 0
+
+    /// 太阳用设置里的印面；方印当不了太阳，画一轮红日。
+    static func sun(_ face: SealFace, night: Bool, pixels: Int) -> CGImage? {
+        guard face.isOriginal || face.layoutShape == .round else { return nil }
+        return SealCache.shared.image(.init(pixels: pixels, style: SealInk.Style(tone: night ? .dark : .light, face: face)))
+    }
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(rise, replay) }
@@ -162,9 +165,10 @@ private struct ScenePicture: View, Animatable {
         let rise = p > 0 ? SceneCard.Replay.rise(rise, at: p) : rise, step = SceneCard.Replay.step(at: p)
         Canvas { context, size in
             context.withCGContext { cg in
-                let window = CGRect(x: 0, y: size.height - size.width, width: size.width, height: size.width)
+                let side = size.width * zoom
+                let window = CGRect(x: -left * side, y: size.height - side, width: side, height: side)
                 let vermilion = MarkPalette.rgb((night ? MarkPalette.dark : .light).vermilion)
-                StampScene.draw(in: cg, window: window, unit: size.width / 0.76, look: look,
+                StampScene.draw(in: cg, window: window, unit: side / 0.76, look: look,
                                 live: StampScene.Live(rise: rise, sun: sun, vermilion: vermilion, climb: climb, night: night, step: step, drift: drift))
             }
         }

@@ -123,4 +123,20 @@ nonisolated struct MapClusterTests {
         #expect(MapClustering.clusters([noLocation], visible: .world, columns: 6).isEmpty)
         #expect(MKMapRectEqualToRect(MapClustering.initialRect([noLocation]), .world))
     }
+
+    /// “显示全部地点”：刚打开时看得到的标注有跑出屏幕的才出现，回到的就是刚打开时的范围。
+    @Test func homeButtonShowsOnlyWhenSomethingIsOffScreen() throws {
+        let phone = CGSize(width: 390, height: 844), japan = Self.tokyo + [Self.kyoto]
+        let home = MapClustering.homeRect(japan, viewSize: phone)
+        #expect(!MapClustering.isAway(japan, visible: home, viewSize: phone))
+        // 开场就框在日本这一带，四周留着放得下照片的边，不是看着整个世界。
+        #expect(home.size.width < MKMapRect.world.size.width / 20)
+        for entry in japan { #expect(home.insetBy(dx: home.size.width * 0.12, dy: home.size.height * 0.12).contains(MKMapPoint(entry.coordinate!))) }
+        #expect(MapClustering.isAway(japan, visible: MapClustering.initialRect(Self.tokyo), viewSize: phone), "放大到东京，京都看不到了")
+        #expect(!MapClustering.isAway(japan, visible: .world, viewSize: phone), "缩小了标注都还在")
+        // 冰岛太远，本来就不在开场范围里，不算跑出去。
+        #expect(!MapClustering.isAway(Self.all, visible: MapClustering.homeRect(Self.all, viewSize: phone), viewSize: phone))
+        #expect(MapClustering.isAway(Self.all, visible: try #require(MapClustering.focusRect(Self.iceland)), viewSize: phone))
+        #expect(!MapClustering.isAway([], visible: home, viewSize: phone))
+    }
 }

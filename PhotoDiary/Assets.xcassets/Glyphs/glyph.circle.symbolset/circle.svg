@@ -13,11 +13,11 @@
   <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
   <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
   <line id="left-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1400.0" x2="1400.0" y1="1030.79" y2="1150.12"/>
-  <line id="right-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1512.8" x2="1512.8" y1="1030.79" y2="1150.12"/>
+  <line id="right-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1539.2" x2="1539.2" y1="1030.79" y2="1150.12"/>
  </g>
  <g id="Symbols">
   <g id="Regular-M" transform="matrix(1 0 0 1 1400.0 1126.0)">
-   <path class="hierarchical-0:primary SFSymbolsPreviewWireframe" d="M99.170 -35.230C99.170 -11.608 80.021 7.541 56.400 7.541C32.779 7.541 13.630 -11.608 13.630 -35.230C13.630 -58.851 32.779 -78.000 56.400 -78.000C80.021 -78.000 99.170 -58.851 99.170 -35.230ZM21.150 -35.230C21.150 -15.761 36.932 0.020 56.400 0.020C75.868 0.020 91.650 -15.761 91.650 -35.230C91.650 -54.698 75.868 -70.480 56.400 -70.480C36.932 -70.480 21.150 -54.698 21.150 -35.230Z"/>
+   <path class="hierarchical-0:primary SFSymbolsPreviewWireframe" d="M122.380 -35.230C122.380 -6.080 98.750 17.551 69.600 17.551C40.450 17.551 16.820 -6.080 16.820 -35.230C16.820 -64.379 40.450 -88.010 69.600 -88.010C98.750 -88.010 122.380 -64.379 122.380 -35.230ZM26.100 -35.230C26.100 -11.205 45.576 8.270 69.600 8.270C93.624 8.270 113.100 -11.205 113.100 -35.230C113.100 -59.254 93.624 -78.730 69.600 -78.730C45.576 -78.730 26.100 -59.254 26.100 -35.230Z"/>
   </g>
  </g>
 </svg>

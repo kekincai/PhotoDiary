@@ -10,6 +10,9 @@ final class EditorController {
     private(set) var tagQuery: String?
     var isEditing = false
 
+    /// 正文滚了多少：邮票、以前写的字跟着它走。单独一个，滚动时只有它们重画。
+    @ObservationIgnored let scroll = EditorScroll()
+
     @ObservationIgnored weak var textView: UITextView?
     @ObservationIgnored var brand: UIColor = .systemBlue
     /// 上次高亮时正在输入的标签范围；只移动光标、范围没变时不用重新高亮全文。
@@ -101,12 +104,11 @@ final class EditorController {
     }
 
     var baseAttributes: [NSAttributedString.Key: Any] {
-        let style = NSMutableParagraphStyle()
-        style.lineSpacing = 11
+        let font = DiaryFonts.shared.uiFont(size: RuledPage.size)
         return [
-            .font: DiaryFonts.shared.uiFont(size: 19),
-            .foregroundColor: UIColor.label,
-            .paragraphStyle: style,
+            .font: font,
+            .foregroundColor: UIColor(Color.ink),
+            .paragraphStyle: RuledPage.paragraph(pitch: RuledPage.pitch(of: font)),
         ]
     }
 
@@ -117,7 +119,7 @@ final class EditorController {
         let text = tv.text ?? ""
         storage.beginEditing()
         storage.setAttributes(baseAttributes, range: full)
-        let bold = DiaryFonts.shared.uiFont(size: 19, bold: true)
+        let bold = DiaryFonts.shared.uiFont(size: RuledPage.size, bold: true)
         for match in CaptionFormat.tagMatches(in: text) {
             let r = NSRange(match.range, in: text)
             storage.addAttributes([.foregroundColor: brand, .font: bold], range: r)
@@ -132,18 +134,27 @@ final class EditorController {
     }
 }
 
-/// UITextView：衬线正文、标签高亮、键盘上方由 SwiftUI 提供工具栏。
+/// 正文滚动的位置。
+@Observable
+final class EditorScroll {
+    fileprivate(set) var y: CGFloat = 0
+}
+
+/// 横格纸上的 UITextView：标签高亮，键盘上方由 SwiftUI 提供工具条。
 struct DiaryTextView: UIViewRepresentable {
     let controller: EditorController
+    /// 行高、线和让给邮票的地方。
+    let page: RuledPage
     /// 空白时的提示，作为 VoiceOver 的提示读出来。
     var hint: String? = nil
     @Environment(\.brand) private var brand
 
-    func makeUIView(context: Context) -> UITextView {
-        let tv = UITextView()
+    func makeUIView(context: Context) -> RuledTextView {
+        let tv = RuledTextView()
         tv.backgroundColor = .clear
-        tv.textContainerInset = UIEdgeInsets(top: 4, left: 0, bottom: 24, right: 0)
         tv.textContainer.lineFragmentPadding = 0
+        tv.prepareLines()
+        tv.page = page
         tv.adjustsFontForContentSizeCategory = true
         tv.keyboardDismissMode = .interactive
         tv.alwaysBounceVertical = true
@@ -162,10 +173,13 @@ struct DiaryTextView: UIViewRepresentable {
         return tv
     }
 
-    func updateUIView(_ tv: UITextView, context: Context) {
+    func updateUIView(_ tv: RuledTextView, context: Context) {
+        let resized = tv.page.pitch != page.pitch
+        tv.page = page
         controller.brand = UIColor(brand)
         tv.tintColor = UIColor(brand)
         tv.accessibilityHint = hint
+        if resized, tv.markedTextRange == nil { controller.highlight(tv) }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(controller) }
@@ -192,6 +206,9 @@ struct DiaryTextView: UIViewRepresentable {
             for observer in observers { NotificationCenter.default.removeObserver(observer) }
         }
 
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            if controller.scroll.y != scrollView.contentOffset.y { controller.scroll.y = scrollView.contentOffset.y }
+        }
         func textViewDidChange(_ tv: UITextView) { controller.textDidChange(in: tv) }
         func textViewDidChangeSelection(_ tv: UITextView) { controller.selectionDidChange(in: tv) }
         func textViewDidBeginEditing(_ tv: UITextView) { controller.isEditing = true }

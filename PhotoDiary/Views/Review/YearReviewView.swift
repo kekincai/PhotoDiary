@@ -154,7 +154,7 @@ struct YearReviewView: View {
             dismiss()
         } label: {
             Image("glyph.xmark")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
         }

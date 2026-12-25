@@ -12,29 +12,29 @@ struct PhotoDiaryApp: App {
     @State private var router = Router()
     @State private var intelligence = Intelligence.forLaunch()
     @State private var reminders = ReminderScheduler.shared
-    /// 主题色的十六进制值：预设或在调色板里自选的。
+    /// 主题色的十六进制值（预设之一）。
     @AppStorage(BrandColor.storageKey) private var brandHex = BrandColor.lake.rawValue
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
     /// 设置里改语言时先调用 AppLanguage.apply，再写入这里，界面整体按新语言重建。
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
-    @AppStorage(WeekStart.storageKey) private var weekStart: WeekStart = .default
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // 界面测试每次都从默认设置开始（系统语言由测试指定）：上一个测试改过、中途失败没改回来的设置不留下来。
         if Self.isUITesting {
-            for key in [AppLanguage.storageKey, WeekStart.storageKey, Intelligence.storageKey, DiaryTypeface.storageKey] {
+            for key in [AppLanguage.storageKey, Intelligence.storageKey] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
         if Self.isHostingUnitTests {
             // 单元测试不看模拟器的系统语言和设置：一律简体中文、一周从周一开始。
             AppLanguage.apply(.chinese, persist: false)
-            Calendar.diaryFirstWeekday = WeekStart.default.rawValue
+            Calendar.diaryFirstWeekday = 2
         } else {
             AppLanguage.apply(AppLanguage.stored)
             // 读索引之前就定下一周从哪天开始，按周归并的数据才对。
-            Calendar.diaryFirstWeekday = WeekStart.stored.rawValue
+            Calendar.diaryFirstWeekday = Calendar.systemFirstWeekday
+            BrandColor.retireOldSettings()
         }
         // 导航栏的标题也是藏青的墨色，不是系统的纯黑。
         let ink = UIColor(Color.ink)
@@ -56,6 +56,8 @@ struct PhotoDiaryApp: App {
     static let isHostingUnitTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     /// 界面测试启动时传 -uiTesting：关掉动画。系统菜单打开后一直等不到“动画结束”，每一步都要白等 60 秒。
     static let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
+    /// 设置里的“重建索引”平时不出现，界面测试加这个参数把它叫出来。
+    static let showsRebuildForUITests = isUITesting && ProcessInfo.processInfo.arguments.contains("-showRebuildIndex")
     private static var openedTestingLink = false
 
     var body: some Scene {
@@ -92,9 +94,12 @@ struct PhotoDiaryApp: App {
                     WidgetBridge.shared.scheduleUpdate()
                     WatchBridge.shared.scheduleSync()
                 }
-                .onChange(of: weekStart) {
-                    Calendar.diaryFirstWeekday = weekStart.rawValue
+                // 系统的地区、一周从哪天开始改了：日历和本周跟着换。
+                .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification).receive(on: RunLoop.main)) { _ in
+                    guard !Self.isHostingUnitTests, Calendar.diaryFirstWeekday != Calendar.systemFirstWeekday else { return }
+                    Calendar.diaryFirstWeekday = Calendar.systemFirstWeekday
                     store.weekStartChanged()
+                    WatchBridge.shared.scheduleSync()
                 }
                 .task {
                     // 作为单元测试宿主启动时不读照片库：测试用自己的假照片库，不能改到模拟器里的照片。

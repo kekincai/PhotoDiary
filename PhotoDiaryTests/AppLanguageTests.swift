@@ -13,7 +13,7 @@ struct AppLanguageTests {
         #expect(String(localized: "设置", bundle: .app, locale: .app) == "設定")
         AppLanguage.apply(.chinese)
         #expect(String(localized: "设置", bundle: .app, locale: .app) == "设置")
-        #expect(String(localized: "周一", bundle: .app, locale: .app) == "周一")
+        #expect(String(localized: "主题色", bundle: .app, locale: .app) == "主题色")
         #expect(String(localized: "这周写了 \(3) 篇", bundle: .app, locale: .app) == "这周写了 3 篇")
     }
 

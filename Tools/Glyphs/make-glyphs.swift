@@ -520,7 +520,7 @@ let glyphs: [Glyph] = [
 // MARK: - 输出：自定义符号的 SVG
 
 /// 符号模板里 Regular-M 的坐标：原点在左边距和基线上，y 朝下，大写字母高 70.459。24 格的图标居中在大写字母的半高上。
-let unit: CGFloat = 4.7
+let unit: CGFloat = 5.8
 let capHeight: CGFloat = 70.459
 
 func data(_ path: CGPath) -> String {

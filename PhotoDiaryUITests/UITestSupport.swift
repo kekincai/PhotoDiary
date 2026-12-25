@@ -251,15 +251,23 @@ class DiaryUITestCase: XCTestCase {
         XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "输入框没有拿到焦点")
     }
 
+    /// 全选输入框里的字。点一下输入框有时已经带出菜单，再长按反而把它收起来：先看有没有，没有才长按，几次都不行才算失败。
+    @MainActor func selectAll(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let item = app.menuItems.matching(NSPredicate(format: "label IN %@", ["全选", "Select All"])).firstMatch
+        for _ in 0..<4 {
+            if item.waitForExistence(timeout: 2) { item.tap(); return }
+            field.press(forDuration: 1.2)
+        }
+        tap(item, "输入框菜单里的“全选”", file: file, line: line)
+    }
+
     /// 收尾：把测试写在空白照片上的日记清掉（编辑成空、清除说明），照片回到空白，下次还能用。
     @MainActor func clearDiary(containing mark: String, file: StaticString = #filePath, line: UInt = #line) {
         openEntry(mark)
         tap(app.buttons["编辑"])
         let field = editorText
         focus(field)
-        field.press(forDuration: 1.2)
-        if app.menuItems["全选"].waitForExistence(timeout: 3) { app.menuItems["全选"].tap() }
-        else if app.menuItems["Select All"].exists { app.menuItems["Select All"].tap() }
+        selectAll(field, file: file, line: line)
         field.typeText(XCUIKeyboardKey.delete.rawValue)
         tap(app.buttons["完成"])
         tap(app.buttons["清除说明"], "清除说明的确认")
@@ -267,6 +275,48 @@ class DiaryUITestCase: XCTestCase {
         assertAlive(file: file, line: line)
         goToJournalRoot()
         XCTAssertTrue(button(containing: mark).waitForNonExistence(timeout: 10), "清除后日记还在列表里", file: file, line: line)
+    }
+
+    /// 去掉一篇以前的日记里今天追加的段落，其余的字原样留下。“今天写了没有”看的是写的日期，
+    /// 前面的测试今天给旧日记追加过感想，今天就算写过。
+    @MainActor func removeTodaysThoughts(from entry: String, file: StaticString = #filePath, line: UInt = #line) {
+        openEntry(entry)
+        // 今天写的那一段盖着今天的印；没有印就没有要去掉的。
+        guard app.descendants(matching: .any).matching(identifier: "seal-today").firstMatch.waitForExistence(timeout: 2) else {
+            goToJournalRoot()
+            return
+        }
+        tap(app.buttons["编辑"], file: file, line: line)
+        let field = editorText
+        focus(field)
+        let kept = withoutTodaysThoughts(field.value as? String ?? "")
+        XCTAssertTrue(kept.contains(entry), "“\(entry)”这篇本身就是今天写的，不能只去掉追加的段落", file: file, line: line)
+        for _ in 0..<3 where field.value as? String != kept {
+            selectAll(field, file: file, line: line)
+            field.typeText(kept)
+            // 机器忙的时候 typeText 返回了字还没打完：等它打完再比，真丢了字就全选重打。
+            let deadline = Date.now.addingTimeInterval(15)
+            while field.value as? String != kept, Date.now < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        XCTAssertEqual(field.value as? String, kept, "旧日记没有照原样写回去", file: file, line: line)
+        saveEditor(file: file, line: line)
+        goToJournalRoot()
+    }
+
+    /// 说明里一段日记以写作时间行（— 2026.12.25）结尾：丢掉结尾是今天的段。
+    private func withoutTodaysThoughts(_ caption: String) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy.MM.dd"
+        let today = "— \(f.string(from: .now))"
+        var kept: [String] = [], segment: [String] = []
+        for line in caption.components(separatedBy: "\n") {
+            segment.append(line)
+            guard line.hasPrefix("— ") else { continue }
+            if line != today { kept += segment }
+            segment = []
+        }
+        return (kept + segment).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// 从“+”打开照片列表，选第一张还没写日记的照片，进入编辑器。

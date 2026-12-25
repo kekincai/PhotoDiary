@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: 主题色
 
-/// 设置里的预设主题色，按色相排成两行；另有一个调色板可以自选。只用在标签、“+”按钮、追加感想、选中态和今天的日期圆上；颜色交给照片。
-/// 存储的是十六进制字符串（`@AppStorage(BrandColor.storageKey)`），预设的 rawValue 就是它的颜色，自选的颜色也存成同样的格式。
+/// 主题色：九个预设，在设置里排成一版 3×3 的小邮票。只用在标签、“+”按钮、追加感想、选中态和今天的日期圆上；颜色交给照片。
+/// 存储的是十六进制字符串（`@AppStorage(BrandColor.storageKey)`），预设的 rawValue 就是它的颜色。
 enum BrandColor: String, CaseIterable, Identifiable {
     case lake = "#2F6690"
     case dusk = "#4B4A7A"
@@ -16,8 +16,6 @@ enum BrandColor: String, CaseIterable, Identifiable {
     case graphite = "#4F5660"
 
     static let storageKey = "brand"
-    /// 最近一次在调色板里选的颜色，自选格子显示它。
-    static let customKey = "brandCustom"
 
     var id: String { rawValue }
     var color: Color { Color(hex: rawValue) }
@@ -33,6 +31,29 @@ enum BrandColor: String, CaseIterable, Identifiable {
         case .celadon: String(localized: "青瓷", bundle: .app, locale: .app)
         case .graphite: String(localized: "石墨", bundle: .app, locale: .app)
         }
+    }
+
+    /// 离这个颜色最近的预设：以前可以自定主题色，存着的颜色落到这上面。不是颜色就是湖蓝。
+    static func nearest(to hex: String) -> BrandColor {
+        let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard digits.count == 6, let value = Int(digits, radix: 16) else { return .lake }
+        func channels(_ v: Int) -> [Double] { [v >> 16 & 0xFF, v >> 8 & 0xFF, v & 0xFF].map(Double.init) }
+        let target = channels(value)
+        /// 加权的 RGB 距离（redmean）：比直接量更接近眼睛看到的。
+        func distance(_ option: BrandColor) -> Double {
+            let other = channels(Int(option.rawValue.dropFirst(), radix: 16) ?? 0)
+            let red = (target[0] + other[0]) / 2, d = zip(target, other).map { ($0 - $1) * ($0 - $1) }
+            return (2 + red / 256) * d[0] + 4 * d[1] + (2 + (255 - red) / 256) * d[2]
+        }
+        return allCases.min { distance($0) < distance($1) } ?? .lake
+    }
+
+    /// 以前的版本留在 UserDefaults 里的：自定的主题色换成最近的预设，一周从哪天开始改成跟系统走，不再存。
+    static func retireOldSettings(in defaults: UserDefaults = .standard) {
+        if let stored = defaults.string(forKey: storageKey), BrandColor(rawValue: stored) == nil {
+            defaults.set(nearest(to: stored).rawValue, forKey: storageKey)
+        }
+        for key in ["brandCustom", "weekStart"] { defaults.removeObject(forKey: key) }
     }
 }
 
@@ -74,17 +95,6 @@ enum Appearance: String, CaseIterable, Identifiable {
         }
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows { window.overrideUserInterfaceStyle = style }
-        }
-    }
-}
-
-// MARK: 一周起始日
-
-extension WeekStart {
-    var name: String {
-        switch self {
-        case .monday: String(localized: "周一", bundle: .app, locale: .app)
-        case .sunday: String(localized: "周日", bundle: .app, locale: .app)
         }
     }
 }

@@ -72,18 +72,11 @@ struct TagsView: View {
             }
         }
         .overlay { if let working { progress(working) } }
-        .alert(renameTitle, isPresented: .constant(renaming != nil)) {
-            TextField("标签名", text: $newName)
-            Button("取消", role: .cancel) { renaming = nil }
-            Button("确定") { commitRename() }
-        } message: {
-            Text("会修改所有相关照片的说明，并同步照片关键词。")
-        }
-        .alert("没有完成", isPresented: .constant(errorMessage != nil)) {
-            Button("好") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        .noteDialog(renameTitle, isPresented: .constant(renaming != nil), message: Text("会修改所有相关照片的说明，并同步照片关键词。"),
+                    field: NoteField(prompt: "标签名", text: $newName),
+                    actions: [.stay("取消") { renaming = nil }, .primary("确定") { commitRename() }])
+        .noteDialog("没有完成", isPresented: .constant(errorMessage != nil), message: Text(errorMessage ?? ""),
+                    actions: [.stay("好") { errorMessage = nil }])
         .sensoryFeedback(.success, trigger: renamed)
         .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
         // 改好的那张封面闪一下，告诉眼睛它去了哪。
@@ -145,8 +138,17 @@ struct TagsView: View {
                 TagCover(name: tag.name, detail: detail, namespace: namespace, flashing: flashing == tag.name)
             }
             .buttonStyle(.press)
-            .contextMenu {
-                Button("改名", menuGlyph: "pencil") { startRename([tag.name]) }
+            .paperContextMenu {
+                [.action("改名", glyph: "pencil") { startRename([tag.name]) }]
+            } preview: { size in
+                // 封面自己，垫一张纸。封面里要查这个标签最近的照片，菜单那层窗口里没有环境，自己带上。
+                TagCover(name: tag.name, detail: detail)
+                    .frame(width: size.width)
+                    .padding(Metrics.Spacing.m)
+                    // 票条压着下沿，字让开。
+                    .padding(.bottom, 10)
+                    .background(Color.paperCard)
+                    .environment(store)
             }
             .accessibilityAction(named: Text("改名")) { startRename([tag.name]) }
         }

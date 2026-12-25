@@ -1,9 +1,9 @@
 import SwiftUI
 import Photos
 
-/// 写日记 / 追加感想 / 编辑说明。
-/// 键盘弹起时先看见光标：顶上只有一行参照（小照片，追加时是上次写的那段开头），下面就是写字的地方。
-/// 点小照片收起键盘、看完整的照片和以前写的字，点回正文接着写。
+/// 写日记 / 追加感想 / 编辑说明：明信片的背面。
+/// 一张纸卡，画着横格；右上角贴着这张照片做的邮票、压着邮戳，正文绕开它写。追加时以前写的几段印在前面，一排短齿孔之后接着写。
+/// 点邮票收起键盘、把它揭起来看完整的照片，点回去接着写。
 struct EditorView: View {
     let assetID: String
     let mode: DiaryStore.WriteMode
@@ -15,6 +15,8 @@ struct EditorView: View {
     @Environment(Intelligence.self) private var intelligence
     @Environment(\.brand) private var brand
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.legibilityWeight) private var weight
     @State private var controller: EditorController
     /// 模型按正文建议的标签；点一下才写进正文。
     @State private var suggested: [String] = []
@@ -28,8 +30,10 @@ struct EditorView: View {
     @State private var tagTaps = 0
     /// 保存了，或者用户明确放弃了。没走到这一步就被收起（zoom 手势）时，没保存的字留成草稿。
     @State private var finished = false
-    /// 参照区展开：完整的照片和以前写的字。开始输入就收回成一行。
+    /// 邮票揭起来看：完整的照片。开始输入就贴回去。
     @State private var expanded = false
+    /// 问要不要放弃之前正在写：选“继续写”键盘接着升起来。
+    @State private var wasWriting = false
 
     init(assetID: String, mode: DiaryStore.WriteMode, existingCaption: String?, seed: String? = nil,
          onFinish: @escaping (Bool) -> Void) {
@@ -59,20 +63,24 @@ struct EditorView: View {
 
     var body: some View {
         page
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { PhotoPaper().ignoresSafeArea() }
-            .containerBackground(PhotoPaper.color, for: .navigation)
-            .safeAreaInset(edge: .bottom, spacing: 0) { accessory }
+            .background { Color.canvas.ignoresSafeArea() }
+            .containerBackground(Color.canvas, for: .navigation)
+            .safeAreaInset(edge: .bottom, spacing: 0) { bar }
             .navigationBarBackButtonHidden()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .interactiveDismissDisabled(isDirty)
-            .alert("没有保存", isPresented: .constant(errorMessage != nil)) {
-                Button("好") { errorMessage = nil }
-            } message: {
-                Text(errorMessage ?? "")
-            }
+            .noteDialog("放弃这次修改？", isPresented: $confirmDiscard, actions: [
+                .destructive("放弃") { close(saved: false) },
+                .stay("继续写") { if wasWriting { controller.focus() } },
+            ])
+            .noteDialog("清除这张照片的说明？", isPresented: $confirmClear,
+                        message: Text("日记写在照片说明里，清除后在照片 App 里也看不到了。"), actions: [
+                .destructive("清除说明") { save() },
+                .stay("取消") { if wasWriting { controller.focus() } },
+            ])
+            .noteDialog("没有保存", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
+                        message: Text(errorMessage ?? ""), actions: [.stay("好")])
             .sensoryFeedback(.success, trigger: savedCount)
             .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
             .sensoryFeedback(.selection, trigger: tagTaps)
@@ -92,7 +100,7 @@ struct EditorView: View {
                 if !finished, isDirty { router.saveDraft(controller.text, for: assetID, mode: mode) }
                 router.editorIsDirty = false
             }
-            // 点回正文开始输入：参照区收回成一行，给键盘上方留出写字的地方。
+            // 点回正文开始输入：邮票贴回角上，给键盘上方留出写字的地方。
             .onChange(of: controller.isEditing) { _, editing in
                 if editing, expanded { withAnimation(reduceMotion ? nil : .snappy) { expanded = false } }
             }
@@ -120,134 +128,152 @@ struct EditorView: View {
 
     // MARK: 纸面
 
-    /// 参照区、共享提示、正文。正文框一直是同一个，展开、收起参照区都不重建它。
+    /// 共享提示、一张卡。卡一直是同一张，揭起、贴回邮票都不重建正文框。
     private var page: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            reference
-            if isShared { sharedWarning.padding(.top, 12) }
-            DiaryTextView(controller: controller, hint: placeholder)
-                .overlay(alignment: .topLeading) {
-                    if controller.text.isEmpty {
-                        Text(placeholder)
-                            .font(.diary(19))
-                            .foregroundStyle(Color(.placeholderText))
-                            .padding(.top, 4)
-                            .allowsHitTesting(false)
-                            // 提示已经作为正文框的提示读出来了。
-                            .accessibilityHidden(true)
-                    }
-                }
-                .padding(.top, 16)
+        VStack(alignment: .leading, spacing: 10) {
+            if isShared { sharedWarning.padding(.horizontal, 4) }
+            GeometryReader { geo in card(size: geo.size) }
+                .background { PhotoPaper() }
         }
-        .padding(.horizontal, PhotoPaper.inset)
+        .frame(maxWidth: PhotoPaper.maxWidth)
+        .padding(.horizontal, PhotoPaper.margin)
         .padding(.top, 8)
+        .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// 一行参照：左边小照片；新写时右边是拍摄时间和地点，追加时是上次写的日期和那段的开头，编辑整条时只有拍摄信息。
-    /// 展开后是完整的照片和以前写的字。
-    @ViewBuilder private var reference: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if expanded {
-                expandedReference
-            } else {
-                Button(action: expand) {
-                    HStack(alignment: .center, spacing: 14) {
-                        AssetImage(id: assetID, pointSize: CGSize(width: Self.thumb, height: Self.thumb))
-                            .frame(width: Self.thumb, height: Self.thumb)
-                            .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(referenceCaption)
-                                .font(.footnote)
-                                .foregroundStyle(Color.meta)
-                                .lineLimit(1)
-                            if let last = lastWriting {
-                                Text(last.text)
-                                    .font(.diary(15, relativeTo: .subheadline))
-                                    .lineSpacing(4)
-                                    .foregroundStyle(Color.inkSecondary)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.press)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint(Text("查看照片和之前写的"))
-                .accessibilityIdentifier("editor.reference")
-            }
+    /// 卡上的东西：横格纸和正文在底下，以前写的字、邮票、邮戳跟着正文一起滚。
+    private func card(size: CGSize) -> some View {
+        // 字号、粗体文本一变，行高和绕排都要重算：读一下，变了就重画。
+        _ = (typeSize, weight)
+        let writing = size.width - RuledPage.side * 2
+        let earlier = earlierText
+        var page = EditorStamp.page()
+        // 以前写的几段，加上隔开新旧的那一行齿孔。
+        if let earlier { page.earlier = RuledText.rows(earlier, page: page, width: writing) + 1 }
+        let ruled = page
+        return ZStack(alignment: .topLeading) {
+            DiaryTextView(controller: controller, page: ruled, hint: placeholder)
+                .overlay(alignment: .topLeading) { printed(earlier, page: ruled, width: writing) }
+                .opacity(expanded ? 0.08 : 1)
+                .accessibilityHidden(expanded)
+            stamp
+                .frame(width: size.width, alignment: .topLeading)
+                .modifier(ScrollsWithText(scroll: controller.scroll))
+            if expanded { liftedStamp }
         }
-        .padding(.bottom, 14)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 0.5) }
-        // 大字号时参照区最先让位：最多两档辅助字号，保住键盘上方写字的地方。
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .clipShape(PhotoPaper.shape)
     }
 
-    private static let thumb: CGFloat = 56
+    /// 印在横格上、不能改的字：追加时以前写的几段和一排短齿孔；还没写时的提示。
+    private func printed(_ earlier: NSAttributedString?, page: RuledPage, width: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            if let earlier {
+                RuledText(text: earlier, page: page)
+                    .frame(width: width)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: earlier.string))
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityIdentifier("editor.earlier")
+                PerforationLines(columns: 1, rows: 2)
+                    .frame(width: 64, height: 4)
+                    .offset(y: (CGFloat(page.earlier) - 0.5) * page.pitch)
+            }
+            if controller.text.isEmpty {
+                RuledText(text: hintText, page: page, row: page.earlier)
+                    .frame(width: width)
+                    .offset(y: CGFloat(page.earlier) * page.pitch)
+                    // 提示已经作为正文框的提示读出来了。
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.leading, RuledPage.side)
+        .padding(.top, RuledPage.top)
+        .modifier(ScrollsWithText(scroll: controller.scroll))
+        // 点在这些字上也是点正文。
+        .allowsHitTesting(false)
+    }
 
-    /// 完整的照片（按原比例）和以前写的每一段；点照片回到正文接着写。太长时在这一块里滚动。
-    private var expandedReference: some View {
-        let ratio = asset.map { CGFloat($0.pixelWidth) / CGFloat(max($0.pixelHeight, 1)) } ?? 4 / 3
-        let content = VStack(alignment: .leading, spacing: 14) {
-            Button(action: collapse) {
-                AssetImage(id: assetID, allowNetwork: true, pointSize: CGSize(width: 680, height: 680 / ratio))
-                    .aspectRatio(ratio, contentMode: .fit)
-                    .frame(maxHeight: 320)
-                    .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+    /// 追加时以前写的每一段：一行小字日期，下面是正文，比新写的灰一档。
+    private var earlierText: NSAttributedString? {
+        guard mode == .append, let entry else { return nil }
+        let segments = entry.displaySegments.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard !segments.isEmpty else { return nil }
+        let base = controller.baseAttributes, out = NSMutableAttributedString()
+        let small = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .monospacedDigitSystemFont(ofSize: 13, weight: .regular))
+        for segment in segments {
+            let day = segment.date.map { DiaryDates.full($0) } ?? String(localized: "未注明日期", bundle: .app, locale: .app)
+            let font = UIFont(descriptor: small.fontDescriptor.withDesign(.rounded) ?? small.fontDescriptor, size: small.pointSize)
+            if out.length > 0 { out.append(NSAttributedString(string: "\n", attributes: base)) }
+            out.append(NSAttributedString(string: day + "\n", attributes: base.merging([
+                // 小字的基线比正文低一点，抬回同一条线上。
+                .font: font, .foregroundColor: UIColor(Color.meta), .baselineOffset: font.descender - DiaryFonts.shared.uiFont(size: RuledPage.size).descender,
+            ]) { $1 }))
+            out.append(NSAttributedString(string: segment.text, attributes: base.merging([.foregroundColor: UIColor(Color.meta)]) { $1 }))
+        }
+        return out
+    }
+
+    private var hintText: NSAttributedString {
+        NSAttributedString(string: placeholder, attributes: controller.baseAttributes.merging([.foregroundColor: UIColor.placeholderText]) { $1 })
+    }
+
+    // MARK: 邮票
+
+    /// 右上角：这张照片做的邮票，左下角压着墨色的邮戳。点它揭起来看完整的照片。
+    private var stamp: some View {
+        ZStack(alignment: .topTrailing) {
+            Button(action: expand) {
+                PhotoStamp(assetID: assetID, photo: CGSize(width: EditorStamp.size.width - 10, height: EditorStamp.size.height - 10))
+                    .rotationEffect(EditorStamp.tilt)
+                    .contentShape(.rect)
             }
             .buttonStyle(.press)
             .accessibilityLabel(Text("照片"))
-            .accessibilityHint(Text("继续写"))
-            .accessibilityIdentifier("editor.reference.photo")
-            if mode != .edit, let entry {
-                ForEach(Array(entry.displaySegments.enumerated()), id: \.offset) { index, segment in
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let date = segment.date {
-                            Text(DiaryDates.full(date)).font(.footnote).foregroundStyle(Color.meta)
-                        }
-                        Text(segment.text)
-                            .font(.diary(16, relativeTo: .subheadline))
-                            .lineSpacing(7)
-                            .foregroundStyle(Color.inkSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
+            .accessibilityValue(Text(verbatim: photoCaption))
+            .accessibilityHint(Text("全屏查看"))
+            .accessibilityIdentifier("editor.reference")
+            .offset(x: EditorStamp.center.x + EditorStamp.size.width / 2, y: EditorStamp.center.y - EditorStamp.size.height / 2)
+            Postmark(place: entry?.placeName ?? DiaryDates.year(photoDate), date: DiaryDates.postmark(photoDate), year: DiaryDates.year(photoDate))
+                .foregroundStyle(Color.ink.opacity(0.72))
+                .offset(x: EditorStamp.mark.x + Postmark.diameter / 2, y: EditorStamp.mark.y - Postmark.diameter / 2)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-        return ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }.frame(maxHeight: 440)
+        .frame(maxWidth: .infinity, alignment: .topTrailing)
+        .opacity(expanded ? 0 : 1)
+        .accessibilityHidden(expanded)
+    }
+
+    /// 揭起来的邮票：完整的照片；点它贴回去，接着写。
+    private var liftedStamp: some View {
+        Button(action: collapse) {
+            LiftedStamp(assetID: assetID, ratio: asset.map { CGFloat($0.pixelWidth) / CGFloat(max($0.pixelHeight, 1)) } ?? 4 / 3, caption: photoCaption)
+                .padding(18)
+                .contentShape(.rect)
         }
-        .transition(.opacity)
+        .buttonStyle(.press)
+        .accessibilityLabel(Text("照片"))
+        .accessibilityValue(Text(verbatim: photoCaption))
+        .accessibilityHint(Text("继续写"))
+        .accessibilityIdentifier("editor.reference.photo")
+        .transition(reduceMotion ? .opacity : .scale(scale: 0.25, anchor: .topTrailing).combined(with: .opacity))
     }
 
     private func expand() {
         controller.dismissKeyboard()
-        withAnimation(reduceMotion ? nil : .snappy) { expanded = true }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .drawer) { expanded = true }
     }
 
     private func collapse() {
-        withAnimation(reduceMotion ? nil : .snappy) { expanded = false }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .snappy) { expanded = false }
         controller.focus()
     }
 
-    /// 参照行的小字：追加时是上次写的日期（没注明就说没注明），其余是拍摄时间和地点。
-    private var referenceCaption: String {
-        if mode == .append, let last = lastWriting {
-            return last.date.map { DiaryDates.full($0) } ?? String(localized: "未注明日期", bundle: .app, locale: .app)
-        }
+    /// 什么时候、在哪拍的。
+    private var photoCaption: String {
         let when = asset?.creationDate.map(DiaryDates.dayAndTime) ?? DiaryDates.full(DayStamp(photoDate))
         return [when, entry?.placeName].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// 追加时露出的上一次写的那段（最后一段有字的）。
-    private var lastWriting: DiarySegment? {
-        guard mode == .append, let entry else { return nil }
-        return entry.displaySegments.last { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
     private var placeholder: String {
@@ -272,12 +298,7 @@ struct EditorView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("取消", glyph: "xmark") {
-                if isDirty { confirmDiscard = true } else { close(saved: false) }
-            }
-            // 确认挂在按钮上：从 ✕ 长出来，不在屏幕中间凭空弹出。
-            .confirmationDialog("放弃这次修改？", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("放弃", role: .destructive) { close(saved: false) }
-                Button("继续写", role: .cancel) {}
+                if isDirty { ask($confirmDiscard) } else { close(saved: false) }
             }
         }
         ToolbarItem(placement: .principal) {
@@ -288,7 +309,7 @@ struct EditorView: View {
                 // 保存中不用 disabled：按钮会变灰，白色的转圈就看不见了。
                 guard !saving else { return }
                 if mode == .edit && controller.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    confirmClear = true
+                    ask($confirmClear)
                 } else {
                     save()
                 }
@@ -302,12 +323,6 @@ struct EditorView: View {
             .buttonStyle(.glassProminent)
             .tint(brand)
             .disabled(!canSave)
-            .confirmationDialog("清除这张照片的说明？", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("清除说明", role: .destructive) { save() }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text("日记写在照片说明里，清除后在照片 App 里也看不到了。")
-            }
         }
     }
 
@@ -316,104 +331,34 @@ struct EditorView: View {
         EditorHeading(mode: mode, hasEntry: entry != nil && !saving && !finished)
     }
 
-    // MARK: 键盘上方：玻璃胶囊工具栏（# 按钮、横向标签联想、收起键盘、字数）
+    /// 先收起键盘再问：便笺出现时背后的纸不晃。
+    private func ask(_ dialog: Binding<Bool>) {
+        wasWriting = controller.isEditing
+        controller.dismissKeyboard()
+        dialog.wrappedValue = true
+    }
 
-    private var accessory: some View {
-        // 正在输入 #… 时联想已有标签；没在输入时放模型建议的标签（前面一枚 Apple Intelligence 标记）。
+    // MARK: 键盘上方的纸签
+
+    private var bar: some View {
+        // 正在输入 #… 时联想已有标签；没在输入时放模型建议的标签。
         let typing = controller.tagQuery != nil
-        let suggestions = typing ? tagSuggestions : suggested
-        let count = Self.shownCount(for: controller.text)
-        return HStack(spacing: 6) {
-            Button {
-                controller.insertHash()
-                tagTaps += 1
-            } label: {
-                Image("glyph.hashtag")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Color.ink)
-                    .frame(width: 40, height: 40)
-                    .background(brand.soft(), in: .circle)
-            }
-            .buttonStyle(.press)
-            .accessibilityLabel("插入标签")
-            .largeContent(String(localized: "插入标签", bundle: .app, locale: .app), image: "glyph.hashtag")
-
-            ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    if !typing, !suggestions.isEmpty {
-                        IntelligenceMark()
-                            .padding(.leading, 6)
-                    }
-                    ForEach(suggestions, id: \.self) { tag in
-                        Button {
-                            if typing {
-                                controller.complete(tag)
-                            } else {
-                                adoptSuggestion(tag)
-                            }
-                            tagTaps += 1
-                        } label: {
-                            chipLabel(tag)
-                        }
-                        .buttonStyle(.press)
-                        .accessibilityLabel(Spoken.tag(tag))
-                        .accessibilityHint(typing ? Text("补全标签") : Text("加上这个标签"))
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)))
-                    }
-                }
-            }
-            .scrollIndicators(.hidden)
-            .frame(maxWidth: .infinity)
-            // 容器自己有名字、里面的每个标签照常能选到（直接给滚动视图加 label 会盖掉每个标签的名字）。
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(typing ? Text("用过的标签") : Text("建议的标签"))
-
-            if controller.isEditing {
-                Button { controller.dismissKeyboard() } label: {
-                    Image("glyph.keyboard.down")
-                        .font(.system(size: 18))
-                        .foregroundStyle(Color.ink)
-                        .frame(width: 40, height: 40)
-                }
-                .buttonStyle(.press)
-                .accessibilityLabel("收起键盘")
-                .largeContent(String(localized: "收起键盘", bundle: .app, locale: .app), image: "glyph.keyboard.down")
-            }
-
-            if let count {
-                Text(verbatim: "\(count)")
-                    .font(.caption.monospacedDigit()).fontDesign(.rounded)
-                    .foregroundStyle(Color.meta)
-                    .fixedSize()
-                    .padding(.trailing, 12)
-                    .accessibilityLabel(Text("\(count) 个字"))
-                    .transition(.opacity)
-            }
+        return EditorBar(tags: typing ? tagSuggestions : suggested, typing: typing, editing: controller.isEditing,
+                         count: Self.shownCount(for: controller.text)) {
+            controller.insertHash()
+            tagTaps += 1
+        } onTag: { tag in
+            if typing { controller.complete(tag) } else { adoptSuggestion(tag) }
+            tagTaps += 1
+        } onDismiss: {
+            controller.dismissKeyboard()
         }
-        .padding(.horizontal, 4)
-        .frame(minHeight: 50)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .glassEffect(.regular, in: .capsule)
-        .padding(.horizontal, 8)
-        .padding(.bottom, 8)
-        .animation(.snappy, value: suggestions)
-        .animation(.snappy, value: count == nil)
     }
 
     /// 工具条最右的字数：写到 30 字才出现，短短一两句不催人数字数。
     static func shownCount(for text: String) -> Int? {
         let count = CaptionFormat.characterCount(in: text)
         return count >= 30 ? count : nil
-    }
-
-    private func chipLabel(_ tag: String) -> some View {
-        Text(verbatim: "#\(tag)#")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(brand)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 34)
-            .background(Color.paperCard, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.rim, lineWidth: 0.5))
     }
 
     /// 采纳建议：标签接到正文末尾（正文里马上高亮出来），胶囊淡出。
@@ -450,6 +395,15 @@ struct EditorView: View {
                 errorMessage = String(localized: "写入照片说明失败：\(error.localizedDescription)", bundle: .app, locale: .app)
             }
         }
+    }
+}
+
+/// 跟着正文一起滚：只有它自己读滚动位置，正文滚动时别的都不重画。
+private struct ScrollsWithText: ViewModifier {
+    let scroll: EditorScroll
+
+    func body(content: Content) -> some View {
+        content.offset(y: -scroll.y)
     }
 }
 

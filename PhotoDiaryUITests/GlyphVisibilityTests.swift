@@ -19,6 +19,22 @@ private extension DiaryUITestCase {
         assertGlyph(app.buttons["关闭"], "从照片添加的关闭")
         tap(app.buttons["关闭"])
 
+        revealJournalModes()
+        for mode in ["列表", "日历", "照片", "地图"] { assertGlyph(journalModes.buttons[mode], "视图切换的\(mode)", atLeast: 3) }
+
+        tap(button(containing: "更多选项"))
+        tap(app.buttons["设置"])
+        for name in ["浅色", "深色", "自动"] { assertGlyph(app.buttons[name], "深浅色的\(name)", atLeast: 3) }
+        scrollTo(button(containing: "隐藏的说明"))
+        tap(button(containing: "隐藏的说明"))
+        tap(app.buttons["隐藏“0”，2 张照片"], "常见短说明里的 0")
+        let hidden = app.buttons["取消隐藏“0”"]
+        XCTAssertTrue(hidden.waitForExistence(timeout: 5))
+        assertGlyph(hidden, "行尾的取消隐藏")
+        tap(hidden)
+        tap(app.buttons["BackButton"])
+        tap(app.buttons["完成"], "设置的完成按钮")
+
         openEntry("银杏开始黄了")
         assertGlyph(app.buttons["编辑"], "详情的编辑")
         assertGlyph(button(containing: "更多选项"), "详情的更多")

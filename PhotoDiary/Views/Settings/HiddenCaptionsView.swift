@@ -1,99 +1,87 @@
 import SwiftUI
 
-/// 隐藏的说明：上面是已隐藏的，下面是照片库里常见的短说明。每行左边是原样的说明文字，右边是会受影响的照片张数和要做的事
-///（“取消隐藏”或“隐藏”），整行一个按钮，点完立即可以反过来再点。
+/// 隐藏的说明：上面是已隐藏的，下面是照片库里常见的短说明。每行左边是会受影响的照片张数，右边是原样的说明文字；
+/// 已隐藏的行尾一个乂取消隐藏，常见的整行一个“隐藏”，点完立即可以反过来再点。
 struct HiddenCaptionsView: View {
     @Environment(DiaryStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var captions = CaptionFilter.patterns
-    @State private var adding = false
 
     var body: some View {
         let counts = store.hiddenCaptionCounts()
         let suggestions = store.frequentShortCaptions()
-        Form {
-            Section {
+        SettingsPage {
+            SettingsCard(title: Text("已隐藏"),
+                         footer: Text("整条说明匹配时，这些照片不列入日记。忽略首尾空白和大小写，不修改照片说明。")) {
                 if captions.isEmpty {
                     Text("没有隐藏的说明")
                         .font(.footnote)
                         .foregroundStyle(Color.meta)
+                        .padding(.horizontal, SettingsMetrics.inset)
+                        .frame(maxWidth: .infinity, minHeight: SettingsMetrics.rowHeight, alignment: .leading)
                 }
                 ForEach(captions, id: \.self) { caption in
-                    row(caption, count: counts[CaptionFilter.normalized(caption)] ?? 0, hidden: true)
-                        // 自己写左滑按钮：系统 onDelete 的“删除”跟系统语言，App 内切换语言时不会变。
-                        .swipeActions {
-                            Button("取消隐藏", glyph: "eye") { show(caption) }
-                        }
+                    hiddenRow(caption, count: counts[CaptionFilter.normalized(caption)] ?? 0)
                 }
-                Button {
-                    adding = true
-                } label: {
-                    HStack {
-                        Text("添加…").foregroundStyle(Color.ink)
-                        Spacer()
-                        Image("glyph.plus")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.meta)
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            } header: {
-                Text("已隐藏")
-            } footer: {
-                Text("整条说明匹配时，这些照片不列入日记。忽略首尾空白和大小写，不修改照片说明。")
+                AddCaptionRow(existing: captions, add: hide)
             }
-            .listRowBackground(Color.paperCard)
             if !suggestions.isEmpty {
-                Section("常见的短说明") {
+                SettingsCard(title: Text("常见的短说明")) {
                     ForEach(suggestions, id: \.caption) { item in
-                        row(item.caption, count: item.count, hidden: false)
+                        Button { hide(item.caption) } label: {
+                            row(item.caption, count: item.count) {
+                                Text("隐藏").foregroundStyle(.tint)
+                            }
+                        }
+                        .buttonStyle(.formRow)
+                        .accessibilityLabel(Text("隐藏“\(item.caption)”，\(item.count) 张照片"))
                     }
                 }
-                .listRowBackground(Color.paperCard)
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Color.canvas)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("隐藏的说明")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: captions)
-        .modifier(AddCaptionAlert(isPresented: $adding, existing: captions, add: hide))
     }
 
-    private func row(_ caption: String, count: Int, hidden: Bool) -> some View {
-        Button {
-            if hidden { show(caption) } else { hide(caption) }
-        } label: {
-            HStack(spacing: Metrics.Spacing.m) {
-                Text(verbatim: caption)
-                    .foregroundStyle(Color.ink)
-                    .lineLimit(2)
-                Spacer(minLength: 12)
-                if count > 0 {
-                    Text("\(count) 张")
-                        .monospacedDigit()
-                        .foregroundStyle(Color.inkSecondary)
-                }
-                Text(hidden ? "取消隐藏" : "隐藏")
-                    .foregroundStyle(.tint)
+    /// 已隐藏的一行：行尾常驻一个乂，点了取消隐藏。
+    private func hiddenRow(_ caption: String, count: Int) -> some View {
+        row(caption, count: count) {
+            Button { show(caption) } label: {
+                Image("glyph.xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.inkSecondary)
+                    .frame(width: 44, height: 36)
+                    .contentShape(.rect)
             }
-            .contentShape(.rect)
+            .buttonStyle(.press)
+            // 点按区伸到格子右边，乂对齐别的行尾符号。
+            .padding(.trailing, -14)
+            .accessibilityLabel(Text("取消隐藏“\(caption)”"))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(hidden ? Text("取消隐藏“\(caption)”") : Text("隐藏“\(caption)”，\(count) 张照片"))
+    }
+
+    private func row(_ caption: String, count: Int, @ViewBuilder trailing: () -> some View) -> some View {
+        FormCells {
+            if count > 0 { Text("\(count) 张").monospacedDigit() }
+        } value: {
+            Text(verbatim: caption).lineLimit(2)
+        } trailing: {
+            trailing()
+        }
     }
 
     private func hide(_ caption: String) {
         let text = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty,
               !captions.contains(where: { CaptionFilter.normalized($0) == CaptionFilter.normalized(text) }) else { return }
-        withAnimation(.snappy) { captions.append(text) }
+        withAnimation(reduceMotion ? nil : .snappy) { captions.append(text) }
         save()
     }
 
     private func show(_ caption: String) {
-        withAnimation(.snappy) { captions.removeAll { $0 == caption } }
+        withAnimation(reduceMotion ? nil : .snappy) { captions.removeAll { $0 == caption } }
         save()
     }
 
@@ -103,25 +91,61 @@ struct HiddenCaptionsView: View {
     }
 }
 
-/// 添加一条隐藏规则的弹窗。输入的字放在这里：放在页面上的话每敲一个字，整页（常见短说明要遍历全部说明）都要重算。
+/// 添加一条隐藏规则：点“添加…”，这一行变成输入框。输入的字放在这里：放在页面上的话每敲一个字，整页（常见短说明要遍历全部说明）都要重算。
 /// 空的、和已有规则重复的（忽略大小写和首尾空白）不能提交。
-private struct AddCaptionAlert: ViewModifier {
-    @Binding var isPresented: Bool
+private struct AddCaptionRow: View {
     let existing: [String]
     let add: (String) -> Void
+    @State private var open = false
     @State private var draft = ""
+    @FocusState private var focused: Bool
 
     private var canAdd: Bool {
         let key = CaptionFilter.normalized(draft)
         return !key.isEmpty && !existing.contains { CaptionFilter.normalized($0) == key }
     }
 
-    func body(content: Content) -> some View {
-        content.alert("隐藏这段说明", isPresented: $isPresented) {
-            TextField("说明文字，例如 0", text: $draft)
-            Button("取消", role: .cancel) { draft = "" }
-            Button("隐藏") { add(draft); draft = "" }
+    var body: some View {
+        if open {
+            FormCells { Text("添加…") } value: {
+                HStack(spacing: Metrics.Spacing.xs) {
+                    TextField(text: $draft, prompt: Text("说明文字，例如 0").foregroundStyle(Color.meta)) { Text("说明文字，例如 0") }
+                        .tint(Color.ink)
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .onSubmit(submit)
+                        .accessibilityIdentifier("caption-draft")
+                    if !draft.isEmpty {
+                        ClearButton { draft = "" }
+                            .padding(.vertical, -4)
+                    }
+                }
+            } trailing: {
+                Button(action: submit) {
+                    Text("隐藏")
+                        .foregroundStyle(canAdd ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.meta))
+                        .frame(minHeight: 36)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.press)
                 .disabled(!canAdd)
+            }
+            .onAppear { focused = true }
+            // 没写字就走开：变回“添加…”。
+            .onChange(of: focused) { if !focused, draft.isEmpty { open = false } }
+        } else {
+            Button { open = true } label: {
+                SettingsRow(title: Text("添加…"), symbol: "glyph.plus")
+            }
+            .buttonStyle(.formRow)
         }
+    }
+
+    private func submit() {
+        guard canAdd else { return }
+        add(draft)
+        draft = ""
+        focused = false
+        open = false
     }
 }

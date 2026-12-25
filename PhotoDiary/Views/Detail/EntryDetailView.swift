@@ -2,9 +2,10 @@ import SealKit
 import SwiftUI
 import PhotosUI
 import AVKit
+import Combine
 import UniformTypeIdentifiers
 
-/// 日记详情：照片按原比例完整显示在导航栏下面；顺着时间读完这张照片下写过的每一段，段与段之间是隔了多久和那天的日期；
+/// 日记详情：一张明信片。照片按原比例完整显示，嵌在贴着邮票、盖着邮戳的纸卡里（Postcard）；顺着时间读完这张照片下写过的每一段，段与段之间是隔了多久和那天的日期；
 /// 正文之后是地点和标签胶囊；底部分享和“追加感想”。
 /// 不显示拍摄参数、相机、文件大小等照片元信息。
 struct EntryDetailView: View {
@@ -20,6 +21,8 @@ struct EntryDetailView: View {
     @State private var adoptedTags = 0
     @Environment(\.dismiss) private var dismiss
     @State private var showViewer = false
+    /// 视频放起来了：角上的邮票和邮戳让开，露出播放器的按钮。
+    @State private var videoStarted = false
     /// 点了几次“删除照片…”（见 PhotoDeletion）。
     @State private var askDelete = 0
     @State private var errorMessage: String?
@@ -33,6 +36,8 @@ struct EntryDetailView: View {
     @State private var landing = LandingGeometry()
     /// 今天写的那一段段尾的小印。刚写好回来时先藏着，等字洇完再盖下去（stamp()）；平时打开直接在那儿。
     @State private var sealWaiting = false
+    /// 新写的一篇推进来：明信片邮票上的太阳先在山后，落印时升起来。追加的早就写过了，不重升。
+    @State private var sunWaiting = false
     /// 盖下去落定的次数：每次配一下中等触感。
     @State private var sealLanded = 0
     @Environment(\.colorScheme) private var colorScheme
@@ -43,6 +48,8 @@ struct EntryDetailView: View {
                 content(entry)
             } else {
                 EmptyStamp(glyph: "empty.photo", title: "这张照片已经不在了")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.canvas.ignoresSafeArea())
             }
         }
         .zoomDestination(id, in: namespace)
@@ -72,50 +79,54 @@ struct EntryDetailView: View {
                     Button("编辑", glyph: "edit") {
                         router.editor = EditorRequest(assetID: id, mode: .edit)
                     }
-                    Menu {
-                        Button("删除照片…", menuGlyph: "trash", role: .destructive) { askDelete += 1 }
-                    } label: {
+                    PaperMenuButton(items: { [.action("删除照片…", glyph: "trash", destructive: true) { askDelete += 1 }] }) {
                         GlyphIcon("更多选项", "more")
                     }
-                    .tint(Color.ink)
                     // 确认挂在“更多”上：从按钮长出来，不在屏幕中间凭空弹出。
                     .modifier(PhotoDeletion(id: id, ask: askDelete, onDeleted: { dismiss() }, onFailure: { errorMessage = $0 }))
                 }
             }
         }
-        .alert("没有完成", isPresented: .constant(errorMessage != nil)) {
-            Button("好") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        .noteDialog("没有完成", isPresented: .constant(errorMessage != nil), message: Text(errorMessage ?? ""),
+                    actions: [.stay("好") { errorMessage = nil }])
         .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
         .sensoryFeedback(.selection, trigger: adoptedTags)
     }
 
-    /// 照片的大小只看它自己的比例和窗口：完整显示，最高占可用高度的 55%，正文短时下面留白。
-    /// 照片从导航栏下面开始，按钮不压在照片上。
+    /// 照片的大小只看它自己的比例和窗口（PostcardLayout），正文短时下面留白。
+    /// 明信片从导航栏下面开始，按钮不压在照片上。
     private func content(_ entry: DiaryEntry) -> some View {
         GeometryReader { viewport in
-            let width = viewport.size.width
             let ratio = entry.pixelWidth > 0 && entry.pixelHeight > 0 ? entry.aspectRatio : 4 / 3
-            let height = min(width / ratio, viewport.size.height * 0.55).rounded()
+            let layout = PostcardLayout(viewport: viewport.size, ratio: ratio)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        MediaHeader(entry: entry, size: CGSize(width: width, height: height))
-                            // 下拉时照片跟着拉伸。
-                            .stretchyHeader()
-                            .onTapGesture { if entry.mediaKind != .video { showViewer = true } }
-                            // 点照片看大图：VoiceOver 读成按钮，双击就打开。
-                            .modifier(ViewerAction(enabled: entry.mediaKind != .video) { showViewer = true })
-                            .matchedTransitionSource(id: "viewer", in: viewerNamespace)
+                        Postcard(entry: entry, layout: layout,
+                                 carved: SealPlaces.todaySegment(in: entry.displaySegments, today: .today) == nil,
+                                 rise: sunWaiting || router.stampOnArrival == id ? 0 : 1, stamped: !videoStarted) {
+                            MediaHeader(entry: entry, size: layout.photo, started: $videoStarted)
+                                .onTapGesture { if entry.mediaKind != .video { showViewer = true } }
+                                // 点照片看大图：VoiceOver 读成按钮，双击就打开。
+                                .modifier(ViewerAction(enabled: entry.mediaKind != .video) { showViewer = true })
+                                .matchedTransitionSource(id: "viewer", in: viewerNamespace)
+                        }
+                        .modifier(PostcardPull())
+                        .padding(.top, Self.cardTop)
+                        // 正面和背面之间一条细线：左边和正文对齐，右边到头。
+                        Rectangle()
+                            .fill(Color.ink.opacity(0.12))
+                            .frame(height: 0.5)
+                            .padding(.leading, max(Metrics.reading, (viewport.size.width - Self.articleWidth) / 2))
+                            .padding(.top, 24)
+                            .accessibilityHidden(true)
                         article(entry)
                             .padding(.bottom, 28)
                     }
                     .coordinateSpace(.named(LandingGeometry.space))
                 }
                 .onScrollGeometryChange(for: Bool.self) { geo in
-                    geo.contentOffset.y + geo.contentInsets.top > height - 60
+                    geo.contentOffset.y + geo.contentInsets.top > Self.cardTop + layout.card.height - 60
                 } action: { _, past in
                     pastPhoto = past
                 }
@@ -138,6 +149,7 @@ struct EntryDetailView: View {
             guard arrival == id else { return }
             router.stampOnArrival = nil
             sealWaiting = true
+            sunWaiting = true
             stamp(after: .milliseconds(reduceMotion ? 150 : 550))
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: sealLanded)
@@ -182,8 +194,10 @@ struct EntryDetailView: View {
             // 没有今天写的段（例如说明被别处改了）就不盖，也不震。
             guard let entry = store.entry(id), SealPlaces.todaySegment(in: entry.displaySegments, today: .today) != nil else {
                 sealWaiting = false
+                sunWaiting = false
                 return
             }
+            withAnimation(reduceMotion ? nil : .move) { sunWaiting = false }
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeIn(duration: 0.16)) {
                 sealWaiting = false
             } completion: {
@@ -191,6 +205,11 @@ struct EntryDetailView: View {
             }
         }
     }
+
+    /// 正文最宽多少；宽屏上居中。
+    private static let articleWidth: CGFloat = 720
+    /// 明信片离导航栏多远。
+    private static let cardTop: CGFloat = 8
 
     private static func segmentID(_ index: Int) -> String { "segment-\(index)" }
 
@@ -237,7 +256,7 @@ struct EntryDetailView: View {
             suggestedTags(entry)
         }
         .textSelection(.enabled)
-        .frame(maxWidth: 720, alignment: .leading)
+        .frame(maxWidth: Self.articleWidth, alignment: .leading)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Metrics.reading)
         .padding(.top, 20)
@@ -461,21 +480,19 @@ private struct ViewerAction: ViewModifier {
 
 private struct MediaHeader: View {
     let entry: DiaryEntry
-    /// 照片区域：宽度是窗口宽，高度按照片比例、最多可用高度的 55%。
+    /// 照片的大小（PostcardLayout.photo），已经是它自己的比例。
     let size: CGSize
+    @Binding var started: Bool
     @State private var player: AVPlayer?
 
     var body: some View {
-        let fitted = fittedSize
-        media(size: fitted)
-            .frame(width: size.width, height: size.height)
-            // 高图左右露出同一底色，不做模糊扩边。
-            .background(Color.canvas)
+        media
             .task(id: entry.id) {
                 guard entry.mediaKind == .video, player == nil,
                       let item = await AssetImages.shared.playerItem(for: entry.id) else { return }
                 player = AVPlayer(playerItem: item)
             }
+            .onReceive(player?.playing ?? Empty().eraseToAnyPublisher()) { if $0 { started = true } }
             // 推入地点、标签页，或者弹出“追加感想”时停下，不让声音在别的页面上继续放。
             .onDisappear { player?.pause() }
             // 照片本身对辅助功能是隐藏的，要在这里自己成为一个元素，否则 VoiceOver 摸不到它、也就点不开大图。
@@ -485,14 +502,8 @@ private struct MediaHeader: View {
             .accessibilityAddTraits(.isImage)
     }
 
-    /// 照片完整显示的大小：宽图铺满宽度，高图按高度、居中。
-    private var fittedSize: CGSize {
-        let ratio = entry.pixelWidth > 0 && entry.pixelHeight > 0 ? entry.aspectRatio : size.width / max(size.height, 1)
-        return CGSize(width: min(size.width, size.height * ratio).rounded(), height: size.height)
-    }
-
     @ViewBuilder
-    private func media(size: CGSize) -> some View {
+    private var media: some View {
         Group {
             switch entry.mediaKind {
             case .video:
@@ -521,6 +532,13 @@ private struct MediaHeader: View {
         }
         .frame(width: size.width, height: size.height)
         .clipped()
+    }
+}
+
+extension AVPlayer {
+    /// 在不在放（卡着等缓冲也算）。系统不保证在哪条线程上通知：先切回主线程，再碰主线程隔离的闭包。
+    var playing: AnyPublisher<Bool, Never> {
+        publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).map { $0 != .paused }.eraseToAnyPublisher()
     }
 }
 

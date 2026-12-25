@@ -7,6 +7,12 @@ struct RootView: View {
     @State private var splash = !LaunchSplash.finished
     /// 开屏整屏盖着的时候底下不挂界面，印按下去那一拍才挂。
     @State private var covered = !LaunchSplash.finished && LaunchSplash.coversAtStart
+    /// 权限页在台上：授权通过了也先留着它，等画里的太阳升完再换。
+    @State private var asking = false
+    /// 授权通过、进主界面的次数，配触感用。
+    @State private var welcomes = 0
+
+    private var showsMain: Bool { store.canRead && !asking }
 
     var body: some View {
         ZStack {
@@ -14,15 +20,19 @@ struct RootView: View {
             // 等印按下去再挂，正好落在那一拍的停顿里。索引照常在后台加载。
             if !covered {
                 Group {
-                    if store.canRead {
+                    if showsMain {
                         MainTabs()
                     } else {
-                        PermissionView()
+                        PermissionView {
+                            asking = false
+                            welcomes += 1
+                        }
+                        .onAppear { asking = true }
                     }
                 }
                 .allowsHitTesting(!splash)
                 .accessibilityHidden(splash)
-                .animation(.move, value: store.canRead)
+                .animation(.move, value: showsMain)
             }
             if splash {
                 LaunchSplash(ready: store.hasLoaded || !store.canRead, onUncover: { covered = false }) {
@@ -30,6 +40,7 @@ struct RootView: View {
                 }
             }
         }
+        .sensoryFeedback(.success, trigger: welcomes)
         // 全 App 的印用设置里选的印面（设置 → 印章），改了立刻换。
         .sealFaceFromSettings()
     }
@@ -43,7 +54,7 @@ extension EnvironmentValues {
 /// 三个标签页（保留各自的滚动位置）。
 ///
 /// - iPhone：隐藏系统标签栏，底部是自己的浮动玻璃标签栏 + 主题色“+”按钮；往下滚时收起成小胶囊。
-///   日记往下滚（或在顶部再点“日记”）时标签栏收起，“日记”缩成左边的小胶囊，旁边换成视图切换（照片 App 的做法）。
+///   日记往下滚（或在顶部再点“日记”）时标签栏收起，“日记”缩成左边的小胶囊，旁边换成视图切换（照片 App 的做法），每段一个小图标加名字，放不下时只留图标。
 ///   长按“日记”从左边升起四种视图，长按“+”从右边升起最近没写的照片和拍照（见 QuickMenu）。
 ///   搜索页用自己的底栏［🔍 + 搜索框］代替标签栏：🔍 先回到搜索起点，已在起点再点换出标签栏。
 /// - iPad（宽屏）：系统标签栏（顶部，可展开成侧栏），搜索是独立的搜索标签；“+”在导航栏右上角，视图切换一直在底部。
@@ -100,7 +111,7 @@ private struct MainTabs: View {
         .overlay(alignment: .bottom) {
             if showsWideModeSwitcher {
                 // 再点当前视图也回到顶部，和点标签一样。
-                GlassSegmented(options: JournalMode.allCases, selection: $mode, title: \.title,
+                GlassSegmented(options: JournalMode.allCases, selection: $mode, title: \.title, glyph: \.smallSymbol,
                                onReselect: { router.scrollToTop(.journal) })
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("视图")
@@ -241,7 +252,7 @@ private struct FloatingTabBar: View {
                         .frame(width: plusSize, height: plusSize)
                         .contentShape(.circle)
                 }
-                .buttonStyle(.press)
+                .buttonStyle(PlusPressStyle())
                 // 不用 .interactive()：玻璃自己跟踪触摸，长按弹出浮层时被打断，之后会卡在按下的样子、吞掉下一次触摸。按下的反馈由 .press 给。
                 .glassEffect(.regular.tint(brand), in: .circle)
                 .glassEffectID("plus", in: glass)
@@ -263,34 +274,12 @@ private struct FloatingTabBar: View {
     private var showsModes: Bool { collapsed && current == .journal }
 
     /// 视图切换：和小胶囊一样高；再点当前视图回到顶部（标签栏随之展开）。
+    /// 图标加名字放得下就都放；手机上名字小一号，再放不下（窄屏、大字号、名字长的语言）只留图标。
     private var modeBar: some View {
-        FittedRow {
-            ForEach(JournalMode.allCases) { option in
-                let selected = option == mode
-                Button {
-                    if selected { router.scrollToTop(.journal) } else { mode = option }
-                } label: {
-                    Text(option.title)
-                        .font(.subheadline.weight(selected ? .semibold : .medium))
-                        .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.horizontal, 8)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46 - Metrics.Spacing.xs * 2)
-                        .background {
-                            if selected {
-                                Capsule()
-                                    .fill(Color.primary.opacity(0.065))
-                                    .overlay { Capsule().strokeBorder(Color.rim, lineWidth: 0.5) }
-                                    .matchedGeometryEffect(id: "mode", in: modePill)
-                            }
-                        }
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.press)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
+        ViewThatFits(in: .horizontal) {
+            modeRow(titleFont: .subheadline)
+            modeRow(titleFont: .footnote)
+            modeRow(titleFont: nil)
         }
         .frame(maxWidth: .infinity)
         .padding(Metrics.Spacing.xs)
@@ -299,6 +288,36 @@ private struct FloatingTabBar: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("视图")
         .accessibilityIdentifier("journal-modes")
+    }
+
+    private func modeRow(titleFont: Font?) -> some View {
+        FittedRow {
+            ForEach(JournalMode.allCases) { option in
+                let selected = option == mode
+                Button {
+                    if selected { router.scrollToTop(.journal) } else { mode = option }
+                } label: {
+                    SegmentLabel(title: option.title, glyph: option.smallSymbol, titleFont: titleFont, selected: selected)
+                        .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46 - Metrics.Spacing.xs * 2)
+                        .background {
+                            if selected {
+                                Capsule()
+                                    .fill(Color.primary.opacity(0.065))
+                                    .overlay { Capsule().strokeBorder(Color.rim, lineWidth: 0.5) }
+                                    .matchedGeometryEffect(id: titleFont, in: modePill)
+                            }
+                        }
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(Text(option.title))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .largeContent(option.title, image: option.symbol)
+            }
+        }
     }
 
     /// 展开时 62（比 60 高的玻璃胶囊略大一点，照片 App 的比例），中心在同一条水平线上；收起时和小胶囊一样高（46）。
@@ -357,6 +376,21 @@ private struct FloatingTabBar: View {
         .padding(.horizontal, iconOnly ? 0 : Metrics.Spacing.l)
         .frame(minWidth: 46, minHeight: 46)
         .contentShape(.capsule)
+    }
+}
+
+/// “+”按下时除了整个缩一点，横画也先收短，松手弹回来，像落笔。
+private struct PlusPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed && !reduceMotion
+        configuration.label
+            .scaleEffect(x: pressed ? 0.86 : 1)
+            .animation(configuration.isPressed ? nil : .drawer, value: configuration.isPressed)
+            .scaleEffect(pressed ? 0.97 : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.75 : 1)
+            .animation(configuration.isPressed ? nil : .snappy, value: configuration.isPressed)
     }
 }
 
