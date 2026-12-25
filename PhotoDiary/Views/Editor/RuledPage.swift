@@ -33,6 +33,9 @@ struct RuledPage: Equatable {
         rule = baseline + font.pointSize * 0.15
     }
 
+    /// 横格是淡淡的墨；增强对比度时深一档。写字的纸和详情页的背面是同一种线。
+    static func ruleOpacity(dark: Bool, high: Bool) -> Double { high ? 0.3 : (dark ? 0.16 : 0.13) }
+
     /// 中文行自然的高度再加一截行距，和详情页的正文一样疏。
     static func pitch(of font: UIFont) -> CGFloat { (font.pointSize * 1.4 + 9.5).rounded() }
 
@@ -96,7 +99,7 @@ final class RuledTextView: UITextView {
 
     /// 横格是淡淡的墨；增强对比度时深一档。
     private func tintLines() {
-        let alpha = traitCollection.accessibilityContrast == .high ? 0.3 : (traitCollection.userInterfaceStyle == .dark ? 0.16 : 0.13)
+        let alpha = RuledPage.ruleOpacity(dark: traitCollection.userInterfaceStyle == .dark, high: traitCollection.accessibilityContrast == .high)
         lines.strokeColor = UIColor(Color.ink).resolvedColor(with: traitCollection).withAlphaComponent(alpha).cgColor
     }
 

@@ -5,8 +5,9 @@ import AVKit
 import Combine
 import UniformTypeIdentifiers
 
-/// 日记详情：一张明信片。照片按原比例完整显示，嵌在贴着邮票、盖着邮戳的纸卡里（Postcard）；顺着时间读完这张照片下写过的每一段，段与段之间是隔了多久和那天的日期；
-/// 正文之后是地点和标签胶囊；底部分享和“追加感想”。
+/// 日记详情：一张明信片的两面。正面是照片，按原比例完整显示，嵌在贴着邮票、盖着邮戳的纸卡里（Postcard）；
+/// 背面是和编辑器、列表卡一样的横格纸（PostcardBack）：邮编方格和地名，顺着时间读完这张照片下写过的每一段，
+/// 段与段之间是一排齿孔、隔了多久和那天的日期；标签挂在卡底。底部分享和“追加感想”。
 /// 不显示拍摄参数、相机、文件大小等照片元信息。
 struct EntryDetailView: View {
     let id: String
@@ -97,14 +98,8 @@ struct EntryDetailView: View {
                         }
                         .modifier(PostcardPull())
                         .padding(.top, Self.cardTop)
-                        // 正面和背面之间一条细线：左边和正文对齐，右边到头。
-                        Rectangle()
-                            .fill(Color.ink.opacity(0.12))
-                            .frame(height: 0.5)
-                            .padding(.leading, max(Metrics.reading, (viewport.size.width - Self.articleWidth) / 2))
-                            .padding(.top, 24)
-                            .accessibilityHidden(true)
                         article(entry)
+                            .padding(.top, MonthSpread.gap + 4)
                             .padding(.bottom, 28)
                     }
                     .coordinateSpace(.named(LandingGeometry.space))
@@ -195,50 +190,62 @@ struct EntryDetailView: View {
     private func article(_ entry: DiaryEntry) -> some View {
         let segments = entry.displaySegments
         let sealed = SealPlaces.todaySegment(in: segments, today: .today)
+        // 和编辑器同一张横格纸：一格多高跟着正文的字号走。
+        let page = RuledPage()
         return VStack(alignment: .leading, spacing: 0) {
-            // 第一段是今天写的、拍和写是同一天（不注明“写于”）：印盖在页头的日期上。
-            Text(DiaryDates.fullWithWeekday(entry.displayDate))
-                .font(.footnote.monospacedDigit()).fontDesign(.rounded)
-                .foregroundStyle(Color.meta)
-                .modifier(RidingSeal(seal: sealed == 0 && !Self.notesWrittenDay(segments[0], of: entry) ? todaySeal : nil))
-            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                VStack(alignment: .leading, spacing: 0) {
-                    if index == 0 {
-                        firstSegment(segment, of: entry, sealed: sealed == 0)
-                    } else {
-                        // 后来又贴了一张：段前一小排齿孔，和月份之间撕开的那排是同一种。
-                        PerforationLines(columns: 1, rows: 2)
-                            .frame(width: 64, height: 4)
-                            .padding(.top, 26)
-                            .padding(.bottom, 12)
-                        VStack(alignment: .leading, spacing: 10) {
-                            if let day = segment.date {
-                                let gap = DiaryDates.gap(from: segments[index - 1].date, to: day)
-                                SegmentDateLine(primary: gap.relative, secondary: gap.date)
-                                    .modifier(RidingSeal(seal: index == sealed ? todaySeal : nil))
-                            } else {
-                                SegmentDateLine(primary: String(localized: "未注明日期", bundle: .app, locale: .app))
+            address(entry)
+            RuledStack(pitch: page.pitch) {
+                // 第一段是今天写的、拍和写是同一天（不注明“写于”）：印盖在页头的日期上。
+                Text(DiaryDates.fullWithWeekday(entry.displayDate))
+                    .font(.footnote.monospacedDigit()).fontDesign(.rounded)
+                    .foregroundStyle(Color.meta)
+                    .modifier(RidingSeal(seal: sealed == 0 && !Self.notesWrittenDay(segments[0], of: entry) ? todaySeal : nil))
+                    .onRules(page)
+                ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
+                    RuledStack(pitch: page.pitch) {
+                        if index == 0 {
+                            firstSegment(segment, of: entry, sealed: sealed == 0, page: page)
+                        } else {
+                            // 后来又贴了一张：这一格不画线，换成一小排齿孔（编辑器里隔开新旧的也是它）。
+                            PerforationLines(columns: 1, rows: 2)
+                                .frame(width: 64, height: 4)
+                                .onRule(page)
+                            Group {
+                                if let day = segment.date {
+                                    let gap = DiaryDates.gap(from: segments[index - 1].date, to: day)
+                                    SegmentDateLine(primary: gap.relative, secondary: gap.date)
+                                        .modifier(RidingSeal(seal: index == sealed ? todaySeal : nil))
+                                } else {
+                                    SegmentDateLine(primary: String(localized: "未注明日期", bundle: .app, locale: .app))
+                                }
                             }
-                            DiaryText(text: segment.text, size: 18.5)
-                                .lineSpacing(11)
-                                .inkIn(index == freshSegment ? inkProgress : 1, lineHeight: 18.5 * 1.4 + 11)
+                            .onRules(page)
+                            DiaryText(text: segment.text, size: RuledPage.size)
+                                .onRules(page)
+                                .inkIn(index == freshSegment ? inkProgress : 1, lineHeight: page.pitch)
                         }
                     }
+                    // 印对旁白隐藏，不多一个要滑过的焦点；标识挂在今天写的这一段上（界面测试找 seal-today）。
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(index == sealed ? "seal-today" : "")
+                    .id(Self.segmentID(index))
+                    .modifier(TrackLastSegment(isLast: index == segments.count - 1, landing: landing))
                 }
-                // 印对旁白隐藏，不多一个要滑过的焦点；标识挂在今天写的这一段上（界面测试找 seal-today）。
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(index == sealed ? "seal-today" : "")
-                .id(Self.segmentID(index))
-                .modifier(TrackLastSegment(isLast: index == segments.count - 1, landing: landing))
+                // 横格比字多一行，和列表卡一样。
+                BlankRule(page: page)
             }
-            chips(entry)
+            tags(entry)
             suggestedTags(entry)
         }
         .textSelection(.enabled)
+        .padding(.horizontal, RuledPage.side)
+        .padding(.top, 16)
+        .padding(.bottom, 20)
+        .postcardPaper()
         .frame(maxWidth: Self.articleWidth, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, Metrics.reading)
-        .padding(.top, 20)
+        .padding(.horizontal, SpreadLayout.cardInset)
+        .onAppear { store.needsPostalCode(entry) }
     }
 
     /// 今天写的那一段落定了：一枚小印跟在这一段的日期行后面（见 RidingSeal）。
@@ -256,53 +263,58 @@ struct EntryDetailView: View {
     }
 
     /// 第一次写的：第一句稍大，余文接着读，不重复第一句。写的日子和拍的日子不同时，才注明写于哪天。
+    /// 每一样都是横格上的一块（放在 RuledStack 里）。
     @ViewBuilder
-    private func firstSegment(_ segment: DiarySegment, of entry: DiaryEntry, sealed: Bool) -> some View {
+    private func firstSegment(_ segment: DiarySegment, of entry: DiaryEntry, sealed: Bool, page: RuledPage) -> some View {
         let split = CaptionFormat.splitTitle(segment.text)
-        VStack(alignment: .leading, spacing: 0) {
-            if !split.title.isEmpty {
-                DiaryText(text: split.title, size: 24, bold: true)
-                    .lineSpacing(8)
-                    .padding(.top, 10)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            if !split.rest.isEmpty {
-                DiaryText(text: split.rest, size: 18.5)
-                    .lineSpacing(11)
-                    .padding(.top, 12)
-            }
-            if let written = segment.date, written != entry.day {
-                // 第一段是今天写的（拍的是以前的照片）：印盖在这一行上。
-                Text("写于 \(DiaryDates.full(written))")
-                    .font(.footnote.monospacedDigit()).fontDesign(.rounded)
-                    .foregroundStyle(Color.meta)
-                    .modifier(RidingSeal(seal: sealed ? todaySeal : nil))
-                    .padding(.top, 10)
-            }
+        if !split.title.isEmpty {
+            DiaryText(text: split.title, size: 22, bold: true)
+                .onRules(page)
+                .accessibilityAddTraits(.isHeader)
+        }
+        if !split.rest.isEmpty {
+            DiaryText(text: split.rest, size: RuledPage.size)
+                .onRules(page)
+        }
+        if let written = segment.date, written != entry.day {
+            // 第一段是今天写的（拍的是以前的照片）：印盖在这一行上。
+            Text("写于 \(DiaryDates.full(written))")
+                .font(.footnote.monospacedDigit()).fontDesign(.rounded)
+                .foregroundStyle(Color.meta)
+                .modifier(RidingSeal(seal: sealed ? todaySeal : nil))
+                .onRules(page)
         }
     }
 
-    /// 地点（纸面胶囊）和标签（荷札）。
+    /// 通信栏顶上那一排：邮编方格和地名，和列表卡上是同一样东西。点了看同一地点的其他日记（只有一篇时不跳转）。
     @ViewBuilder
-    private func chips(_ entry: DiaryEntry) -> some View {
-        if entry.placeName != nil || !entry.tags.isEmpty {
-            FlowLayout(spacing: 8) {
-                if let place = entry.placeName {
-                    // 点地点看同一地点的其他日记（只有一篇时不跳转）。
-                    Button { router.push(.place(place)) } label: {
-                        Chip(height: 34, fill: Color.paperCard, border: Color.rim) {
-                            Image("glyph.place").font(.footnote.weight(.semibold))
-                            Text(place)
-                        }
+    private func address(_ entry: DiaryEntry) -> some View {
+        if let place = entry.placeName {
+            let others = store.entries(at: place).count > 1
+            Button { router.push(.place(place)) } label: {
+                HStack(spacing: 10) {
+                    PostalBoxes(postal: entry.postalCode.map(PostalCode.init(stored:)), cell: CGSize(width: 15.4, height: 20))
+                    Text(verbatim: place)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.ink)
-                    }
-                    .buttonStyle(.press)
-                    .disabled(store.entries(at: place).count < 2)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Spoken.place(place))
-                    .accessibilityAddTraits(store.entries(at: place).count < 2 ? [] : .isButton)
+                        .foregroundStyle(Color.inkSecondary)
+                        .lineLimit(1)
                 }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.press)
+            .disabled(!others)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Spoken.place(place))
+            .accessibilityAddTraits(others ? .isButton : [])
+            .padding(.bottom, 6)
+        }
+    }
+
+    /// 标签（荷札）挂在卡底。
+    @ViewBuilder
+    private func tags(_ entry: DiaryEntry) -> some View {
+        if !entry.tags.isEmpty {
+            FlowLayout(spacing: 8) {
                 ForEach(entry.tags, id: \.self) { tag in
                     Button { router.push(.tag(tag)) } label: {
                         TagLabel(name: tag)
@@ -311,7 +323,7 @@ struct EntryDetailView: View {
                     .accessibilityLabel(Spoken.tag(tag))
                 }
             }
-            .padding(.top, 32)
+            .padding(.top, 14)
         }
     }
 
@@ -333,7 +345,7 @@ struct EntryDetailView: View {
                 }
             }
         }
-        .padding(.top, wanted && !suggested.isEmpty ? (entry.placeName == nil ? 32 : 8) : 0)
+        .padding(.top, wanted && !suggested.isEmpty ? 14 : 0)
         .animation(.drawer, value: suggested)
         .task(id: wanted ? entry.caption : "") {
             guard wanted else { suggested = []; return }

@@ -9,6 +9,29 @@ extension View {
     }
 }
 
+extension View {
+    /// 明信片的纸：白卡，下沿露一线厚度，一层轻投影。列表里的卡和详情页的背面是同一张。
+    func postcardPaper(pressed: Bool = false) -> some View { modifier(PostcardPaper(pressed: pressed)) }
+}
+
+private struct PostcardPaper: ViewModifier {
+    let pressed: Bool
+    @Paper private var stock
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let inks = stock(), dark = scheme == .dark
+        content.background {
+            ZStack {
+                if !pressed { RoundedRectangle(cornerRadius: 3).fill(inks.edge).offset(y: 1) }
+                RoundedRectangle(cornerRadius: 3).fill(inks.ticket(dark: dark))
+            }
+            .compositingGroup()
+            .cardShadow(dark: dark, pressed: pressed)
+        }
+    }
+}
+
 nonisolated enum CardLean {
     /// 由名字算出 -1…1 之间的一个数：同一个名字每次都一样，不同的名字略有不同。`hashValue` 每次启动都变，不能用。
     static func value(_ name: String, salt: UInt64 = 0) -> Double {

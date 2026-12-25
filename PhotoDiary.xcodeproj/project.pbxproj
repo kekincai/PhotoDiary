@@ -110,6 +110,7 @@
 		6542F2E9E60F6A2F1343837A /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 3EE1AD8FABD8169F825DEB5A /* AppShortcuts.xcstrings */; };
 		65BBBF9EC0364B03D738D416 /* EveningReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001121431C39839A5942B8AA /* EveningReminder.swift */; };
 		65D829089E073E15A8BBFED2 /* PostalCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11877F336AE082B63E70E28C /* PostalCode.swift */; };
+		677FDE319CD8F10DA4F81E10 /* PostcardBack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6784B13EC2BCB409FFAE4B1B /* PostcardBack.swift */; };
 		67C3C0F95B764C77E55340AD /* DiaryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 371C3D48B1FCCC39EB09C891 /* DiaryStore.swift */; };
 		68AD165295BC30CE693AE301 /* YearInReviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A1867858FDE02F45EE0AD2 /* YearInReviewTests.swift */; };
 		68ADCB834224F699A5DC2107 /* PhotoDiaryWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5F08A2D77FDDF9967FA2C141 /* PhotoDiaryWidgets.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -501,6 +502,7 @@
 		6498CDAC6A9083AA158933CF /* opening-phone-dark.mp4 */ = {isa = PBXFileReference; path = "opening-phone-dark.mp4"; sourceTree = "<group>"; };
 		64B6A85E563CE8518F5E7D90 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		65254EB544C8010FA3CE6C2B /* JournalPostcardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalPostcardsTests.swift; sourceTree = "<group>"; };
+		6784B13EC2BCB409FFAE4B1B /* PostcardBack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostcardBack.swift; sourceTree = "<group>"; };
 		6BF04470DD572332A3CAEFB9 /* DeepLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLink.swift; sourceTree = "<group>"; };
 		6C1493231200A9EFB52D7BED /* WatchPagesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPagesTests.swift; sourceTree = "<group>"; };
 		6D0F186A4CD31CF026EDDDBA /* PhotoDiaryWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDiaryWidgetsBundle.swift; sourceTree = "<group>"; };
@@ -1178,6 +1180,7 @@
 				BF14C73D9699083B59092EFC /* EntryDetailView.swift */,
 				072D002BAA651D6EF1F714CB /* PhotoViewer.swift */,
 				C0D54A2D654FE9300C976A91 /* Postcard.swift */,
+				6784B13EC2BCB409FFAE4B1B /* PostcardBack.swift */,
 				97EE9861ECCF4F7F44FF1651 /* ShareCard.swift */,
 			);
 			path = Detail;
@@ -1650,6 +1653,7 @@
 				3BFB7D30611FD822E5B08B25 /* Postage.swift in Sources */,
 				C76ACB105F63C6DD7E52BD71 /* PostalCode.swift in Sources */,
 				6083CC20B02D03A766B5D8B5 /* Postcard.swift in Sources */,
+				677FDE319CD8F10DA4F81E10 /* PostcardBack.swift in Sources */,
 				876BCB2201C8449A414E6E4E /* PullToClear.swift in Sources */,
 				632A189F8CF384030D3E0FBF /* PullToWrite.swift in Sources */,
 				02DEEF8633271AB406AAF395 /* QuickMenu.swift in Sources */,

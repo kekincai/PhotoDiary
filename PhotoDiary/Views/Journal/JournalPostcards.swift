@@ -341,14 +341,7 @@ struct ReplyCard<Photo: View>: View {
             }
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
-        .background {
-            ZStack {
-                if !pressed { RoundedRectangle(cornerRadius: 3).fill(inks.edge).offset(y: 1) }
-                RoundedRectangle(cornerRadius: 3).fill(inks.ticket(dark: dark))
-            }
-            .compositingGroup()
-            .cardShadow(dark: dark, pressed: pressed)
-        }
+        .postcardPaper(pressed: pressed)
     }
 
     /// 戳在纸上和在票上是两种墨：深色下纸是暗的，票还是白的。
