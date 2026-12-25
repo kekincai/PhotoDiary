@@ -303,7 +303,7 @@ struct EntryDetailView: View {
         }
     }
 
-    /// 地点（纸面底）和标签（主题色浅底）胶囊。
+    /// 地点（纸面胶囊）和标签（荷札）。
     @ViewBuilder
     private func chips(_ entry: DiaryEntry) -> some View {
         if entry.placeName != nil || !entry.tags.isEmpty {
@@ -326,13 +326,9 @@ struct EntryDetailView: View {
                 }
                 ForEach(entry.tags, id: \.self) { tag in
                     Button { router.push(.tag(tag)) } label: {
-                        Chip(height: 34, fill: brand.soft(), border: brand.opacity(0.22)) {
-                            Text("#\(tag)#")
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(brand)
+                        TagLabel(name: tag)
                     }
-                    .buttonStyle(.press)
+                    .buttonStyle(.tag)
                     .accessibilityLabel(Spoken.tag(tag))
                 }
             }
@@ -340,7 +336,7 @@ struct EntryDetailView: View {
         }
     }
 
-    /// 还没有标签时，模型按正文建议几个：浅底胶囊（待确认态），前面一枚 Apple Intelligence 标记。点一下写进说明。
+    /// 还没有标签时，模型按正文建议几个：同样的荷札，前面一枚 Apple Intelligence 标记。点一下写进说明。
     @ViewBuilder
     private func suggestedTags(_ entry: DiaryEntry) -> some View {
         let wanted = intelligence.isEnabled && entry.tags.isEmpty
@@ -350,13 +346,9 @@ struct EntryDetailView: View {
                     .frame(height: 34)
                 ForEach(suggested, id: \.self) { tag in
                     Button { accept(tag) } label: {
-                        Chip(height: 34, fill: brand.soft(), border: brand.opacity(0.25)) {
-                            Text("#\(tag)#")
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(brand)
+                        TagLabel(name: tag)
                     }
-                    .buttonStyle(.press)
+                    .buttonStyle(.tag)
                     .accessibilityLabel(Spoken.tag(tag))
                     .accessibilityHint(Text("加上这个标签"))
                 }

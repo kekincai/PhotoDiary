@@ -173,9 +173,9 @@ struct ExcerptText: View {
             .foregroundStyle(Color.meta)
             .lineLimit(2)
             if !excerpt.title.isEmpty {
-                ExcerptTitle(excerpt: excerpt, size: 22, relativeTo: .title2)
+                ExcerptTitle(entry: entry, excerpt: excerpt, size: 22, relativeTo: .title2)
                     .lineSpacing(6)
-                    .lineLimit(excerpt.isTagsOnly ? 1 : 2)
+                    .lineLimit(2)
                     .padding(.top, 8)
             }
             if !excerpt.rest.isEmpty {
@@ -252,9 +252,9 @@ struct EntryLine: View {
                 .foregroundStyle(Color.meta)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             if !excerpt.title.isEmpty {
-                ExcerptTitle(excerpt: excerpt, size: 17, relativeTo: .body)
+                ExcerptTitle(entry: entry, excerpt: excerpt, size: 17, relativeTo: .body)
                     .lineSpacing(5)
-                    .lineLimit(excerpt.isTagsOnly ? 1 : 2)
+                    .lineLimit(2)
             }
             if let later = excerpt.later {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -274,17 +274,23 @@ struct EntryLine: View {
     }
 }
 
-/// 第一句；只有标签时是那行标签（主题色，标签本来就是这么显示的）。
+/// 第一句；只有标签时是那几枚荷札。
 private struct ExcerptTitle: View {
+    let entry: DiaryEntry
     let excerpt: DiaryExcerpt
     let size: CGFloat
     let relativeTo: Font.TextStyle
-    @Environment(\.brand) private var brand
 
     var body: some View {
-        Text(excerpt.title)
-            .font(.diary(size, bold: !excerpt.isTagsOnly, relativeTo: relativeTo))
-            .foregroundStyle(excerpt.isTagsOnly ? brand : Color.ink)
+        if excerpt.isTagsOnly {
+            FlowLayout(spacing: 6) {
+                ForEach(entry.tags, id: \.self) { TagLabel(name: $0, size: size > 20 ? .medium : .small) }
+            }
+        } else {
+            Text(excerpt.title)
+                .font(.diary(size, bold: true, relativeTo: relativeTo))
+                .foregroundStyle(Color.ink)
+        }
     }
 }
 

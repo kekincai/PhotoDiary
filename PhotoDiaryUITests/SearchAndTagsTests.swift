@@ -79,7 +79,7 @@ final class SearchAndTagsTests: DiaryUITestCase {
         tap(app.buttons["标签"])
         let travel = button(containing: "标签“旅行”"), kyoto = button(containing: "标签“京都”")
         tap(travel, "旅行的封面")
-        XCTAssertTrue(app.staticTexts["#旅行#"].waitForExistence(timeout: 10), "没有进入标签详情")
+        XCTAssertTrue(app.navigationBars.staticTexts["旅行"].waitForExistence(timeout: 10), "没有进入标签详情")
         XCTAssertTrue(button(containing: "寺里的苔藓").waitForExistence(timeout: 5), "标签详情里没有日记")
         tap(app.buttons["BackButton"], "返回")
         XCTAssertTrue(app.buttons["选择"].waitForExistence(timeout: 10), "返回后不是标签页")

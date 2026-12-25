@@ -16,15 +16,14 @@ enum SharePaper {
     /// 相纸四周露出多少底。
     static let border: CGFloat = 14
 
-    /// 一行标签，主题色。
+    /// 一排标签，和 App 里一样的荷札。
     struct Tags: View {
         let tags: [String]
-        @Environment(\.brand) private var brand
 
         var body: some View {
-            Text(DiaryEntry.tagLine(tags))
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(brand)
+            FlowLayout(spacing: 8) {
+                ForEach(tags, id: \.self) { TagLabel(name: $0) }
+            }
         }
     }
 

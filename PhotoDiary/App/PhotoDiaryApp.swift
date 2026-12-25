@@ -117,6 +117,7 @@ struct PhotoDiaryApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     Log.app.debug("scenePhase → \(String(describing: phase), privacy: .public)")
                     if phase == .active {
+                        Opening.recordLaunch()
                         store.refreshAuthorization()
                         intelligence.refreshAvailability()
                         WatchBridge.shared.resume()

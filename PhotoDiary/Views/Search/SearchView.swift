@@ -182,13 +182,16 @@ struct SearchView: View {
         } else {
             if !store.tagCounts.isEmpty {
                 groupTitle(String(localized: "标签", bundle: .app, locale: .app)).padding(.top, 16)
-                FlowLayout(spacing: 8) {
+                // 每枚签左边自带 10 点线位，签与签之间看上去是 14。
+                FlowLayout(spacing: 4, lineSpacing: 8) {
                     ForEach(store.tagCounts, id: \.name) { tag in
-                        Button { tags = [tag.name]; focused = false } label: { tagChip(tag.name, count: tag.count) }
-                            .buttonStyle(.press)
+                        Button { tags = [tag.name]; focused = false } label: { TagLabel(name: tag.name, count: tag.count, size: .large) }
+                            .buttonStyle(.tag)
                     }
                 }
-                .padding(.horizontal, Metrics.page)
+                // 线垂在页边的留白里，纸的左沿和标题对齐。
+                .padding(.leading, Metrics.text - TagShape.lane(TagSize.large.height))
+                .padding(.trailing, Metrics.page)
             }
 
             let places = store.places
@@ -305,19 +308,6 @@ struct SearchView: View {
             .padding(.bottom, 14)
     }
 
-    private func tagChip(_ name: String, count: Int) -> some View {
-        Chip(fill: brand.soft(), border: brand.opacity(0.22)) {
-            Text(verbatim: "#\(name)#")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(brand)
-            Text("\(count)")
-                .font(.footnote.weight(.medium).monospacedDigit()).fontDesign(.rounded)
-                .foregroundStyle(brand.opacity(0.7))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(Spoken.tag(name))，\(count) 篇"))
-    }
-
     /// 地点卡片：封面是这个地点的代表照片，浏览时不换。
     private func placeCard(_ item: DiaryStore.PlaceGroup) -> some View {
         AssetImage(id: item.cover, pointSize: CGSize(width: 140, height: 172))
@@ -366,17 +356,19 @@ struct SearchView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Metrics.text)
             } else {
-                FlowLayout(spacing: 8) {
+                FlowLayout(spacing: 4, lineSpacing: 8) {
                     ForEach(matches, id: \.name) { tag in
                         Button {
                             if !tags.contains(tag.name) { tags.append(tag.name) }
                             query = ""
                             focused = false
-                        } label: { tagChip(tag.name, count: tag.count) }
-                            .buttonStyle(.press)
+                        } label: { TagLabel(name: tag.name, count: tag.count, size: .large) }
+                            .buttonStyle(.tag)
                     }
                 }
-                .padding(.horizontal, Metrics.page)
+                // 线垂在页边的留白里，纸的左沿和标题对齐。
+                .padding(.leading, Metrics.text - TagShape.lane(TagSize.large.height))
+                .padding(.trailing, Metrics.page)
             }
         }
         .padding(.top, 16)
@@ -446,13 +438,13 @@ struct SearchView: View {
         return out
     }
 
-    /// 已选的筛选条件：主题色实心胶囊，右边一个圆形 ✕ 去掉；日期点一下回到日历改。
+    /// 已选的筛选条件：主题色的荷札，撕线右边一个 ✕ 去掉；日期点一下回到日历改。
     /// 还没选日期时，末尾多一个日历按钮，直接加日期。
     private var filterBar: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(tags, id: \.self) { tag in
-                    FilterToken(label: "#\(tag)#", spoken: Spoken.tag(tag)) {
+                    FilterToken(label: tag, spoken: Spoken.tag(tag)) {
                         withAnimation(.snappy) { tags.removeAll { $0 == tag } }
                     }
                 }
@@ -468,22 +460,19 @@ struct SearchView: View {
                     }
                 } else {
                     Button { focused = false; showCustom = true } label: {
-                        Image("glyph.calendar.plus")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Color.ink)
-                            .frame(width: 46, height: 38)
-                            .background(Color.paperCard, in: .capsule)
-                            .overlay { Capsule().strokeBorder(Color.rim, lineWidth: 0.5) }
+                        // 一枚还没写的签：再挂一个日期。
+                        BlankSlip { Image("glyph.calendar.plus").font(.body.weight(.medium)) }
+                            .frame(minHeight: 44)
                     }
-                    .buttonStyle(.press)
+                    .buttonStyle(.tag)
                     .accessibilityLabel(Text(Range.custom.title))
                 }
-                // 模型理解出来的条件：浅色胶囊，前面一枚 Apple Intelligence 标记。点一下采纳成正式条件。
+                // 模型理解出来的条件：纸色的荷札，前面一枚 Apple Intelligence 标记。点一下采纳成正式条件。
                 if let intent = visibleIntent {
                     IntelligenceMark()
                         .padding(.leading, 4)
                     ForEach(intent.tags, id: \.self) { tag in
-                        IntentToken(label: "#\(tag)#", spoken: Spoken.tag(tag)) {
+                        IntentToken(label: tag, spoken: Spoken.tag(tag)) {
                             if !tags.contains(tag) { tags.append(tag) }
                         }
                     }
@@ -511,7 +500,8 @@ struct SearchView: View {
                         .frame(minHeight: 38)
                 }
             }
-            .padding(.vertical, 10)
+            // 每枚签的点按区都是 44 高。
+            .padding(.vertical, 7)
         }
         .contentMargins(.horizontal, Metrics.page, for: .scrollContent)
         .scrollIndicators(.hidden)
@@ -659,91 +649,85 @@ private struct ScrollToTop: UIViewRepresentable {
     final class Coordinator { var last: [String]? }
 }
 
-/// 一个已选的筛选条件。整颗胶囊是主题色（选中态），✕ 是独立的按钮，点得准，也一眼看得出能去掉。
-private struct FilterToken: View {
+/// 一个已选的筛选条件：一枚主题色的荷札，标签、地点、日期都是。撕线右边的 ✕ 是独立的按钮，点得准，也一眼看得出能去掉。
+struct FilterToken: View {
     let label: String
     /// 读给 VoiceOver 的（“标签“旅行””），不写就读 label。
     var spoken: String?
     var symbol: String?
     var edit: (() -> Void)?
     let remove: () -> Void
-    @Environment(\.brand) private var brand
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 挂上、撕下各走到几成。筛选条整条出现、整条消失时，里面的签没有自己的转场，所以自己走。
+    @State private var hung: Double = 0
+    @State private var torn: Double = 0
 
     var body: some View {
-        HStack(spacing: 0) {
+        TagSlip(selected: true) {
             if let edit {
-                Button(action: edit) { content }
+                Button(action: edit) { TokenFace(label: label, symbol: symbol) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(spoken ?? label)
                     .accessibilityHint(Text("选择日期"))
             } else {
-                content
+                TokenFace(label: label, symbol: symbol)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(spoken ?? label)
             }
-            Button(action: remove) {
+        } stub: {
+            Button(action: tear) {
                 Image("glyph.xmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(brand)
-                    .frame(width: 24, height: 24)
-                    .background(.white, in: .circle)
-                    .frame(width: 38, height: 38)
-                    .contentShape(.rect)
+                    .font(.footnote.weight(.bold))
+                    // 签只有 34 高：点按区往四周让出去，够 44。
+                    .contentShape(Rectangle().inset(by: -15))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("去掉“\(spoken ?? label)”"))
         }
-        .foregroundStyle(.white)
-        .background(brand, in: .capsule)
-        .padding(.trailing, 2)
+        .frame(minHeight: 44)
+        .modifier(TagAction(progress: hung) { [reduceMotion] in TagMotion.hang($0, still: reduceMotion) })
+        .modifier(TagAction(progress: torn) { [reduceMotion] in TagMotion.tear($0, still: reduceMotion) })
+        .onAppear { withAnimation(.linear(duration: TagMotion.hangTime)) { hung = 1 } }
     }
 
-    private var content: some View {
-        HStack(spacing: 5) {
-            if let symbol {
-                Image(symbol).font(.footnote.weight(.semibold))
-            }
-            Text(verbatim: label)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 2)
-        .frame(minHeight: 38)
-        .contentShape(.rect)
+    /// 先撕票根、签身掉下去，再真的去掉这个条件。连着点只算一次。
+    private func tear() {
+        guard torn == 0 else { return }
+        withAnimation(.linear(duration: TagMotion.tearTime)) { torn = 1 } completion: { remove() }
     }
 }
 
-/// 模型理解出来、还没采纳的条件：主题色浅底（待确认态），点一下变成正式的筛选条件。
-private struct IntentToken: View {
+/// 模型理解出来、还没采纳的条件：同一枚签，还是纸色，点一下变成正式的筛选条件。
+struct IntentToken: View {
     let label: String
     var spoken: String?
     var symbol: String?
     let accept: () -> Void
-    @Environment(\.brand) private var brand
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: accept) {
-            HStack(spacing: 5) {
-                if let symbol {
-                    Image(symbol).font(.footnote.weight(.semibold))
-                }
-                Text(verbatim: label)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(brand)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 38)
-            .background(brand.soft(), in: .capsule)
-            .overlay { Capsule().strokeBorder(brand.opacity(0.22), lineWidth: 0.5) }
-            .contentShape(.capsule)
+            TagSlip { TokenFace(label: label, symbol: symbol) }
+                .frame(minHeight: 44)
         }
-        .buttonStyle(.press)
+        .buttonStyle(.tag)
         .accessibilityLabel(spoken ?? label)
         .accessibilityHint(Text("加入筛选"))
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)))
+    }
+}
+
+/// 签上写的条件；地点、日期前面有小图标，标签没有（签本身就是标签的样子）。
+private struct TokenFace: View {
+    let label: String
+    let symbol: String?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(symbol).font(.footnote.weight(.semibold)) }
+            Text(verbatim: label)
+        }
+        .contentShape(Rectangle().inset(by: -8))
     }
 }
 

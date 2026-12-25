@@ -116,7 +116,7 @@ struct TagsView: View {
             Button {
                 if selected { selection.remove(tag.name) } else { selection.insert(tag.name) }
             } label: {
-                TagCover(name: tag.name, detail: detail)
+                TagCover(name: tag.name, detail: detail, selected: selected)
                     .overlay(alignment: .topTrailing) {
                         // 图标只有一层，两种颜色要自己垫：选中是主题色的圆，勾从底下的白里露出来；没选是白圈，圈里压一点暗。
                         Image(selected ? "glyph.check.circle.fill" : "glyph.circle")
@@ -194,7 +194,7 @@ struct TagsView: View {
     }
 }
 
-/// 标签封面：像一叠照片，最近一篇的照片压在一张衬纸上；下方衬线标签名和篇数。
+/// 标签封面：像一叠照片，最近一篇的照片压在一张衬纸上，下沿挂着写了标签名的荷札，孔里透出照片；再下面是篇数。
 struct TagCover: View {
     let name: String
     let detail: String
@@ -202,6 +202,8 @@ struct TagCover: View {
     var namespace: Namespace.ID? = nil
     /// 刚改完名：照片描一圈主题色。
     var flashing = false
+    /// 选择模式里选中的：荷札也涂上主题色。
+    var selected = false
     @Environment(DiaryStore.self) private var store
     @Environment(\.brand) private var brand
 
@@ -238,10 +240,12 @@ struct TagCover: View {
                     .zoomSource(Self.zoomID(name), in: namespace, cornerRadius: Metrics.Radius.card)
             }
             .padding(.top, 5)
-            .padding(.bottom, 6)
-            Text(title)
-                .font(.diary(16, bold: true, relativeTo: .subheadline))
-                .lineLimit(1)
+            TagLabel(name: name, size: .large, selected: selected, onPhoto: true)
+                .padding(.leading, 2)
+                .padding(.trailing, Metrics.Spacing.s)
+                // 孔和线都落在照片上，下沿伸出来一截。
+                .padding(.top, -32)
+                .padding(.bottom, 4)
             Text(detail)
                 .font(.footnote.monospacedDigit()).fontDesign(.rounded)
                 .foregroundStyle(Color.meta)
@@ -250,17 +254,6 @@ struct TagCover: View {
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(Spoken.tag(name))，\(detail)")
-    }
-
-    private var title: AttributedString { Self.title(name, brand: brand) }
-
-    /// 两个 # 用主题色，标签名用墨色。
-    static func title(_ name: String, brand: Color) -> AttributedString {
-        var mark = AttributedString("#")
-        mark.foregroundColor = brand
-        var text = AttributedString(name)
-        text.foregroundColor = Color.ink
-        return mark + text + mark
     }
 }
 
@@ -272,7 +265,6 @@ struct TagEntriesView: View {
     /// 正在返回上一页：先收起自己画的标题（见 LargeHeading）。
     @State private var leaving = false
     @Environment(DiaryStore.self) private var store
-    @Environment(\.brand) private var brand
     @Environment(\.zoomNamespace) private var namespace
 
     var body: some View {
@@ -286,10 +278,10 @@ struct TagEntriesView: View {
         .overlay {
             if entries.isEmpty { EmptyStamp(glyph: "tag", title: "这个标签下没有日记了") }
         }
-        .navigationTitle(Text(verbatim: "#\(tag)#"))
+        .navigationTitle(Text(verbatim: tag))
         .navigationSubtitle(Text("\(entries.count) 篇"))
         .toolbarTitleDisplayMode(.large)
-        .toolbar { LargeHeading(title: Text(TagCover.title(tag, brand: brand)), subtitle: Text("\(entries.count) 篇"), leaving: leaving) }
+        .toolbar { LargeHeading(tag: tag, subtitle: Text("\(entries.count) 篇"), leaving: leaving) }
         .background { PopObserver(leaving: $leaving) }
         .zoomDestination(zooms ? TagCover.zoomID(tag) : nil, in: namespace)
     }
@@ -346,21 +338,18 @@ struct EntryCardGrid: View {
     }
 }
 
-/// 展开时大标题下面的篇数，数字用圆体。`title` 是标签详情那种两种颜色的大标题：系统的只能一种颜色，所以自己画。
+/// 展开时大标题下面的篇数，数字用圆体。`tag` 是标签详情的大标题：名字前一枚主题色的荷札，系统的标题放不了图标，所以自己画。
 /// 往上滚收起后仍是系统的行内标题（`navigationTitle`、`navigationSubtitle` 照写）。
 private struct LargeHeading: ToolbarContent {
-    var title: Text? = nil
+    var tag: String? = nil
     let subtitle: Text
     /// 返回上一页时，系统会把自己画的标题留在上一页的导航栏里，跟那页的标题叠字半秒：一开始返回就让它先走。
     var leaving = false
 
     var body: some ToolbarContent {
-        if let title {
+        if let tag {
             ToolbarItem(placement: .largeTitle) {
-                title
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(Color.ink)
-                    .lineLimit(1)
+                TagHeading(tag: tag)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // 自己画的标题系统按字高排，会顶到返回按钮：上面补上系统大标题的那段留白。
                     .padding(.top, 16)
@@ -374,6 +363,25 @@ private struct LargeHeading: ToolbarContent {
                 .foregroundStyle(Color.meta)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// 主题色的小荷札和墨色的名字。
+private struct TagHeading: View {
+    let tag: String
+    @Environment(\.brand) private var brand
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image.bridged("tag", beside: .largeTitle)
+                .renderingMode(.template)
+                .foregroundStyle(brand)
+                .accessibilityHidden(true)
+            Text(verbatim: tag)
+                .foregroundStyle(Color.ink)
+        }
+        .font(.largeTitle.bold())
+        .lineLimit(1)
     }
 }
 

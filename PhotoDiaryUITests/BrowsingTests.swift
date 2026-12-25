@@ -87,7 +87,7 @@ final class BrowsingTests: DiaryUITestCase {
         openEntry("寺里的苔藓")
         XCTAssertTrue(app.buttons["标签“京都”"].exists, "详情页没有京都标签")
         tap(button(containing: "标签“旅行”"), "详情页的旅行标签")
-        XCTAssertTrue(app.navigationBars.staticTexts["#旅行#"].waitForExistence(timeout: 10), "没有进入标签页")
+        XCTAssertTrue(app.navigationBars.staticTexts["旅行"].waitForExistence(timeout: 10), "没有进入标签页")
     }
 
     /// 地点胶囊：照片带位置，地名由反向地理编码得到（要联网；最新的一篇最先查到）。只认地点胶囊，不认同名的标签。

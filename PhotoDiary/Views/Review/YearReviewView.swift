@@ -379,15 +379,13 @@ private struct RankedCard: View {
                     .accessibilityAddTraits(.isHeader)
                 ForEach(items, id: \.name) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if !isTag {
-                            Image("glyph.place")
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                                .accessibilityHidden(true)
-                        }
-                        Text(verbatim: isTag ? "#\(item.name)#" : item.name)
+                        Image(isTag ? "glyph.tag" : "glyph.place")
                             .font(.headline)
-                            // 底色跟着照片走，主题色压在上面常常看不清（湖蓝压在紫上）：这里的字一律白，标签靠 # 认。
+                            .foregroundStyle(.white)
+                            .accessibilityHidden(true)
+                        Text(verbatim: item.name)
+                            .font(.headline)
+                            // 底色跟着照片走，主题色压在上面常常看不清（湖蓝压在紫上）：这里的字一律白，标签靠前面的荷札认。
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Spacer(minLength: 12)

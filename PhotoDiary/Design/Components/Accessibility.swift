@@ -92,6 +92,12 @@ extension Image {
         let image = UIImage(named: glyph.hasPrefix("glyph.") ? glyph : "glyph.\(glyph)") ?? UIImage()
         return Image(uiImage: large ? image.withConfiguration(UIImage.SymbolConfiguration(textStyle: .body, scale: .large)) : image)
     }
+
+    /// 导航栏里和字排在一起的：跟那个字号一样大。
+    static func bridged(_ glyph: String, beside style: UIFont.TextStyle) -> Image {
+        let image = UIImage(named: "glyph.\(glyph)") ?? UIImage()
+        return Image(uiImage: image.withConfiguration(UIImage.SymbolConfiguration(textStyle: style, scale: .medium)))
+    }
 }
 
 /// 只有图标的按钮面：工具栏里直接放图，名字交给旁白。

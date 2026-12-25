@@ -4,9 +4,12 @@ import Photos
 struct RootView: View {
     @Environment(DiaryStore.self) private var store
     /// 只在冷启动时出现一次；切换语言重建界面时不再出现。
-    @State private var splash = !LaunchSplash.finished
+    @State private var splash = !LaunchSplash.finished && !Opening.finished
+    /// 首次安装、大版本变了之后的第一次启动：开屏换成开场片子；放不了再换回来。
+    @State private var opening = Opening.isDueNow
     /// 开屏整屏盖着的时候底下不挂界面，印按下去那一拍才挂。
-    @State private var covered = !LaunchSplash.finished && LaunchSplash.coversAtStart
+    @State private var covered = !LaunchSplash.finished && !Opening.finished
+        && (Opening.isDueNow || LaunchSplash.coversAtStart)
     /// 权限页在台上：授权通过了也先留着它，等画里的太阳升完再换。
     @State private var asking = false
     /// 授权通过、进主界面的次数，配触感用。
@@ -35,8 +38,18 @@ struct RootView: View {
                 .animation(.move, value: showsMain)
             }
             if splash {
-                LaunchSplash(ready: store.hasLoaded || !store.canRead, onUncover: { covered = false }) {
-                    splash = false
+                let ready = store.hasLoaded || !store.canRead
+                if opening {
+                    OpeningFilm(ready: ready, onUncover: { covered = false }, onUnavailable: {
+                        opening = false
+                        covered = LaunchSplash.coversAtStart
+                    }) {
+                        splash = false
+                    }
+                } else {
+                    LaunchSplash(ready: ready, onUncover: { covered = false }) {
+                        splash = false
+                    }
                 }
             }
         }

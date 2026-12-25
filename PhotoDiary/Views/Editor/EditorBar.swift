@@ -13,6 +13,11 @@ struct EditorBar: View {
     let onTag: (String) -> Void
     let onDismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 刚点的那枚签：它是被取走的，弹一下再不见；别的只是淡掉。
+    @State private var taken = Taken()
+
+    /// 点的那一下签就被拿掉了，来不及刷新画面，所以记在外面、播动画时现查。
+    private final class Taken { var tag: String? }
 
     static let height: CGFloat = 48
 
@@ -66,50 +71,42 @@ struct EditorBar: View {
                         .padding(.leading, 2)
                 }
                 ForEach(tags, id: \.self) { tag in
-                    Button { onTag(tag) } label: { TagSlip(tag: tag) }
-                        .buttonStyle(.press)
-                        .accessibilityLabel(Spoken.tag(tag))
-                        .accessibilityHint(typing ? Text("补全标签") : Text("加上这个标签"))
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)))
+                    Button { take(tag) } label: {
+                        // 签高 34，上下各让出 5 点，点按区够 44。
+                        TagLabel(name: tag).padding(.vertical, 5)
+                    }
+                    .buttonStyle(.tag)
+                    .accessibilityLabel(Spoken.tag(tag))
+                    .accessibilityHint(typing ? Text("补全标签") : Text("加上这个标签"))
+                    .transition(.asymmetric(insertion: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)), removal: removal(tag)))
                 }
+                // 最后一枚取走时这一排不塌：塌了，正在弹起来的签会跟着往下掉。
+                Color.clear.frame(width: 0, height: 44).accessibilityHidden(true)
             }
             .padding(.horizontal, 2)
         }
         .scrollIndicators(.hidden)
+        // 弹起来的签可以高出这一条，左右照旧裁在两个按钮之间。
+        .scrollClipDisabled()
+        .mask { Rectangle().padding(.vertical, -40) }
         .frame(maxWidth: .infinity)
         // 容器自己有名字、里面的每个标签照常能选到（直接给滚动视图加 label 会盖掉每个标签的名字）。
         .accessibilityElement(children: .contain)
         .accessibilityLabel(typing ? Text("用过的标签") : Text("建议的标签"))
     }
-}
 
-/// 一枚荷札：左端削去两角、打一个小孔的纸签，写着标签的名字。
-struct TagSlip: View {
-    let tag: String
-    @Environment(\.brand) private var brand
-
-    var body: some View {
-        Text(verbatim: "#\(tag)#")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(brand)
-            .lineLimit(1)
-            .padding(.leading, 20)
-            .padding(.trailing, 10)
-            .frame(minHeight: 30)
-            .background(Color.paperCard, in: SlipShape())
-            .overlay { SlipShape().stroke(Color.ink.opacity(0.45), lineWidth: 0.6) }
-            .padding(.vertical, 7)
-            .contentShape(.rect)
+    private func take(_ tag: String) {
+        taken.tag = tag
+        onTag(tag)
+        Task {
+            try? await Task.sleep(for: .seconds(TagMotion.takeTime * 2))
+            if taken.tag == tag { taken.tag = nil }
+        }
     }
-}
 
-struct SlipShape: Shape {
-    nonisolated func path(in rect: CGRect) -> Path {
-        let cut = min(8, rect.height * 0.26), hole: CGFloat = 2.2
-        var slip = Path()
-        slip.addLines([CGPoint(x: rect.minX + cut, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY),
-                       CGPoint(x: rect.minX + cut, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY - cut), CGPoint(x: rect.minX, y: rect.minY + cut)])
-        slip.closeSubpath()
-        return slip.subtracting(Path(ellipseIn: CGRect(x: rect.minX + 11 - hole, y: rect.midY - hole, width: hole * 2, height: hole * 2)))
+    private func removal(_ tag: String) -> AnyTransition {
+        let pose = { [taken, reduceMotion] (t: Double) in TagMotion.take(t, still: reduceMotion || taken.tag != tag) }
+        return .modifier(active: TagAction(progress: 1, pose: pose), identity: TagAction(progress: 0, pose: pose))
+            .animation(.linear(duration: TagMotion.takeTime))
     }
 }

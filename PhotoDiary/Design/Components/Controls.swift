@@ -125,7 +125,7 @@ struct SectionTitle: View {
     }
 }
 
-/// 胶囊：亚麻底（地点、时间）或主题色浅底（标签），外加一圈 0.5pt 细边；`border` 传 nil 去掉。
+/// 胶囊：亚麻底（地点、时间），外加一圈 0.5pt 细边；`border` 传 nil 去掉。
 struct Chip<Content: View>: View {
     var height: CGFloat = 36
     var fill: Color = .tile
@@ -145,9 +145,11 @@ struct Chip<Content: View>: View {
     }
 }
 
-/// 自动换行排列的标签。
+/// 自动换行排列的标签。一枚就比整行还宽的，压到一行宽，名字在末尾截断。
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// 行与行之间；不写就和左右一样。
+    var lineSpacing: CGFloat? = nil
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
@@ -160,11 +162,18 @@ struct FlowLayout: Layout {
         for row in rows {
             var x = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: bounds.minY + row.y), proposal: ProposedViewSize(size))
+                let size = Self.size(of: subviews[index], in: bounds.width)
+                // 放得下的按它自己的大小摆：拿量出来的宽度再去提议，差一点点舍入字就被截断。
+                let fits = subviews[index].sizeThatFits(.unspecified).width <= bounds.width
+                subviews[index].place(at: CGPoint(x: x, y: bounds.minY + row.y), proposal: fits ? .unspecified : ProposedViewSize(size))
                 x += size.width + spacing
             }
         }
+    }
+
+    private static func size(of view: LayoutSubview, in width: CGFloat) -> CGSize {
+        let size = view.sizeThatFits(.unspecified)
+        return size.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
     }
 
     private struct Row { var indices: [Int] = []; var y: CGFloat = 0; var width: CGFloat = 0; var height: CGFloat = 0 }
@@ -172,10 +181,10 @@ struct FlowLayout: Layout {
     private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
         var rows: [Row] = [Row()]
         for (i, view) in subviews.enumerated() {
-            let size = view.sizeThatFits(.unspecified)
+            let size = Self.size(of: view, in: width)
             if rows[rows.count - 1].width + size.width > width, !rows[rows.count - 1].indices.isEmpty {
                 let last = rows[rows.count - 1]
-                rows.append(Row(y: last.y + last.height + spacing))
+                rows.append(Row(y: last.y + last.height + (lineSpacing ?? spacing)))
             }
             rows[rows.count - 1].indices.append(i)
             rows[rows.count - 1].width += size.width + spacing

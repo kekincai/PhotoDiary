@@ -5,7 +5,6 @@ import SwiftUI
 struct EntryCard: View {
     let entry: DiaryEntry
     var namespace: Namespace.ID?
-    @Environment(\.brand) private var brand
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -96,14 +95,10 @@ struct EntryCard: View {
             if !entry.tags.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(entry.tags, id: \.self) { tag in
-                        Text(verbatim: "#\(tag)#")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(brand)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(brand.soft(), in: .capsule)
+                        TagLabel(name: tag, size: .small)
                     }
                 }
+                .padding(.top, 2)
             }
         }
         .multilineTextAlignment(.leading)
@@ -181,7 +176,7 @@ struct EntryRow: View {
                         .multilineTextAlignment(.leading)
                 }
                 if let line = metaText {
-                    Text(line)
+                    line
                         .font(.caption.weight(.medium))
                         .foregroundStyle(Color.meta)
                         .lineLimit(1)
@@ -202,13 +197,12 @@ struct EntryRow: View {
         .accessibilityLabel(side == .time ? Spoken.sentences([DiaryDates.time(of: entry) ?? "", entry.spokenSummary]) : entry.spokenSummary)
     }
 
-    /// 标签在列表里和地点一样用灰色，主题色留给正文和编辑器。
-    private var metaText: String? {
-        let place = entry.placeName
-        let tags = entry.tagLine
-        guard place != nil || !tags.isEmpty else { return nil }
+    /// 标签在列表里和地点一样用灰色，主题色留给卡片和正文；一行小字里挂不下一张签，名字前放一枚小荷札。
+    private var metaText: Text? {
+        let tags = entry.tags.map { Text("\(Image("glyph.tag"))\u{2009}\(Text(verbatim: $0))") }
         // 地点和标签之间用空隙分开，不用“·”拼接。
-        return place.map { tags.isEmpty ? $0 : $0 + "\u{2003}" + tags } ?? tags
+        let parts = (entry.placeName.map { [Text(verbatim: $0)] } ?? []) + tags
+        return parts.dropFirst().reduce(parts.first) { line, part in line.map { Text("\($0)\u{2003}\(part)") } }
     }
 
     private var thumbnail: some View {

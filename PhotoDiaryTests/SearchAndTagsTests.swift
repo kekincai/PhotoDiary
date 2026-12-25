@@ -145,15 +145,15 @@ struct SearchAndTagsTests {
 
     // MARK: 标签
 
-    /// 标签详情的大标题：两个 # 是主题色，名字是藏青。
-    @Test func tagTitleHashesAreBrand() async throws {
+    /// 标签详情的大标题：名字前一枚主题色的荷札，名字是藏青。
+    @Test func tagTitleSlipIsBrand() async throws {
         let store = await filledStore()
         // 没有日记的标签：页面上半截只有标题。
         let host = try await Host(page(NavigationStack { TagEntriesView(tag: "没有") }, store: store))
         defer { host.close() }
         let top = CGRect(x: 0, y: 0, width: host.window.bounds.width * 0.6, height: 180)
         let shot = host.shot()
-        #expect(shot.pixels(in: top) { r, g, b in abs(r - 47) < 14 && abs(g - 102) < 14 && abs(b - 144) < 14 }.count > 300, "# 不是主题色")
+        #expect(shot.pixels(in: top) { r, g, b in abs(r - 47) < 14 && abs(g - 102) < 14 && abs(b - 144) < 14 }.count > 300, "名字前没有主题色的荷札")
         let ink = shot.pixels(in: top) { r, g, b in abs(r - 20) < 14 && abs(g - 36) < 14 && abs(b - 58) < 14 }
         #expect(ink.count > 300, "名字不是藏青")
     }
@@ -202,25 +202,25 @@ struct SearchAndTagsTests {
         defer { host.close() }
         path.routes = [.tag("旅行")]
         try await Task.sleep(for: .milliseconds(1200))
-        // 标题那一条：标签页的标题里没有主题色，出现了就是详情的 #。
-        func hashes(_ shot: Shot) -> CGRect? {
+        // 标题那一条：标签页的标题里没有主题色，出现了就是详情的荷札。
+        func slips(_ shot: Shot) -> CGRect? {
             shot.bounds(in: CGRect(x: 0, y: 0, width: host.window.safeAreaLayoutGuide.layoutFrame.maxX - 60, height: titleBottom)) { r, g, b in
                 abs(r - 47) < 14 && abs(g - 102) < 14 && abs(b - 144) < 14
             }
         }
         var titleBottom: CGFloat = 160
-        let title = try #require(hashes(host.shot()), "详情的标题没有主题色的 #")
+        let title = try #require(slips(host.shot()), "详情的标题没有主题色的荷札")
         titleBottom = title.maxY + 4
         path.routes = []
         try await Task.sleep(for: .milliseconds(300))
         for _ in 0..<5 {
-            #expect(hashes(host.shot(settled: false)) == nil, "返回途中 # 还留在标题上")
+            #expect(slips(host.shot(settled: false)) == nil, "返回途中荷札还留在标题上")
             try await Task.sleep(for: .milliseconds(40))
         }
         // 再进去还在。
         path.routes = [.tag("旅行")]
         try await Task.sleep(for: .milliseconds(1200))
-        #expect(hashes(host.shot()) != nil, "再进去标题没有回来")
+        #expect(slips(host.shot()) != nil, "再进去标题没有回来")
     }
 }
 
