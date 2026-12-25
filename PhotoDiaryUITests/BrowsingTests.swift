@@ -87,7 +87,7 @@ final class BrowsingTests: DiaryUITestCase {
         openEntry("寺里的苔藓")
         XCTAssertTrue(app.buttons["标签“京都”"].exists, "详情页没有京都标签")
         tap(button(containing: "标签“旅行”"), "详情页的旅行标签")
-        XCTAssertTrue(app.navigationBars.staticTexts["旅行"].waitForExistence(timeout: 10), "没有进入标签页")
+        XCTAssertTrue(app.staticTexts["旅行"].waitForExistence(timeout: 10), "没有进入标签页")
     }
 
     /// 地点胶囊：照片带位置，地名由反向地理编码得到（要联网；最新的一篇最先查到）。只认地点胶囊，不认同名的标签。
@@ -143,8 +143,7 @@ final class BrowsingTests: DiaryUITestCase {
     }
 
     @MainActor func testRenameTagAndRenameBack() {
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["标签"])
+        openTags()
         let coffee = button(containing: "标签“咖啡”")
         XCTAssertTrue(coffee.waitForExistence(timeout: 10), "标签页里没有咖啡")
 
@@ -157,18 +156,23 @@ final class BrowsingTests: DiaryUITestCase {
     }
 
     @MainActor private func rename(_ tag: XCUIElement, to name: String) {
-        // 模拟器在转场后常吞掉手势：长按没出菜单时补一次。
-        tag.press(forDuration: 1.2)
-        if !app.buttons["改名"].waitForExistence(timeout: 3) { tag.press(forDuration: 1.2) }
-        tap(app.buttons["改名"], "长按菜单里的改名")
-        let field = note.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        // 光标已经在框里：用清除键清空，键盘留着，直接打新名字；回车等于“确定”。
-        tap(note.buttons["清除"], "改名框的清除键")
-        XCTAssertTrue(note.buttons["清除"].waitForNonExistence(timeout: 5), "清空后清除键还在")
-        field.typeText(name + "\n")
+        enterNewName(name, for: tag)
         XCTAssertTrue(note.waitForNonExistence(timeout: 5), "回车以后改名的便笺没有收起")
         allowPhotoChangeIfAsked()
+        assertAlive()
+    }
+
+    /// 新名字里夹着 #：不动照片，一张“没有完成”的便笺说明为什么；点“好”收起，标签还是原来的名字。
+    @MainActor func testRenameTagToAnInvalidNameIsRefused() {
+        openTags()
+        let coffee = button(containing: "标签“咖啡”")
+        XCTAssertTrue(coffee.waitForExistence(timeout: 10), "标签页里没有咖啡")
+        enterNewName("咖#啡", for: coffee)
+        XCTAssertTrue(app.staticTexts["没有完成"].waitForExistence(timeout: 5), "名字不合规没有提示")
+        XCTAssertTrue(text(containing: "不能包含 #").exists, "便笺上没有说为什么")
+        tap(app.buttons["好"], "便笺上的“好”")
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "点“好”便笺没有收起")
+        XCTAssertTrue(button(containing: "标签“咖啡”，").exists, "名字不合规，标签却变了")
         assertAlive()
     }
 
@@ -237,10 +241,8 @@ final class BrowsingTests: DiaryUITestCase {
     /// 返回按钮换成了自己画的，系统的返回手势还在：从左边沿往右滑回到上一页；点按钮也一样。
     @MainActor func testSwipeFromEdgeStillGoesBack() {
         for swipes in [true, false] {
-            tap(button(containing: "更多选项"))
-            tap(app.buttons["标签"])
+            openTags()
             let back = app.buttons["BackButton"]
-            XCTAssertTrue(back.waitForExistence(timeout: 10), "没有进标签页")
             XCTAssertFalse(tab("回顾").exists, "子页面上标签栏还在")
             Thread.sleep(forTimeInterval: 1)
             if swipes {
@@ -250,7 +252,7 @@ final class BrowsingTests: DiaryUITestCase {
                 back.tap()
             }
             XCTAssertTrue(back.waitForNonExistence(timeout: 5), swipes ? "从左边沿滑不回去" : "点返回没有回去")
-            XCTAssertTrue(tab("回顾").waitForExistence(timeout: 5), "回到日记后标签栏没有回来")
+            XCTAssertTrue(tab("回顾").waitForExistence(timeout: 5), "回到回顾页后标签栏没有回来")
         }
     }
 
@@ -329,19 +331,22 @@ final class BrowsingTests: DiaryUITestCase {
         XCTAssertTrue(tab("日记").waitForExistence(timeout: 5))
     }
 
-    /// 地图：标注跑出屏幕才有“显示全部地点”，点了回到刚打开时的范围，按钮跟着消失。
-    @MainActor func testMapHomeButtonBringsBackAllPlaces() {
+    /// 地图：左上角的图名票写着几处、几篇。把地图拖开、票跑出屏幕以后点它，回到刚打开时的范围，今天那枚票又点得到。
+    @MainActor func testMapTitleTicketBringsBackAllPlaces() {
         switchJournal(to: "地图")
-        XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 15), "地图上没有今天的日记")
-        let home = app.buttons["显示全部地点"]
-        XCTAssertTrue(home.waitForNonExistence(timeout: 5), "标注都在，不该有这个按钮")
-        for _ in 0..<4 where !home.exists {
+        let pin = button(containing: "银杏开始黄了")
+        XCTAssertTrue(pin.waitForExistence(timeout: 15), "地图上没有今天的日记")
+        let ticket = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "\\d+ 处 · \\d+ 篇")).firstMatch
+        XCTAssertTrue(ticket.waitForExistence(timeout: 5), "左上角没有图名票")
+        for _ in 0..<4 where pin.exists && pin.isHittable {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.45)))
-            _ = home.waitForExistence(timeout: 3)
+            Thread.sleep(forTimeInterval: 1)
         }
-        tap(home, "拖开以后没有“显示全部地点”")
-        XCTAssertTrue(home.waitForNonExistence(timeout: 10), "没有回到全部标注")
-        XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 5))
+        XCTAssertFalse(pin.exists && pin.isHittable, "拖了四次，今天的票还在屏幕上")
+        tap(ticket, "图名票")
+        let deadline = Date.now.addingTimeInterval(10)
+        while Date.now < deadline, !(pin.exists && pin.isHittable) { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertTrue(pin.exists && pin.isHittable, "点了图名票没有回到全部地点")
         switchJournal(to: "列表")
     }
 }

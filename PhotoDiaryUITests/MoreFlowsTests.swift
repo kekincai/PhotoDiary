@@ -12,8 +12,7 @@ final class MoreFlowsTests: DiaryUITestCase {
         saveEditor()
 
         goToJournalRoot()
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["标签"])
+        openTags()
         tap(app.buttons["选择"], "标签页的选择")
         tap(button(containing: "标签“\(a)”"), "要合并的第一个标签")
         tap(button(containing: "标签“\(b)”"), "要合并的第二个标签")
@@ -36,7 +35,7 @@ final class MoreFlowsTests: DiaryUITestCase {
         clearDiary(containing: mark)
     }
 
-    /// 搜索页点“最近 30 天”：只剩这段时间里的日记；去掉条件后回到浏览。再用日历只选今天。
+    /// 搜索页点“最近 30 天”：只剩这段时间里的日记；去掉条件后回到浏览。再在定期券上填日期：挂历里两格都填今天，检索出来只有今天的。
     @MainActor func testSearchByTimeCardAndDateRange() {
         openTab("搜索")
         let month = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "最近 30 天")).firstMatch
@@ -48,14 +47,19 @@ final class MoreFlowsTests: DiaryUITestCase {
         tap(app.buttons["去掉“最近 30 天”"], "去掉时间条件")
         XCTAssertTrue(month.waitForExistence(timeout: 5), "去掉条件后没有回到浏览")
 
-        let custom = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "选择日期")).firstMatch
-        scrollTo(custom)
-        tap(custom, "时间卡片：选择日期")
+        let start = app.buttons["开始日期"]
+        scrollTo(start)
+        tap(start, "定期券上的开始日期")
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "今天，")).firstMatch
-        tap(today, timeout: 10, "日历里的今天")
-        tap(app.buttons["完成"], "选日期的完成")
+        // 开头填好自动接着填结尾：同一天点两下，两格都是今天。
+        tap(today, timeout: 10, "挂历里的今天（开头）")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND isSelected == true", "结束日期")).firstMatch.waitForExistence(timeout: 5), "填了开头没有接着填结尾")
+        tap(today, "挂历里的今天（结尾）")
+        tap(topmost("检索"), "挂历上的检索")
         XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 10), "只选今天时没有今天的日记")
         XCTAssertFalse(button(containing: "寺里的苔藓").exists, "只选今天时混进了别的日子")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "去掉“")).firstMatch, "去掉日期条件")
+        XCTAssertTrue(month.waitForExistence(timeout: 5), "去掉日期条件后没有回到浏览")
         leaveSearch()
     }
 
@@ -85,13 +89,15 @@ final class MoreFlowsTests: DiaryUITestCase {
     /// 收起后菜单不留东西挡着：再点一下照样进详情；在卡片上划动只是滚动，不出菜单。
     @MainActor func testMenusCloseWithoutTouchingWhatIsBelow() {
         goToJournalRoot()
-        let more = button(containing: "更多选项")
-        tap(more)
-        XCTAssertTrue(app.buttons["设置"].waitForExistence(timeout: 5), "“更多”没有出菜单")
-        XCTAssertTrue(app.buttons["标签"].exists)
+        // 详情页右上角的“更多”：点空白收起，不落到底下的照片上（不会打开大图），人还在详情页。
+        openEntry("银杏开始黄了")
+        tap(button(containing: "更多选项"))
+        XCTAssertTrue(app.buttons["删除照片…"].waitForExistence(timeout: 5), "“更多”没有出菜单")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)).tap()
-        XCTAssertTrue(app.buttons["设置"].waitForNonExistence(timeout: 5), "点空白菜单没有收起")
-        XCTAssertFalse(app.buttons["追加感想"].waitForExistence(timeout: 1), "点空白落到了底下的日记上")
+        XCTAssertTrue(app.buttons["删除照片…"].waitForNonExistence(timeout: 5), "点空白菜单没有收起")
+        XCTAssertFalse(app.buttons["关闭"].waitForExistence(timeout: 1), "点空白落到了底下的照片上")
+        XCTAssertTrue(app.buttons["追加感想"].exists, "点空白以后不在详情页了")
+        goToJournalRoot()
 
         let card = button(containing: "银杏开始黄了")
         XCTAssertTrue(card.waitForExistence(timeout: 10))
@@ -101,7 +107,7 @@ final class MoreFlowsTests: DiaryUITestCase {
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.4))
         edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: 200)))
         XCTAssertTrue(app.buttons["拷贝文字"].waitForNonExistence(timeout: 5), "往下滑菜单没有收起")
-        XCTAssertTrue(more.exists && card.exists, "长按松手点进了那一篇")
+        XCTAssertTrue(card.exists, "长按松手点进了那一篇")
         XCTAssertFalse(app.buttons["追加感想"].exists, "长按松手点进了那一篇")
 
         card.swipeUp()
@@ -120,11 +126,11 @@ final class MoreFlowsTests: DiaryUITestCase {
             let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "银杏开始黄了")).firstMatch
             XCTAssertTrue(entry.waitForExistence(timeout: 15), "\(mode)视图里没有今天的日记")
             let detail = app.buttons["追加感想"]
-            // 地图上点到并在一起的点只是放大，等地图停下再点一次。
-            for _ in 0..<5 where !detail.exists {
+            // 地图上第一下只是把票抬起来，并在一起的再点是放大，分开以后才进这一篇：等地图停下再点。
+            for _ in 0..<7 where !detail.exists {
                 XCTAssertTrue(entry.waitForExistence(timeout: 5), "\(mode)视图里找不到今天的日记了")
-                // 照片视图第一排在导航栏下面：点格子的下半部分，别点到导航栏上。
-                entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
+                // 照片视图第一排在状态栏下面：点格子的下半部分。地图上票面在上半、下面是地名，点得到的只有票面。
+                entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: mode == "地图" ? 0.35 : 0.85)).tap()
                 _ = detail.waitForExistence(timeout: mode == "地图" ? 3 : 10)
             }
             XCTAssertTrue(detail.exists, "从\(mode)视图没有进入详情")
@@ -154,9 +160,7 @@ final class MoreFlowsTests: DiaryUITestCase {
 
     /// 设置里的说明格式页和导出诊断日志。
     @MainActor func testCaptionFormatPageAndDiagnosticLog() {
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["设置"])
-        XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 10))
+        openSettings()
         let format = button(containing: "说明格式")
         for _ in 0..<4 where !(format.exists && format.isHittable) { app.swipeUp() }
         tap(format)

@@ -82,7 +82,8 @@ class DiaryUITestCase: XCTestCase {
     @MainActor func openTab(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let target = tab(title)
         if !target.waitForExistence(timeout: 2) {
-            let compact = button(containing: "展开标签栏")
+            // 英文界面下也认得（切换语言的测试）。
+            let compact = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "展开标签栏", "Expand tab bar")).firstMatch
             if compact.waitForExistence(timeout: 2) { compact.tap() }
         }
         tap(target, "标签栏里的\(title)", file: file, line: line)
@@ -179,6 +180,47 @@ class DiaryUITestCase: XCTestCase {
         let compact = button(containing: "展开标签栏")
         if compact.waitForExistence(timeout: 1) { compact.tap() }
         tap(tab("日记"))
+    }
+
+    /// 打开设置：入口在回顾页最底下（一道暖帘）。关掉以后停在回顾页。英文界面下把三处文字换成英文的传进来。
+    @MainActor func openSettings(tab: String = "回顾", door text: String = "外观、印章、提醒", title: String = "设置",
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        openTab(tab, file: file, line: line)
+        let door = button(containing: text)
+        // 暖帘在整页最底下：矮的屏幕上要翻好几屏，快滑。
+        for _ in 0..<12 where !(door.exists && door.isHittable) { app.swipeUp(velocity: .fast) }
+        tap(door, "回顾页底下的设置入口", file: file, line: line)
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), "设置没有打开", file: file, line: line)
+    }
+
+    /// 打开标签页：回顾页“标签”那一组的标题。
+    @MainActor func openTags(file: StaticString = #filePath, line: UInt = #line) {
+        openTab("回顾", file: file, line: line)
+        let title = app.buttons["标签"]
+        scrollTo(title, file: file, line: line)
+        tap(title, "回顾页“标签”的标题", file: file, line: line)
+        XCTAssertTrue(app.buttons["BackButton"].waitForExistence(timeout: 10), "没有进标签页", file: file, line: line)
+    }
+
+    /// 在标签页长按一个标签选“改名”，清掉原名打上新的，回车（等于“确定”）。之后是收起还是报错由测试自己断言。
+    @MainActor func enterNewName(_ name: String, for tag: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        // 模拟器在转场后常吞掉手势：长按没出菜单时补一次。
+        tag.press(forDuration: 1.2)
+        if !app.buttons["改名"].waitForExistence(timeout: 3) { tag.press(forDuration: 1.2) }
+        tap(app.buttons["改名"], "长按菜单里的改名", file: file, line: line)
+        let field = note.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "没有弹出改名的输入框", file: file, line: line)
+        // 光标已经在框里：用清除键清空，键盘留着，直接打新名字。
+        tap(note.buttons["清除"], "改名框的清除键", file: file, line: line)
+        XCTAssertTrue(note.buttons["清除"].waitForNonExistence(timeout: 5), "清空后清除键还在", file: file, line: line)
+        field.typeText(name + "\n")
+    }
+
+    /// 同名的按钮有几个时取点得到的那个：挂历盖在搜索的浏览页上面，两边都有“开始日期”“结束日期”“检索”，
+    /// 被盖住的那个还在界面树里，顺序也不一定在前。
+    @MainActor func topmost(_ label: String) -> XCUIElement {
+        let all = app.buttons.matching(identifier: label).allElementsBoundByIndex
+        return all.last(where: \.isHittable) ?? all.last ?? app.buttons[label]
     }
 
     /// 正在搜索页（标签栏上“搜索”那格是选中的）。

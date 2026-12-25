@@ -334,6 +334,20 @@ final class SaveFailureTests: DiaryUITestCase {
         tap(app.buttons["放弃"])
         XCTAssertTrue(editorText.waitForNonExistence(timeout: 10))
     }
+
+    /// 给标签改名时写不进照片：一张“没有完成”的便笺，点“好”收起；标签还是原来的名字，App 没有闪退。
+    @MainActor func testFailedTagRenameShowsNoteAndKeepsTheTag() {
+        openTags()
+        let coffee = button(containing: "标签“咖啡”")
+        XCTAssertTrue(coffee.waitForExistence(timeout: 10), "标签页里没有咖啡")
+        enterNewName("咖啡豆", for: coffee)
+        XCTAssertTrue(app.staticTexts["没有完成"].waitForExistence(timeout: 15), "改名写不进去没有提示")
+        tap(app.buttons["好"], "便笺上的“好”")
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "点“好”便笺没有收起")
+        XCTAssertTrue(button(containing: "标签“咖啡”，").waitForExistence(timeout: 5), "改名失败以后标签变了")
+        XCTAssertFalse(button(containing: "标签“咖啡豆”").exists, "改名失败却出现了新标签")
+        assertAlive()
+    }
 }
 
 /// 大图读不出来：说一声，点一下重试；关闭照样能用。

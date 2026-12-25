@@ -14,7 +14,6 @@ final class DarkGlyphVisibilityTests: DiaryUITestCase {
 
 private extension DiaryUITestCase {
     @MainActor func walk() {
-        assertGlyph(button(containing: "更多选项"), "日记的更多")
         tap(app.buttons["从照片写日记"])
         assertGlyph(app.buttons["关闭"], "从照片添加的关闭")
         tap(app.buttons["关闭"])
@@ -22,8 +21,7 @@ private extension DiaryUITestCase {
         revealJournalModes()
         for mode in ["列表", "日历", "照片", "地图"] { assertGlyph(journalModes.buttons[mode], "视图切换的\(mode)", atLeast: 3) }
 
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["设置"])
+        openSettings()
         for name in ["浅色", "深色", "自动"] { assertGlyph(app.buttons[name], "深浅色的\(name)", atLeast: 3) }
         scrollTo(button(containing: "隐藏的说明"))
         tap(button(containing: "隐藏的说明"))
@@ -35,6 +33,7 @@ private extension DiaryUITestCase {
         tap(app.buttons["BackButton"])
         tap(app.buttons["完成"], "设置的完成按钮")
 
+        openTab("日记")
         openEntry("银杏开始黄了")
         assertGlyph(app.buttons["编辑"], "详情的编辑")
         assertGlyph(button(containing: "更多选项"), "详情的更多")
@@ -45,8 +44,7 @@ private extension DiaryUITestCase {
         XCTAssertTrue(app.buttons["追加感想"].waitForExistence(timeout: 10))
         goToJournalRoot()
 
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["标签"])
+        openTags()
         assertGlyph(app.buttons["选择"], "标签页的选择")
         tap(app.buttons["选择"])
         tap(button(containing: "标签“旅行”"))

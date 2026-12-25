@@ -71,13 +71,12 @@ final class IntelligenceTests: DiaryUITestCase {
 
     /// 设置里关掉 Apple Intelligence：编辑器不再出现建议。
     @MainActor func testSwitchOffHidesSuggestions() {
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["设置"])
+        openSettings()
         let toggle = app.switches["Apple Intelligence"]
-        XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 10), "设置没有打开")
         scrollTo(toggle)
         toggle.tap()
         tap(app.buttons["完成"], "设置的完成按钮")
+        openTab("日记")
         openEntry("寺里的苔藓")
         tap(app.buttons["追加感想"])
         type("下午去散步")
@@ -88,9 +87,7 @@ final class IntelligenceTests: DiaryUITestCase {
         XCTAssertTrue(editorText.waitForNonExistence(timeout: 10))
         // 开关打回去，别的测试还要用。
         goToJournalRoot()
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["设置"])
-        XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 10), "设置没有打开")
+        openSettings()
         scrollTo(toggle)
         toggle.tap()
         tap(app.buttons["完成"], "设置的完成按钮")

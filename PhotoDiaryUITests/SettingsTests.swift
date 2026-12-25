@@ -2,12 +2,6 @@ import XCTest
 
 /// 设置里的每一项：外观、主题色、印章、语言、晚间提醒、隐藏的说明、说明格式、导出、重建索引；和一周从哪天开始跟系统走。改完都还原。
 final class SettingsTests: DiaryUITestCase {
-    @MainActor private func openSettings() {
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["设置"])
-        XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 10), "设置没有打开")
-    }
-
     @MainActor private func closeSettings() {
         tap(app.buttons["完成"], "设置的完成按钮")
         XCTAssertTrue(app.navigationBars["设置"].waitForNonExistence(timeout: 5))
@@ -164,16 +158,19 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "切到英文后设置标题没变")
         XCTAssertTrue(app.buttons["Automatic"].exists, "切到英文后外观选项还是旧语言")
         tap(app.buttons["Done"], "英文设置的 Done")
-        XCTAssertTrue(tab("Diary").waitForExistence(timeout: 10), "切到英文后标签栏没变")
+        // 关掉设置停在回顾页：标签栏展开着是 Diary，收起着是 Expand tab bar。
+        let bar = app.buttons.matching(NSPredicate(format: "label == %@ OR label CONTAINS %@", "Diary", "Expand tab bar")).firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "切到英文后标签栏没变")
 
-        tap(button(containing: "More"))
-        tap(app.buttons["Settings"])
+        openSettings(tab: "Look Back", door: "Appearance, seal, reminder", title: "Settings")
         tap(button(containing: "Language"))
         tap(app.buttons["简体中文"])
         XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 10), "切回中文后设置被收起或标题没变")
         XCTAssertTrue(app.buttons["自动"].exists, "切回中文后外观选项还是旧语言")
         closeSettings()
-        XCTAssertTrue(tab("日记").exists)
+        // 停在回顾页底下，标签栏收起着：展开回到日记，标签是中文的。
+        openTab("日记")
+        XCTAssertTrue(currentTab("日记").waitForExistence(timeout: 5), "切回中文后标签栏没变")
     }
 
     /// 一周从哪天开始跟系统走：系统设置里的“每周第一天”是周日就从周日起，是周一就从周一起。App 的设置里没有这一项。
@@ -324,6 +321,9 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(rebuild.exists, "取消后设置被关掉了")
         tap(rebuild)
         tap(note.buttons["重新读取整个照片库"])
+        // 设置是从回顾页进的：回到日记列表看。
+        if app.navigationBars["设置"].waitForExistence(timeout: 3) { closeSettings() }
+        goToJournalRoot()
         XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 30), "重建索引后日记不见了")
         assertAlive()
     }

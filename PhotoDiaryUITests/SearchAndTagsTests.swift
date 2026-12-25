@@ -38,51 +38,67 @@ final class SearchAndTagsTests: DiaryUITestCase {
         leaveSearch()
     }
 
-    /// 选两天：先点的是起点，后点的是终点，中间在范围里；再点一下重新开始。
-    @MainActor func testDateRangeStartEndAndRestart() {
+    /// 定期券和挂历：两格都空着不能检索；先点的是开头，接着填结尾，填反了自己换过来，中间在范围里。
+    /// 回到挂历范围还在；把结尾改成开头那天只剩一天；清掉结尾，只填一头也能检索。
+    @MainActor func testDateRangeStartEndAndOneEnd() {
         openTab("搜索")
-        // 矮的屏幕（iPhone Duo）上这张卡片在一屏以外，格子是懒加载的，先滚到。
-        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "选择日期")).firstMatch
-        scrollTo(pick)
-        tap(pick, "时间卡片：选择日期")
+        // 矮的屏幕（iPhone Duo）上定期券在一屏以外，先滚到。
+        let start = app.buttons["开始日期"]
+        scrollTo(start)
+        tap(start, "定期券上的开始日期")
         let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "今天，")).firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: 10), "日历里没有今天")
-        XCTAssertFalse(app.buttons["完成"].isEnabled, "还没选日期就能完成")
+        XCTAssertTrue(today.waitForExistence(timeout: 10), "挂历里没有今天")
+        topmost("检索").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(today.exists && app.buttons["完成"].exists, "两格都空着就检索了")
 
         let mossDate = Calendar.current.date(byAdding: .day, value: -12, to: .now)!
-        let moss = dayCell(mossDate)
+        let moss = dayCell(mossDate), between = dayCell(Calendar.current.date(byAdding: .day, value: 1, to: mossDate)!)
         today.tap()
         XCTAssertEqual(today.value as? String, "起点")
-        scrollTo(moss)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND isSelected == true", "结束日期")).firstMatch.waitForExistence(timeout: 5), "填了开头没有接着填结尾")
+        turn(to: mossDate, showing: moss)
         moss.tap()
-        // 后点的更早：自动换成起点。
+        // 后点的更早：两头自己换过来。
         XCTAssertEqual(moss.value as? String, "起点")
-        let between = dayCell(Calendar.current.date(byAdding: .day, value: 1, to: mossDate)!)
         XCTAssertEqual(between.value as? String, "在范围内")
-        tap(app.buttons["完成"], "选日期的完成")
-        XCTAssertTrue(button(containing: "寺里的苔藓").waitForExistence(timeout: 10), "范围里没有起点那天的日记")
-        XCTAssertTrue(button(containing: "银杏开始黄了").exists, "范围里没有终点那天的日记")
+        tap(topmost("检索"), "挂历上的检索")
+        XCTAssertTrue(button(containing: "寺里的苔藓").waitForExistence(timeout: 10), "范围里没有开头那天的日记")
+        XCTAssertTrue(button(containing: "银杏开始黄了").exists, "范围里没有结尾那天的日记")
         XCTAssertFalse(button(containing: "去年今天的咖啡").exists, "混进了范围外的日记")
 
-        // 点日期条件回到日历：范围还在；再点一天重新开始，只剩这一天。
-        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS '日至' AND NOT label BEGINSWITH '去掉'")).firstMatch, "日期条件")
-        XCTAssertTrue(moss.waitForExistence(timeout: 10), "没有回到日历")
+        // 点日期条件回到挂历：范围还在。把结尾也填成开头那天，只剩这一天。
+        tap(dateChip, "日期条件")
+        XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 10), "没有回到挂历")
+        turn(to: mossDate, showing: moss)
         XCTAssertEqual(moss.value as? String, "起点")
+        tap(topmost("结束日期"), "挂历上的结束日期")
+        turn(to: mossDate, showing: moss)
         moss.tap()
-        XCTAssertNotEqual(between.value as? String, "在范围内", "第三下没有重新开始")
-        tap(app.buttons["完成"], "选日期的完成")
+        XCTAssertNotEqual(between.value as? String, "在范围内", "结尾改到开头那天，中间还在范围里")
+        tap(topmost("检索"), "挂历上的检索")
         XCTAssertTrue(button(containing: "银杏开始黄了").waitForNonExistence(timeout: 10), "改成一天后还有别的日子")
         XCTAssertTrue(button(containing: "寺里的苔藓").exists)
+
+        // 清掉结尾：只填开头，从那天起的都在。
+        tap(dateChip, "日期条件")
+        XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 10), "没有回到挂历")
+        tap(topmost("结束日期"), "挂历上的结束日期")
+        tap(app.buttons["清除"], "挂历底下的清除")
+        XCTAssertEqual(topmost("结束日期").value as? String ?? "", "", "清除以后结尾那一格还填着")
+        tap(topmost("检索"), "挂历上的检索")
+        XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 10), "只填开头，后面的日子没有出来")
+        XCTAssertTrue(button(containing: "寺里的苔藓").exists)
+        XCTAssertFalse(button(containing: "去年今天的咖啡").exists, "只填开头，混进了更早的日记")
         leaveSearch()
     }
 
     /// 标签页：点封面放大进标签详情，返回还在标签页；选一个时底部是“改名”，选两个是“合并”。
     @MainActor func testTagCoverOpensAndSelectionToolbar() {
-        tap(button(containing: "更多选项"))
-        tap(app.buttons["标签"])
+        openTags()
         let travel = button(containing: "标签“旅行”"), kyoto = button(containing: "标签“京都”")
         tap(travel, "旅行的封面")
-        XCTAssertTrue(app.navigationBars.staticTexts["旅行"].waitForExistence(timeout: 10), "没有进入标签详情")
+        XCTAssertTrue(app.staticTexts["旅行"].waitForExistence(timeout: 10), "没有进入标签详情")
         XCTAssertTrue(button(containing: "寺里的苔藓").waitForExistence(timeout: 5), "标签详情里没有日记")
         tap(app.buttons["BackButton"], "返回")
         XCTAssertTrue(app.buttons["选择"].waitForExistence(timeout: 10), "返回后不是标签页")
@@ -113,6 +129,21 @@ final class SearchAndTagsTests: DiaryUITestCase {
     }
 
     /// 日历里某一天的格子。写过的那天后面带篇数。
+    /// 搜索结果上面那枚日期条件（旁边“去掉…”的不算）。
+    @MainActor private var dateChip: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "(label CONTAINS '日至' OR label ENDSWITH '起' OR label MATCHES %@) AND NOT label BEGINSWITH '去掉'", "(\\d+年)?\\d+月\\d+日")).firstMatch
+    }
+
+    /// 挂历一次只挂一个月：要点的那天不在这一页，就点那个月的名字翻过去。
+    @MainActor private func turn(to date: Date, showing cell: XCUIElement) {
+        guard !cell.waitForExistence(timeout: 2) else { return }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.setLocalizedDateFormatFromTemplate("yMMMM")
+        tap(app.buttons[f.string(from: date)].firstMatch, "挂历上的\(f.string(from: date))")
+        XCTAssertTrue(cell.waitForExistence(timeout: 5), "翻到那个月也没有这一天")
+    }
+
     @MainActor private func dayCell(_ date: Date) -> XCUIElement {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
