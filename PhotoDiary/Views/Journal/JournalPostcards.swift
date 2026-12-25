@@ -10,8 +10,6 @@ import SwiftUI
 
 /// 一张卡上每样东西在哪。先把正文断好行，才知道卡片多高。
 struct ReplyCardLayout {
-    enum Form { case tall, wide }
-
     let size: CGSize
     /// 纸上的照片。
     let photo: CGRect
@@ -357,7 +355,7 @@ struct ReplyCard<Photo: View>: View {
     private func mark(ink: Color) -> some View {
         ZStack(alignment: .topLeading) {
             ink.opacity(0.78)
-            Group { Color.black.blendMode(.destinationOut); Color(red: 0.08, green: 0.14, blue: 0.23).opacity(0.8) }
+            Group { Color.black.blendMode(.destinationOut); Color.navy.opacity(0.8) }
                 .frame(width: layout.stamp.width, height: layout.stamp.height)
                 .offset(x: layout.stamp.minX, y: layout.stamp.minY)
         }

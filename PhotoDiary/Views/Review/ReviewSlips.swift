@@ -85,8 +85,7 @@ struct SuggestionSlip: View {
         HStack(spacing: 0) {
             Image("glyph.suggestion")
                 .font(.system(size: 24, weight: .medium))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                .glyphTones()
                 .frame(width: 56)
             Text("手记建议")
                 .font(.headline)

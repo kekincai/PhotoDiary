@@ -134,8 +134,7 @@ struct PermissionView: View {
         HStack(alignment: .top, spacing: Metrics.Spacing.l) {
             Image(symbol)
                 .font(.system(size: 24, weight: .medium))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                .glyphTones()
                 .frame(width: 28, alignment: .leading)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {

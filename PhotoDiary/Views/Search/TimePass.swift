@@ -111,8 +111,6 @@ struct TimePass: View {
     @Paper private var stock
     @Environment(\.colorScheme) private var scheme
     @Environment(\.cardPressed) private var pressed
-    /// 水色带子上的字，深浅两套都是藏青。
-    static let navy = Color(red: 0x14 / 255, green: 0x24 / 255, blue: 0x3A / 255)
 
     var body: some View {
         let k = CardType.scale(type), inks = stock(), dark = scheme == .dark
@@ -122,7 +120,7 @@ struct TimePass: View {
                 PaperCanvas(drawing: TimePassDrawing(layout: layout, paper: PlaceStamp.paper(inks, dark: dark), band: .glyphTone, inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()
                     .cardShadow(dark: dark, pressed: pressed)
                 Text(verbatim: title)
-                    .font(.system(size: 12.5 * k, weight: .bold)).foregroundStyle(Self.navy)
+                    .font(.system(size: 12.5 * k, weight: .bold)).foregroundStyle(Color.navy)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(width: max(face.width - 16 * k, 0), height: layout.band, alignment: .leading)
                     .offset(x: 10 * k)
@@ -170,7 +168,7 @@ struct TimePass: View {
     @ViewBuilder private func stub(_ k: CGFloat, _ ink: Color) -> some View {
         if days == nil {
             Image("glyph.calendar.plus").font(.system(size: 20 * k, weight: .semibold))
-                .symbolRenderingMode(.palette).foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                .glyphTones()
         } else if count > 0 {
             let words = Self.split(String(localized: "\(count) 篇", bundle: .app, locale: .app)), size = low ? k * 0.85 : k
             VStack(spacing: -1 * size) {
@@ -229,7 +227,7 @@ struct DateForm: View {
                 PaperCanvas(drawing: TimePassDrawing(layout: layout, paper: PlaceStamp.paper(inks, dark: dark), band: .glyphTone, inks: inks, pixel: stock.pixel)).equatable()
                     .cardShadow(dark: dark, pressed: false)
                 Text(verbatim: title)
-                    .font(.system(size: 12.5 * k, weight: .bold)).foregroundStyle(TimePass.navy)
+                    .font(.system(size: 12.5 * k, weight: .bold)).foregroundStyle(Color.navy)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(width: max(face.width - 16 * k, 0), height: layout.band, alignment: .leading)
                     .offset(x: 10 * k)
@@ -245,7 +243,7 @@ struct DateForm: View {
                             Image("glyph.search").font(.system(size: 21 * k, weight: .semibold)).symbolRenderingMode(.monochrome).foregroundStyle(.white)
                         } else {
                             Image("glyph.search").font(.system(size: 21 * k, weight: .semibold))
-                                .symbolRenderingMode(.palette).foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                                .glyphTones()
                         }
                     }
                     .frame(width: layout.stub, height: max(face.height, 0))

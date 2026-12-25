@@ -386,8 +386,7 @@ struct AddFromPhotosView: View {
             VStack(spacing: 6) {
                 Image(image)
                     .font(.system(size: 26, weight: .medium))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                    .glyphTones()
                     .frame(height: 32)
                     .accessibilityHidden(true)
                 Text(title)

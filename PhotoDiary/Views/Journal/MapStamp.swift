@@ -48,7 +48,7 @@ struct MapStamp: View {
                         .padding(.top, MapStampLayout.border)
                 }
                 .overlay(alignment: .bottom) {
-                    value.foregroundStyle(TimePass.navy)
+                    value.foregroundStyle(Color.navy)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(width: MapStampLayout.photo, height: MapStampLayout.foot - 1)
                         .padding(.bottom, 1)

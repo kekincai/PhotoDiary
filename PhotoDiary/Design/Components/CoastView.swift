@@ -36,8 +36,7 @@ struct CoastInks: Equatable {
     let sea: UIColor, ripple: UIColor, land: UIColor, coast: UIColor
 
     init(dark: Bool, high: Bool) {
-        let traits = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.accessibilityContrast = high ? .high : .normal }
-        func fixed(_ color: Color) -> UIColor { UIColor(color).resolvedColor(with: traits) }
+        let fixed = ResolvedColors(dark: dark, high: high)
         let water = fixed(.glyphTone), ink = fixed(.ink)
         if dark {
             let night = fixed(.canvas)

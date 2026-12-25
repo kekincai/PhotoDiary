@@ -16,7 +16,7 @@ enum WatchPaper {
     /// 湖蓝，和 iPhone 的默认一样。
     static let defaultBrand = "#2F6690"
     /// 纸卡：比夜空的底亮两层，小屏上也浮得出来（和深色的荷札同一种纸）。
-    static let sheet = Color(red: 0.118, green: 0.165, blue: 0.231)
+    static let sheet = Color.nightSheet
     /// 贴在纸卡或夜空上的票：再亮一层，齿孔才看得出。
     static let stamp = sheet.mix(with: .white, by: 0.12)
     static let radius: CGFloat = 6
@@ -51,8 +51,7 @@ struct ToneGlyph: View {
     var body: some View {
         Image("glyph.\(name)")
             .font(.system(size: size, weight: .medium))
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+            .glyphTones()
             .accessibilityHidden(true)
     }
 }

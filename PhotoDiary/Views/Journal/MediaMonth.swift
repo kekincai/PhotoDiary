@@ -89,8 +89,7 @@ struct MonthChip: View {
     var body: some View {
         HStack(spacing: 7) {
             Image("glyph.calendar")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                .glyphTones()
             Text(text)
                 .monospacedDigit().fontDesign(.rounded)
                 .contentTransition(.numericText())

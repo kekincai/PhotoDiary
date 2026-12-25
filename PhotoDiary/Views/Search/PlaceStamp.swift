@@ -166,8 +166,7 @@ struct PlaceStamp: View {
             HStack(spacing: 4 * k) {
                 Image("glyph.place")
                     .font(.system(size: 12 * k, weight: .semibold))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                    .glyphTones()
                 Text(verbatim: name)
                     .font(.system(size: 14 * k, weight: .semibold))
                     .foregroundStyle(inks.ink)
@@ -186,7 +185,7 @@ struct PlaceStamp: View {
     /// 纸上是浅墨；压在照片上的那一角看照片亮不亮：亮的用墨，暗的用白，和明信片上的戳一样。
     private func mark(_ layout: PlaceStampLayout, ink: Color) -> some View {
         let onPhoto: Color = switch picture {
-        case .photo(let image): Postmark.isBright(image, in: layout.markOnPicture) ? Color(red: 0.08, green: 0.14, blue: 0.23).opacity(0.72) : .white.opacity(0.9)
+        case .photo(let image): Postmark.isBright(image, in: layout.markOnPicture) ? Color.navy.opacity(0.72) : .white.opacity(0.9)
         case .loading, .missing: ink.opacity(0.62)
         }
         return ZStack(alignment: .topLeading) {

@@ -232,14 +232,14 @@ private struct PostmarkInk: ViewModifier {
     func body(content: Content) -> some View {
         let side = Postmark.diameter * layout.scale * 1.1
         ZStack {
-            bright ? Color(red: 0.08, green: 0.14, blue: 0.23).opacity(0.72) : Color.white.opacity(0.9)
+            bright ? Color.navy.opacity(0.72) : Color.white.opacity(0.9)
             Rectangle()
                 .fill(.black)
                 .frame(width: PostageStamp.size.width * layout.scale, height: PostageStamp.size.height * layout.scale)
                 .rotationEffect(PostageStamp.tilt)
                 .offset(x: layout.stampCenter.x - layout.markCenter.x, y: layout.stampCenter.y - layout.markCenter.y)
                 .blendMode(.destinationOut)
-            (night ? Color(red: 0.86, green: 0.91, blue: 0.95) : Color(red: 0.08, green: 0.14, blue: 0.23)).opacity(0.68)
+            (night ? Color(red: 0.86, green: 0.91, blue: 0.95) : Color.navy).opacity(0.68)
                 .mask {
                     Rectangle()
                         .frame(width: PostageStamp.size.width * layout.scale, height: PostageStamp.size.height * layout.scale)

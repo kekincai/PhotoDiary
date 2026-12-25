@@ -381,7 +381,6 @@ private struct TicketMotion: ViewModifier {
     let reduceMotion: Bool
 
     static let leave = 0.16
-    @Environment(\.ticketPace) private var pace
 
     func body(content: Content) -> some View {
         let folded = phase == .folded && !reduceMotion
@@ -390,10 +389,10 @@ private struct TicketMotion: ViewModifier {
             .rotation3DEffect(.degrees(folded ? (upward ? 70 : -70) : 0), axis: (1, 0, 0), anchor: upward ? .bottom : .top, perspective: 0.5)
             .rotationEffect(.degrees(torn ? 4 : 0))
             .offset(x: torn ? 18 : 0)
-            .animation(animation.speed(pace), value: phase)
+            .animation(animation, value: phase)
             .opacity(phase == .open ? 1 : 0)
             // 撕走的那张最后才淡掉，看得见它离开；别的先让开。
-            .animation((leaving ? (torn ? .easeIn(duration: Self.leave) : .easeOut(duration: Self.leave * 0.7)) : animation).speed(pace), value: phase)
+            .animation((leaving ? (torn ? .easeIn(duration: Self.leave) : .easeOut(duration: Self.leave * 0.7)) : animation), value: phase)
             .zIndex(torn ? 1 : 0)
     }
 
@@ -409,8 +408,6 @@ extension EnvironmentValues {
     /// 从这一格长按出来的菜单正开着；一开始收就是 false。
     @Entry var paperMenuOpen = false
     @Entry fileprivate var ticketPressed = false
-    /// 翻开、撕走的快慢；测试里放慢了看中间那几帧。
-    @Entry var ticketPace = 1.0
 }
 
 /// 按住时那张票下沉一点，票根深一档。
@@ -440,7 +437,6 @@ private struct TicketFace: View {
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 22
 
     /// 票根上的墨：深色下水色还是亮的，字也还是深的。
-    private static let stubInk = Color(red: 0.078, green: 0.141, blue: 0.227)
     private var stub: CGFloat { min(max(52, iconSize + 30), 72) }
 
     var body: some View {
@@ -471,7 +467,7 @@ private struct TicketFace: View {
 
     @ViewBuilder private var icon: some View {
         if let glyph {
-            let line: Color = destructive ? .red : enabled ? Self.stubInk : .ink
+            let line: Color = destructive ? .red : enabled ? Color.navy : .ink
             Image("glyph.\(glyph)")
                 .font(.system(size: turned ? iconSize * 0.7 : iconSize, weight: .medium))
                 .symbolRenderingMode(.palette)
@@ -552,7 +548,6 @@ struct PaperMenuStage: View {
     let onGone: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.ticketPace) private var pace
     @Environment(\.colorScheme) private var scheme
     @State private var submenu: [PaperMenuItem]?
     @State private var menuSize: CGSize = .zero
@@ -674,10 +669,10 @@ struct PaperMenuStage: View {
     /// 连点两下只算第一下。动作这时就做，票在一边撕走。
     private func leave(_ item: PaperMenuItem?) {
         guard !leaving else { return }
-        withAnimation(.easeOut(duration: TicketMotion.leave / pace)) { phase = .gone(torn: item?.id) }
+        withAnimation(.easeOut(duration: TicketMotion.leave)) { phase = .gone(torn: item?.id) }
         onChoose(item)
         Task {
-            try? await Task.sleep(for: .seconds(TicketMotion.leave / pace + 0.04))
+            try? await Task.sleep(for: .seconds(TicketMotion.leave + 0.04))
             onGone()
         }
     }

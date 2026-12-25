@@ -351,8 +351,7 @@ struct QuickMenuOverlay: View {
             } else if let symbol = item.symbol {
                 Image(symbol)
                     .font(.system(size: 22, weight: .medium))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                    .glyphTones()
                     .frame(width: Self.iconSide, height: Self.iconSide)
             }
         }

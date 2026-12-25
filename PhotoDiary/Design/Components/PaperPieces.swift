@@ -88,7 +88,6 @@ enum PaperChip {
 
     /// 墨底要多实：再淡的话，压在白的照片上白字的对比度不到 4.5。
     static func inkOpacity(high: Bool) -> Double { high ? 0.85 : 0.66 }
-    static let inkColor = Color(UIColor(Color.ink).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
 }
 
 extension View {
@@ -111,7 +110,7 @@ private struct ChipSheet: ViewModifier {
         case .ink:
             content
                 .foregroundStyle(.white)
-                .background(PaperChip.inkColor.opacity(PaperChip.inkOpacity(high: paper.high)), in: .rect(cornerRadius: radius))
+                .background(Color.navy.opacity(PaperChip.inkOpacity(high: paper.high)), in: .rect(cornerRadius: radius))
         }
     }
 }

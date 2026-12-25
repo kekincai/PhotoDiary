@@ -133,24 +133,21 @@ struct TagInks: Equatable {
     var threadCase: Color?
 
     init(brand: Color, dark: Bool, high: Bool, selected: Bool, onPhoto: Bool) {
-        let traits = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.accessibilityContrast = high ? .high : .normal }
-        func fixed(_ color: Color) -> UIColor { UIColor(color).resolvedColor(with: traits) }
-        let ink = fixed(.ink), tone = fixed(.glyphTone)
+        let fixed = ResolvedColors(dark: dark, high: high)
+        let ink = fixed(.ink)
+        // 签和别的纸是同一张：纸面、票根、侧面、纸边、印框、撕线都照 PaperInks，这里只添签自己有的。
+        let sheet = PaperInks(brand: brand, dark: dark, high: high, filled: selected)
+        paper = sheet.paper; stub = sheet.stub; side = sheet.side; edge = sheet.edge; frame = sheet.frame; tear = sheet.tear
         thread = Color(onPhoto ? .white : ink)
-        threadCase = onPhoto ? Color(UIColor(red: 0.08, green: 0.14, blue: 0.23, alpha: 0.4)) : nil
+        threadCase = onPhoto ? Color.navy.opacity(0.4) : nil
         if selected {
-            let ground = Self.ground(for: fixed(brand)), deep = ground.mixed(with: .black, 0.4)
-            paper = Color(ground); stub = Color(ground.mixed(with: .black, 0.14)); side = Color(deep); edge = Color(ground.mixed(with: .black, 0.18))
-            frame = .white.opacity(high ? 0.6 : 0.3); patch = .white; patchEdge = Color(deep.withAlphaComponent(0.55)); holeEdge = Color(deep.withAlphaComponent(0.55))
-            tear = .white.opacity(0.65); name = .white; count = .white.opacity(0.88)
+            let deep = Self.ground(for: fixed(brand)).blended(with: .black, 0.4)
+            patch = .white; patchEdge = Color(deep.withAlphaComponent(0.55)); holeEdge = Color(deep.withAlphaComponent(0.55))
+            name = .white; count = .white.opacity(0.88)
         } else {
-            // 深色下的纸比页面、比卡片都亮一层：签在卡片上也浮得出来。
-            let sheet = dark ? UIColor(red: 0.118, green: 0.165, blue: 0.231, alpha: 1) : fixed(.tile)
-            paper = Color(sheet); stub = Color(sheet.mixed(with: tone, dark ? 0.16 : 0.15))
-            side = Color(sheet.mixed(with: ink, high ? 0.85 : 0.62)); edge = Color(sheet.mixed(with: ink, high ? 0.6 : 0.3))
-            frame = Color(fixed(brand).withAlphaComponent(high ? 0.7 : dark ? 0.36 : 0.22)); patch = Color(tone)
+            patch = Color(fixed(.glyphTone))
             patchEdge = Color(fixed(brand).withAlphaComponent(high ? 0.9 : 0.55))
-            tear = Color(ink.withAlphaComponent(high ? 0.75 : 0.5)); name = brand; count = Color(ink.withAlphaComponent(high ? 0.85 : 0.55))
+            name = brand; count = sheet.faded
         }
         lip = onPhoto || dark ? .white.opacity(0.4) : Color(ink.withAlphaComponent(0.8))
     }
@@ -158,7 +155,7 @@ struct TagInks: Equatable {
     /// 选中的底色：主题色；白字压在上面不够 4.5 : 1 就一点点压深。只在签上这样，别处的主题色不变。
     static func ground(for brand: UIColor) -> UIColor {
         var out = brand, amount: CGFloat = 0
-        while whiteContrast(on: out) < 4.6, amount < 0.7 { amount += 0.02; out = brand.mixed(with: .black, amount) }
+        while whiteContrast(on: out) < 4.6, amount < 0.7 { amount += 0.02; out = brand.blended(with: .black, amount) }
         return out
     }
 
@@ -174,11 +171,6 @@ private extension UIColor {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
         getRed(&r, green: &g, blue: &b, alpha: nil)
         return [r, g, b]
-    }
-
-    func mixed(with other: UIColor, _ amount: CGFloat) -> UIColor {
-        let c = zip(channels, other.channels).map { $0 + ($1 - $0) * amount }
-        return UIColor(red: c[0], green: c[1], blue: c[2], alpha: 1)
     }
 }
 

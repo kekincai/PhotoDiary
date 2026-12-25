@@ -55,7 +55,7 @@ struct BlankCardDrawing: PaperDrawing, Equatable {
             // 框里垫一层薄薄的纸白，照片仍然透出来；白的虚线底下描一线很淡的深色，亮的照片上也看得见。
             let box = layout.stampBox, dashes = Self.dashes(box.insetBy(dx: 0.5, dy: 0.5))
             return [.init(name: "stampFill", path: Path(box), color: .white.opacity(0.28)),
-                    .init(name: "stampShade", path: dashes, color: Color(red: 0.08, green: 0.14, blue: 0.23).opacity(0.35), line: StrokeStyle(lineWidth: 1 + pixel * 2)),
+                    .init(name: "stampShade", path: dashes, color: Color.navy.opacity(0.35), line: StrokeStyle(lineWidth: 1 + pixel * 2)),
                     .init(name: "stampBox", path: dashes, color: .white, line: StrokeStyle(lineWidth: 1))]
         }
     }

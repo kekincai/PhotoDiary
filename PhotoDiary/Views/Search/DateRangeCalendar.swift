@@ -90,7 +90,7 @@ struct DateRangeCalendar: View {
     }
     /// 令和8年。
     private static let era: DateFormatter = {
-        let f = DateFormatter()
+        let f = DateFormatter()  // lint:allow 挂历上的日本年号，固定日文
         f.calendar = Calendar(identifier: .japanese)
         f.locale = Locale(identifier: "ja_JP")
         f.dateFormat = "Gy年"
@@ -140,8 +140,8 @@ struct DateRangeCalendar: View {
                 monthRow.padding(.top, 8)
                 // 子持罫：一粗一细两道线，和明信片的框是同一种。
                 VStack(spacing: 2) {
-                    Rectangle().fill(dark ? Color.ink.opacity(0.55) : TimePass.navy.opacity(0.9)).frame(height: 1.6)
-                    Rectangle().fill(dark ? Color.ink.opacity(0.4) : TimePass.navy.opacity(0.7)).frame(height: 0.5)
+                    Rectangle().fill(dark ? Color.ink.opacity(0.55) : Color.navy.opacity(0.9)).frame(height: 1.6)
+                    Rectangle().fill(dark ? Color.ink.opacity(0.4) : Color.navy.opacity(0.7)).frame(height: 0.5)
                 }
                 .padding(.horizontal, 10).padding(.top, 2)
                 weekdays.padding(.top, 8)
@@ -223,7 +223,7 @@ struct DateRangeCalendar: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 26)
-        .background(TimePass.navy)
+        .background(Color.navy)
         .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.35)).frame(height: 0.5).padding(.top, 2.5) }
         .accessibilityHidden(true)
     }
@@ -431,7 +431,7 @@ private struct HangingBar: View {
     var body: some View {
         Canvas { context, size in
             let w = size.width, top: CGFloat = 26, h = size.height - top, mid = w / 2
-            let navy = TimePass.navy, lit = Color(red: 0.24, green: 0.36, blue: 0.52)
+            let navy = Color.navy, lit = Color(red: 0.24, green: 0.36, blue: 0.52)
             // 绳：从钉子垂下来的两股。
             var cord = Path()
             cord.move(to: CGPoint(x: mid, y: 4)); cord.addQuadCurve(to: CGPoint(x: mid - 4, y: top - 4), control: CGPoint(x: mid - 9, y: 12))

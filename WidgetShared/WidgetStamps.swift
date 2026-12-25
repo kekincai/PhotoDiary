@@ -145,7 +145,7 @@ struct MemoryStamp: View {
             // 压在照片上的那一块邮戳：亮的地方用墨，暗的地方用白。
             if case .memory(let memory, _) = face, !mono {
                 postmark(memory, at: CGPoint(x: center.x - frame.minX, y: center.y - frame.minY))
-                    .foregroundStyle(photo == nil ? paperInk : brightUnderMark(layout) ? Color(red: 0.08, green: 0.14, blue: 0.23).opacity(0.72) : .white.opacity(0.94))
+                    .foregroundStyle(photo == nil ? paperInk : brightUnderMark(layout) ? Color.navy.opacity(0.72) : .white.opacity(0.94))
                     // 照片上一块亮一块暗，白的戳印过去会断：垫一点影子。
                     .shadow(color: brightUnderMark(layout) ? .clear : .black.opacity(0.55), radius: 1.5)
             }

@@ -20,26 +20,6 @@ extension Color {
         return adaptive(light: toward(0, 0), dark: toward(1, 0.3), lightHigh: toward(0, 0.2), darkHigh: toward(1, 0.5))
     }
 
-    /// "#RRGGBB"，存主题色用。
-    var hex: String {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
-        func byte(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }
-        return String(format: "#%02X%02X%02X", byte(r), byte(g), byte(b))
-    }
-
-    /// 标签胶囊等浅色底：主题色 10%；“增强对比度”时 18%，胶囊的边界才看得出。
-    func soft() -> Color {
-        #if os(watchOS)
-        return opacity(0.18)
-        #else
-        let base = UIColor(self)
-        return Color(UIColor { @Sendable trait in
-            base.resolvedColor(with: trait).withAlphaComponent(trait.accessibilityContrast == .high ? 0.18 : 0.1)
-        })
-        #endif
-    }
-
     // 邮票的颜色：纸色的底、藏青的字，深色模式是图标的夜色。闭包都是 @Sendable、不捕获主线程状态，SwiftUI 可能在渲染线程上解析。
 
     /// 四种情形各一个颜色。手表只有深色，也没有按界面切换的动态颜色，直接取深色那个。
@@ -63,7 +43,7 @@ extension Color {
     }
 
     /// 压在纸上的一层：浅色是墨、深色是白，各带多少透明度。
-    private static func veil(light: UIColor = UIColor(red: 0.078, green: 0.141, blue: 0.227, alpha: 1), _ alpha: CGFloat, _ high: CGFloat,
+    private static func veil(light: UIColor = UIColor(navy), _ alpha: CGFloat, _ high: CGFloat,
                              dark: CGFloat, _ darkHigh: CGFloat) -> Color {
         adaptive(light: light.withAlphaComponent(alpha), dark: UIColor(white: 1, alpha: dark),
                  lightHigh: light.withAlphaComponent(high), darkHigh: UIColor(white: 1, alpha: darkHigh))
@@ -79,6 +59,8 @@ extension Color {
     static let rim = veil(0.085, 0.24, dark: 0.09, 0.24)
     /// 照片内侧的 0.5pt 描边：浅色照片贴着浅底时也有边。
     static let photoRim = veil(light: .black, 0.065, 0.16, dark: 0.10, 0.22)
+    /// 藏青的定值，不随深浅变：印在照片、水色带子、票根这些自己有底色的东西上的字和线。跟着页面变的用 `ink`。
+    static let navy = Color(red: 0x14 / 255.0, green: 0x24 / 255.0, blue: 0x3A / 255.0)
     /// 正文：藏青（邮票上最深的那一层山）；“增强对比度”时纯黑（纯白）。
     static let ink = dynamic(light: 0x14243A, dark: 0xEEF2F6, lightHigh: 0x000000, darkHigh: 0xFFFFFF)
     /// 正文的次要层：预览、追加的段落；“增强对比度”时再深（浅）一层。
@@ -93,4 +75,13 @@ extension Color {
     static let glyphTone = dynamic(light: 0x5C9CCB, dark: 0x74A3C8)
     /// 红日：只表示“这一天写了”和图标里的太阳，不是主题色。
     static let sun = dynamic(light: 0xE2452F, dark: 0xE65540)
+    /// 深色下浮在内容上的纸：比页面、比卡片都亮一层。手表只有深色，纸就是这个颜色。
+    static let nightSheet = Color(red: 0.118, green: 0.165, blue: 0.231)
+}
+
+extension View {
+    /// 自己画的图标（`glyph.*`）的三层：线是墨色，一块平涂的水色，红点。
+    func glyphTones() -> some View {
+        symbolRenderingMode(.palette).foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+    }
 }

@@ -488,8 +488,7 @@ struct SwitchDrawing {
     }
 
     var marks: [Mark] {
-        let traits = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.accessibilityContrast = high ? .high : .normal }
-        func fixed(_ color: Color) -> UIColor { UIColor(color).resolvedColor(with: traits) }
+        let fixed = ResolvedColors(dark: dark, high: high)
         let ink = fixed(.ink), sheet = UIColor(NoteSlip.inks(.plain, brand: brand, dark: dark, high: high).paper), tone = fixed(.glyphTone), ground = TagInks.ground(for: fixed(brand))
         let floor = dark ? fixed(.canvas) : fixed(.tile).blended(with: ink, 0.06)
         let slot = Path(roundedRect: Self.slot, cornerRadius: Self.slotRadius)

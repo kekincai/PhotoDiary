@@ -132,7 +132,7 @@ struct MemoryCard<Photo: View>: View {
 
     /// 压在照片上的看照片亮不亮，压在邮票上的看票面是不是夜里。
     private func ink(_ layout: MemoryCardLayout, night: Bool) -> some View {
-        let dark = Color(red: 0.08, green: 0.14, blue: 0.23), side = layout.mark.width * 1.1
+        let dark = Color.navy, side = layout.mark.width * 1.1
         let stamp = Rectangle()
             .frame(width: MemoryCardLayout.stamp.width * layout.scale, height: MemoryCardLayout.stamp.height * layout.scale)
             .rotationEffect(PostageStamp.tilt)

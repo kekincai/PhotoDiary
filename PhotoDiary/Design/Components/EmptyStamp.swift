@@ -50,8 +50,7 @@ struct EmptyStamp: View {
             .overlay {
                 Image("glyph.\(glyph)")
                     .font(.system(size: 36, weight: .medium))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                    .glyphTones()
             }
             .overlay(alignment: .bottomTrailing) {
                 if stamped {

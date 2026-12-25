@@ -47,7 +47,6 @@ struct SearchView: View {
     @State private var startRequests = 0
     /// 开始输入、清空文字时页面不在顶上就加一：滑回顶上，查询单回到原位。
     @State private var slipRequests = 0
-    @Environment(\.isWide) private var wide
     @Environment(\.assistiveTechnology) private var assistive
     /// 地点那一排的高度、时间一行几张跟着字号走，和票自己算的一样。
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
@@ -486,8 +485,7 @@ struct SearchView: View {
     private var searchBar: some View {
         HStack(spacing: 0) {
             Image("glyph.search")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                .glyphTones()
                 .font(.system(size: 20, weight: .medium))
                 .frame(width: 50)
                 .slipStub(.leading)

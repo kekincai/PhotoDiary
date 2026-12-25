@@ -21,9 +21,9 @@ enum NoteSlip {
     /// 正文那一截：到撕线为止。`band` 是表头带的高，`crossings` 是下面竖撕线碰上来的地方。
     static func body(size: CGSize, band: CGFloat, crossings: [CGFloat], brand: Color, dark: Bool, high: Bool, scale: CGFloat) -> TicketDrawing {
         let piece = TicketPiece(size: size, tears: .bottom, radius: radius, scale: scale), inks = inks(.plain, brand: brand, dark: dark, high: high)
-        let traits = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.accessibilityContrast = high ? .high : .normal }
-        let ink = UIColor(Color.ink).resolvedColor(with: traits), sheet = UIColor(inks.paper)
-        let deep = dark ? sheet.blended(with: ink, 0.12) : UIColor(Color.tile).resolvedColor(with: traits).blended(with: ink, 0.05)
+        let fixed = ResolvedColors(dark: dark, high: high)
+        let ink = fixed(.ink), sheet = UIColor(inks.paper)
+        let deep = dark ? sheet.blended(with: ink, 0.12) : fixed(.tile).blended(with: ink, 0.05)
         let px = piece.pixel, paper = piece.paper
         let headed = Color(sheet.blended(with: deep, 0.6)), line = Color(ink.withAlphaComponent(high ? 0.45 : 0.18))
         func across(_ y: CGFloat, _ inset: CGFloat) -> Path {
@@ -74,16 +74,16 @@ enum NoteSlip {
     static func inks(_ kind: NoteAction.Kind, brand: Color, dark: Bool, high: Bool, stub: Bool = false) -> PaperInks {
         var out = PaperInks(brand: brand, dark: dark, high: high, filled: kind == .primary)
         guard kind != .primary else { return out }
-        let traits = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.accessibilityContrast = high ? .high : .normal }
+        let fixed = ResolvedColors(dark: dark, high: high)
         if dark {
             let sheet = UIColor(out.paper), ink = UIColor(out.ink)
             out.edge = Color(sheet.blended(with: ink, high ? 0.7 : 0.45))
             if stub, kind != .destructive { out.paper = Color(sheet.blended(with: ink, 0.08)) }
         } else {
-            out.paper = Color(UIColor(Color.paperCard).resolvedColor(with: traits))
+            out.paper = Color(fixed(.paperCard))
         }
         if kind == .destructive {
-            let sheet = UIColor(out.paper), red = UIColor(Color.red).resolvedColor(with: traits)
+            let sheet = UIColor(out.paper), red = fixed(.red)
             out.paper = Color(sheet.blended(with: red, 0.12)); out.side = Color(sheet.blended(with: red, 0.62)); out.edge = Color(sheet.blended(with: red, 0.4))
             out.frame = Color(red); out.ink = Color(red)
         }

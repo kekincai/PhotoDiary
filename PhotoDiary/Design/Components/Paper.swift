@@ -14,8 +14,7 @@ struct PaperInks: Equatable {
 
     /// `filled`：整张平涂主题色，印在上面的都是白的。
     init(brand: Color, dark: Bool, high: Bool, filled: Bool = false) {
-        let traits = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.accessibilityContrast = high ? .high : .normal }
-        func fixed(_ color: Color) -> UIColor { UIColor(color).resolvedColor(with: traits) }
+        let fixed = ResolvedColors(dark: dark, high: high)
         let line = fixed(.ink), tone = fixed(.glyphTone), accent = fixed(brand)
         if filled {
             let ground = TagInks.ground(for: accent), deep = Color(ground.blended(with: .black, 0.4))
@@ -25,7 +24,7 @@ struct PaperInks: Equatable {
             tear = .white.opacity(0.65); rule = .white.opacity(0.4); ink = .white; faded = .white.opacity(0.8)
         } else {
             // 深色下的纸比页面、比卡片都亮一层，浮在内容上才看得出边。
-            let sheet = dark ? UIColor(red: 0.118, green: 0.165, blue: 0.231, alpha: 1) : fixed(.tile)
+            let sheet = dark ? UIColor(Color.nightSheet) : fixed(.tile)
             paper = Color(sheet); stub = Color(sheet.blended(with: tone, dark ? 0.16 : 0.15)); picked = Color(sheet.blended(with: tone, dark ? 0.3 : 0.26))
             side = Color(sheet.blended(with: line, high ? 0.85 : 0.62)); gap = Color(sheet.blended(with: line, high ? 0.7 : 0.42))
             edge = Color(sheet.blended(with: line, high ? 0.6 : 0.3))
@@ -34,6 +33,17 @@ struct PaperInks: Equatable {
             ink = Color(line); faded = Color(line.withAlphaComponent(high ? 0.85 : 0.55))
         }
     }
+}
+
+/// 某一种深浅、对比度下的定色。纸上的颜色是混出来的：先把会跟着系统变的颜色定成这一种情形下的值，再混。
+struct ResolvedColors {
+    private let traits: UITraitCollection
+
+    init(dark: Bool, high: Bool) {
+        traits = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.accessibilityContrast = high ? .high : .normal }
+    }
+
+    func callAsFunction(_ color: Color) -> UIColor { UIColor(color).resolvedColor(with: traits) }
 }
 
 extension UIColor {

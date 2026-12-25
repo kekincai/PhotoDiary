@@ -166,8 +166,7 @@ struct WeekTickets: View {
     }
 
     private func drawing(_ layout: WeekTicketsLayout) -> WeekTicketsDrawing {
-        let inks = stock(), traits = UITraitCollection(userInterfaceStyle: stock.dark ? .dark : .light)
-        func fixed(_ color: Color) -> UIColor { UIColor(color).resolvedColor(with: traits) }
+        let inks = stock(), fixed = ResolvedColors(dark: stock.dark, high: stock.high)
         return WeekTicketsDrawing(layout: layout, tickets: week.prefix(WeekTicketsLayout.days).map { .init(kind: WeekTicketKind($0.day, today: today), wrote: $0.wrote) },
                                   inks: inks, ground: Color(TagInks.ground(for: fixed(brand))), accent: Color(fixed(brand)),
                                   pale: Color(fixed(inks.paper).blended(with: fixed(.canvas), 0.62)))

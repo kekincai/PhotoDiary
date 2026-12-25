@@ -225,7 +225,7 @@ struct PaperShadow: View {
     var body: some View {
         StampEdge(radius: edge)
             .fill(.black)
-            .shadow(color: Color(red: 0.08, green: 0.14, blue: 0.23).opacity(0.10), radius: 6, y: 3)
+            .shadow(color: Color.navy.opacity(0.10), radius: 6, y: 3)
             .mask(alignment: .bottom) {
                 Rectangle()
                     .padding(.horizontal, -SharePaper.border)

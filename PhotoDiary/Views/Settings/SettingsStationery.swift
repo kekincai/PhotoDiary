@@ -78,7 +78,7 @@ struct SamplePostcard: View {
         return PostageStamp(moment: SceneCard.Moment(sunset), scale: scale)
             .overlay {
                 Postmark(place: DiaryDates.year(day.date), date: DiaryDates.postmark(day.date), scale: scale)
-                    .foregroundStyle(Color(red: 0.08, green: 0.14, blue: 0.23).opacity(0.8))
+                    .foregroundStyle(Color.navy.opacity(0.8))
                     .fixedSize()
                     .offset(x: -42 * scale, y: 14 * scale)
             }
