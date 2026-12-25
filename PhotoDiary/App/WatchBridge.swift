@@ -60,7 +60,7 @@ final class WatchBridge: NSObject {
         self.store = store
     }
 
-    /// 测试之间清空队列和状态。
+    /// 测试之间清空队列和状态。只给测试用：这是个单例，不清的话上一条测试的队列会带到下一条。
     func resetForTesting() {
         pendingWrites = []
         written = []

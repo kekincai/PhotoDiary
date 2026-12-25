@@ -17,7 +17,7 @@ struct ReminderPicture: View {
     static var clip: CGRect {
         CGRect(x: (1 - thumbnail / size.width) / 2, y: (1 - thumbnail / size.height) / 2, width: thumbnail / size.width, height: thumbnail / size.height)
     }
-    /// 照片在图里的位置（没算那一点点歪）。
+    /// 照片在图里的位置（没算那一点点歪）。画的时候不用它，测试拿它核对收着时的小方块整个落在照片里。
     static var window: CGRect {
         let inset = border + margin
         return CGRect(x: inset, y: inset, width: size.width - inset * 2, height: size.height - inset - foot - border)

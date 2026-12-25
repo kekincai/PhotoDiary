@@ -31,7 +31,7 @@ final class WidgetBridge {
         last = nil
     }
 
-    /// 不等防抖，现在就写。
+    /// 不等防抖，现在就写。只给测试用：App 自己都走 `scheduleUpdate`。
     func updateNow() async {
         task?.cancel()
         await update()

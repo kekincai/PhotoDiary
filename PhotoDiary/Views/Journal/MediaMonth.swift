@@ -11,7 +11,6 @@ final class MediaMonth {
     fileprivate(set) var shown = false
     /// 纸签那块地方没有题字（见 `AlbumLayout.pillMonth`）。
     private(set) var clear = false
-    var visible: Bool { shown && clear }
     @ObservationIgnored fileprivate var hiding: Task<Void, Never>?
     @ObservationIgnored private var key: Int?
 

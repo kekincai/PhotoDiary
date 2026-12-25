@@ -3,13 +3,12 @@ import Foundation
 import UIKit
 @testable import PhotoDiary
 
-/// 桌面长按图标的快捷操作：类型和链接互转、按状态列哪几项、点了以后交给 DeepLinkInbox。
+/// 桌面长按图标的快捷操作：类型和链接、按状态列哪几项、点了以后交给 DeepLinkInbox。
 @MainActor
 struct HomeScreenShortcutTests {
     @Test func typeAndLinkRoundTrip() {
         for shortcut in HomeScreenShortcut.allCases {
             #expect(HomeScreenShortcut(type: shortcut.type) == shortcut)
-            #expect(HomeScreenShortcut(link: shortcut.link) == shortcut)
         }
         #expect(HomeScreenShortcut.write.link == .writeLatest)
         #expect(HomeScreenShortcut.camera.link == .camera)
@@ -17,9 +16,6 @@ struct HomeScreenShortcutTests {
         #expect(HomeScreenShortcut.search.link == .search(""))
         #expect(HomeScreenShortcut(type: "photodiary.shortcut.settings") == nil)
         #expect(HomeScreenShortcut(type: "") == nil)
-        // 带文字的搜索、某一篇不是快捷操作。
-        #expect(HomeScreenShortcut(link: .search("京都")) == nil)
-        #expect(HomeScreenShortcut(link: .today) == nil)
         #expect(Set(HomeScreenShortcut.allCases.map(\.type)).count == HomeScreenShortcut.allCases.count)
     }
 

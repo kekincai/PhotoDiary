@@ -72,14 +72,14 @@ struct JournalViewsTests {
         #expect(await eventually(timeout: .seconds(4)) { !month.shown })
         // 滚着时页眉来了：让开；过去了再出来。
         month.phaseChanged(to: .interacting)
-        #expect(month.visible)
+        #expect(month.shown && month.clear)
         month.look(at: nil)
-        #expect(!month.visible && month.shown && month.month == shown)
+        #expect(!month.clear && month.shown && month.month == shown)
         month.look(at: try #require(DayStamp(year: 2026, month: 11, day: 14)))
-        #expect(month.visible && month.month != shown)
+        #expect(month.shown && month.clear && month.month != shown)
         // 滚着时点标签回顶：立刻收，后面没有 idle 也不留着。
         month.phaseChanged(to: .animating)
-        #expect(!month.visible && !month.shown)
+        #expect(!month.shown)
         // 滚着时换了视图：下次回来不在。
         month.phaseChanged(to: .decelerating)
         month.reset()

@@ -27,16 +27,6 @@ enum HomeScreenShortcut: String, CaseIterable {
         }
     }
 
-    init?(link: DeepLink) {
-        switch link {
-        case .writeLatest: self = .write
-        case .camera: self = .camera
-        case .onThisDay: self = .onThisDay
-        case .search(""): self = .search
-        default: return nil
-        }
-    }
-
     /// 标题的 key（都在 Localizable.xcstrings 里）。
     private var titleKey: String.LocalizationValue {
         switch self {
