@@ -145,6 +145,7 @@ struct MemoryCard<Photo: View>: View {
         .compositingGroup()
         .frame(width: side, height: side)
         .mask { Postmark(place: DiaryDates.postmark(entry.displayDate), date: DiaryDates.year(entry.displayDate), scale: layout.markScale) }
+        .background { Postmark(place: DiaryDates.postmark(entry.displayDate), date: DiaryDates.year(entry.displayDate), scale: layout.markScale).postmarkDent(scale: layout.markScale) }
     }
 }
 

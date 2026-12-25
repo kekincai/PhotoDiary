@@ -250,6 +250,7 @@ private struct PostmarkInk: ViewModifier {
         .compositingGroup()
         .frame(width: side, height: side)
         .mask { content }
+        .background { content.postmarkDent(scale: layout.scale) }
     }
 }
 

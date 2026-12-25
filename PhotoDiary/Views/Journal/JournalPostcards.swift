@@ -1,5 +1,6 @@
 import Photos
 import SealKit
+import NaturalLanguage
 import SwiftUI
 
 // 列表里的一篇是一张明信片的收信面：照片贴在卡上，旁边（或下面）是通信栏——
@@ -177,6 +178,7 @@ struct CardWriting: View {
         while start < string.length, out.count < limit {
             let room = width(from + out.count)
             var range = NSRange(location: start, length: max(1, CTTypesetterSuggestLineBreak(setter, start, Double(room - 2))))
+            if out.count < limit - 1 { range.length = tidy(range, in: string) - range.location }
             start = range.upperBound
             var line = Line(width: room)
             if range.location < head {
@@ -193,6 +195,34 @@ struct CardWriting: View {
         }
         return out
     }
+
+    /// 系统给的断行是“排满就换”，这里回头让一两个字下去：不把一个词拆在两行，段末不剩孤零零的一个字。返回这一行该在哪里断。
+    /// 只往前挪，最多让三个字，所以行尾会短一点，不会排不下。
+    private static func tidy(_ range: NSRange, in string: NSString) -> Int {
+        var end = range.upperBound
+        guard end < string.length, range.length > 4 else { return end }
+        // 词：断在词的中间、而且词头就在这一行的最后两个字里，整个词一起下去。
+        let from = max(range.location, end - 8), near = string.substring(with: NSRange(location: from, length: min(string.length, end + 8) - from))
+        words.string = near
+        let at = String.Index(utf16Offset: end - from, in: near)
+        if at < near.endIndex {
+            let word = NSRange(words.tokenRange(at: at), in: near)
+            let head = from + word.location
+            if head < end, end - head <= 2, head > range.location + 2, near[at].isLetter { end = head }
+        }
+        // 孤字：剩下的不到两个字（标点不算），这一行再让一个字下去。
+        let left = string.substring(from: end).filter { !$0.isPunctuation && !$0.isWhitespace }.count
+        if left < 2, end == range.upperBound, end - range.location > 2 {
+            end = string.rangeOfComposedCharacterSequence(at: end - 1).location
+        }
+        // 开引号、开括号不留在行尾。
+        while end - range.location > 2, let last = string.substring(with: string.rangeOfComposedCharacterSequence(at: end - 1)).first, "“‘「『（《〈【".contains(last) {
+            end = string.rangeOfComposedCharacterSequence(at: end - 1).location
+        }
+        return end
+    }
+
+    private static let words = NLTokenizer(unit: .word)
 }
 
 // MARK: 邮编
@@ -355,6 +385,11 @@ struct ReplyCard<Photo: View>: View {
         .compositingGroup()
         .mask {
             Postmark(place: Postmark.legend(for: entry), date: DiaryDates.postmark(entry.displayDate), year: DiaryDates.year(entry.displayDate), scale: layout.markScale)
+                .position(layout.mark)
+        }
+        .background {
+            Postmark(place: Postmark.legend(for: entry), date: DiaryDates.postmark(entry.displayDate), year: DiaryDates.year(entry.displayDate), scale: layout.markScale)
+                .postmarkDent(scale: layout.markScale)
                 .position(layout.mark)
         }
         .allowsHitTesting(false)

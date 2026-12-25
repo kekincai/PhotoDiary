@@ -78,7 +78,7 @@ struct SamplePostcard: View {
         return PostageStamp(moment: SceneCard.Moment(sunset), scale: scale)
             .overlay {
                 Postmark(place: DiaryDates.year(day.date), date: DiaryDates.postmark(day.date), scale: scale)
-                    .foregroundStyle(Color.navy.opacity(0.8))
+                    .struck(Postmark.Ink.onPhoto(bright: true))
                     .fixedSize()
                     .offset(x: -42 * scale, y: 14 * scale)
             }
@@ -218,7 +218,7 @@ struct VersionPostmark: View {
     var body: some View {
         let name = String(localized: "照片日记", bundle: .app, locale: .app)
         Postmark(place: name, date: Self.version, scale: Self.diameter / Postmark.diameter)
-            .foregroundStyle(Color.ink.opacity(0.8))
+            .struck(Postmark.Ink.onPaper(.ink))
             // 邮戳自己斜 12°，这里只要斜 8°。
             .rotationEffect(.degrees(-8) - Postmark.tilt)
             .frame(maxWidth: .infinity)
