@@ -26,11 +26,6 @@ enum IconGenerator {
             }
         }
         try Data(launchContents.utf8).write(to: URL(filePath: "\(assets)/LaunchMark.imageset/Contents.json"))
-        let shortcut = "\(assets)/ShortcutSeal.imageset"
-        for scale in 2...3 {
-            try png(shortcutSeal(scale: CGFloat(scale))).write(to: URL(filePath: "\(shortcut)/seal@\(scale)x.png"))
-        }
-        try Data(shortcutContents.utf8).write(to: URL(filePath: "\(shortcut)/Contents.json"))
         let arguments = CommandLine.arguments
         if let flag = arguments.firstIndex(of: "--preview"), flag + 1 < arguments.count {
             try Preview.write(to: URL(filePath: arguments[flag + 1], directoryHint: .isDirectory))
@@ -147,29 +142,6 @@ enum IconGenerator {
         { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "seal-dark@3x.png", "idiom" : "universal", "scale" : "3x" }
       ],
       "info" : { "author" : "xcode", "version" : 1 }
-    }
-
-    """
-
-    /// 桌面长按图标的快捷操作“写日记”：35×35 pt 的画布，印约 28 pt，字和圈镂空；纯黑加 alpha，系统按模板着色。
-    static func shortcutSeal(scale: CGFloat) -> CGImage {
-        let canvas = Int((35 * scale).rounded()), face = Int((28 * scale).rounded())
-        let cg = context(canvas, canvas, opaque: false)
-        if let seal = SealInk.impression(pixels: face, style: .init(tone: .tinted)) {
-            let inset = CGFloat(canvas - face) / 2
-            put(seal, in: CGRect(x: inset, y: inset, width: CGFloat(face), height: CGFloat(face)), cg)
-        }
-        return cg.makeImage()!
-    }
-
-    static let shortcutContents = """
-    {
-      "images" : [
-        { "filename" : "seal@2x.png", "idiom" : "universal", "scale" : "2x" },
-        { "filename" : "seal@3x.png", "idiom" : "universal", "scale" : "3x" }
-      ],
-      "info" : { "author" : "xcode", "version" : 1 },
-      "properties" : { "template-rendering-intent" : "template" }
     }
 
     """

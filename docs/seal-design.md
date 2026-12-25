@@ -24,7 +24,7 @@
 深色图标是同一幅画的夜色；单色图标是深色那张去色（系统只按亮度着色）。
 
 图标、Watch 图标、启动屏的印都由 `Tools/AppIcon/generate.sh` 生成，画法在 `Tools/AppIcon/make-icon.swift`。
-桌面快捷操作的图标不再是印：是自己画的那套图标的单色模板图 `shortcut.<名字>`，由 `Tools/Glyphs/generate.sh` 导出（脚本里还在写的 `ShortcutSeal` 图片集，App 已经不用）。
+桌面快捷操作的图标不再是印：是自己画的那套图标的单色模板图 `shortcut.<名字>`，由 `Tools/Glyphs/generate.sh` 导出。
 改之前先 `Tools/AppIcon/generate.sh --preview <目录>` 看样张（`icons.png`、`seals.png`），再覆盖资源。
 
 ## 印（`DiarySeal`，在 `SealKit/Mark.swift`）
