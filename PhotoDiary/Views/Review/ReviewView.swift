@@ -415,39 +415,108 @@ private struct TagsSection: View {
     }
 }
 
-/// 回顾页最底下的设置入口：和查询单一样的一张单据——左边票根上是设置的图标，票面写着“设置”和里面有什么。
+/// 回顾页最底下的设置入口：一道暖帘。设置页是邮局的窗口，这里就是它的门口——
+/// 竹竿上挂着三幅藏青的布，中间一幅染着白色的丸纹，里面是设置的图标；按下去布往两边荡开一点。帘子下面写“设置”和里面有什么。
 private struct SettingsSlip: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        Button { router.showSettings = true } label: {
-            HStack(spacing: 0) {
-                Image("glyph.settings")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
-                    .font(.system(size: 22, weight: .medium))
-                    .frame(width: 56)
-                    .slipStub(.leading)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("设置").font(.headline).foregroundStyle(Color.ink)
-                    Text("外观、印章、提醒、语言、导出").font(.footnote).foregroundStyle(Color.meta)
-                        .lineLimit(2).multilineTextAlignment(.leading)
+        Button { router.showSettings = true } label: { NorenFace() }
+            .buttonStyle(.card)
+            .frame(maxWidth: 520)
+            .padding(.horizontal, Metrics.page + 6)
+            .padding(.top, 14)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
+private struct NorenFace: View {
+    @Environment(\.cardPressed) private var pressed
+    @Environment(\.colorScheme) private var scheme
+
+    private static let height: CGFloat = 104
+
+    var body: some View {
+        let dark = scheme == .dark
+        VStack(spacing: 12) {
+            ZStack {
+                Canvas { context, size in
+                    let w = size.width, rodY: CGFloat = 9, top: CGFloat = 15, bottom = size.height - 8
+                    let navy = dark ? Color(red: 0.17, green: 0.29, blue: 0.47) : Color(red: 0.10, green: 0.19, blue: 0.33)
+                    let fold = navy.mix(with: .white, by: dark ? 0.10 : 0.13), deep = navy.mix(with: .black, by: 0.28)
+                    let inset: CGFloat = 14, cloth = w - inset * 2, panel = cloth / 3, slit = top + (bottom - top) * 0.34, sway: CGFloat = pressed ? 5 : 0
+
+                    // 帘子后面的门洞：一片暗下去的影，布荡开时露出来。
+                    context.fill(Path(CGRect(x: inset + 2, y: top + 4, width: cloth - 4, height: bottom - top - 10)), with: .color(.black.opacity(dark ? 0.45 : 0.16)))
+                    // 布在纸上的影。
+                    context.fill(Path(CGRect(x: inset, y: bottom - 2, width: cloth, height: 9)),
+                                 with: .linearGradient(Gradient(colors: [.black.opacity(dark ? 0.4 : 0.16), .clear]), startPoint: CGPoint(x: 0, y: bottom - 2), endPoint: CGPoint(x: 0, y: bottom + 7)))
+
+                    // 三幅布：上面一截连着，下面各自垂着；左右两幅按下时往外荡。
+                    for i in 0..<3 {
+                        let x0 = inset + panel * CGFloat(i), x1 = x0 + panel, push = CGFloat(i - 1) * sway
+                        var p = Path()
+                        p.move(to: CGPoint(x: x0, y: top)); p.addLine(to: CGPoint(x: x1, y: top)); p.addLine(to: CGPoint(x: x1, y: slit))
+                        // 下摆不是直的：布垂着有一点弧。
+                        p.addQuadCurve(to: CGPoint(x: x1 - 1.2 + push, y: bottom - 1), control: CGPoint(x: x1 - 0.4 + push * 0.4, y: (slit + bottom) / 2))
+                        p.addQuadCurve(to: CGPoint(x: x0 + 1.2 + push, y: bottom - 1), control: CGPoint(x: (x0 + x1) / 2 + push, y: bottom + 2.5))
+                        p.addQuadCurve(to: CGPoint(x: x0, y: slit), control: CGPoint(x: x0 + 0.4 + push * 0.4, y: (slit + bottom) / 2))
+                        p.closeSubpath()
+                        // 每幅布中间鼓、两边暗：一道竖的褶。
+                        context.fill(p, with: .linearGradient(Gradient(stops: [.init(color: deep, location: 0), .init(color: navy, location: 0.18), .init(color: fold, location: 0.5), .init(color: navy, location: 0.82), .init(color: deep, location: 1)]),
+                                                              startPoint: CGPoint(x: x0, y: 0), endPoint: CGPoint(x: x1, y: 0)))
+                        var inside = context
+                        inside.clip(to: p)
+                        // 染出来的两道白：下摆上面一粗一细。
+                        let band = bottom - 19
+                        inside.fill(Path(CGRect(x: x0 - 6, y: band, width: panel + 12, height: 3.2)), with: .color(.white.opacity(0.92)))
+                        inside.fill(Path(CGRect(x: x0 - 6, y: band + 6, width: panel + 12, height: 1.1)), with: .color(.white.opacity(0.8)))
+                        // 上沿和下摆的缝线。
+                        let stitch = StrokeStyle(lineWidth: 0.7, dash: [2.4, 2])
+                        inside.stroke(Path { $0.move(to: CGPoint(x: x0, y: top + 5)); $0.addLine(to: CGPoint(x: x1, y: top + 5)) }, with: .color(.white.opacity(0.4)), style: stitch)
+                        inside.stroke(Path { $0.move(to: CGPoint(x: x0 - 4, y: bottom - 5)); $0.addLine(to: CGPoint(x: x1 + 4, y: bottom - 5)) }, with: .color(.white.opacity(0.35)), style: stitch)
+                        // 布面一点上深下浅的褪色。
+                        inside.fill(Path(CGRect(x: x0, y: top, width: panel, height: bottom - top)),
+                                    with: .linearGradient(Gradient(colors: [.black.opacity(0.18), .clear, .white.opacity(0.05)]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: bottom)))
+                        // 挂在竿上的布耳：每幅两个。
+                        for t in [0.24, 0.76] {
+                            let cx = x0 + panel * t
+                            context.fill(Path(roundedRect: CGRect(x: cx - 6, y: rodY - 6, width: 12, height: top - rodY + 8), cornerRadius: 1.5), with: .color(navy))
+                            context.stroke(Path { $0.move(to: CGPoint(x: cx - 6, y: top + 1)); $0.addLine(to: CGPoint(x: cx + 6, y: top + 1)) }, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 0.6, dash: [1.6, 1.4]))
+                        }
+                    }
+
+                    // 竹竿：从布耳里穿过去，两头露出来，有竹节和一线高光。
+                    let bamboo = Color(red: 0.78, green: 0.66, blue: 0.44), node = Color(red: 0.52, green: 0.40, blue: 0.22)
+                    let rod = CGRect(x: 0, y: rodY - 3.2, width: w, height: 6.4)
+                    var behind = context
+                    // 只画露在布耳外面的那几段：竿在布耳里面。
+                    var gaps = Path(rod)
+                    for i in 0..<3 { for t in [0.24, 0.76] { gaps = gaps.subtracting(Path(CGRect(x: inset + panel * (CGFloat(i) + t) - 6, y: 0, width: 12, height: 20))) } }
+                    behind.clip(to: gaps)
+                    behind.fill(Path(roundedRect: rod, cornerRadius: 3.2), with: .linearGradient(Gradient(colors: [bamboo.mix(with: .white, by: 0.35), bamboo, node]), startPoint: CGPoint(x: 0, y: rod.minY), endPoint: CGPoint(x: 0, y: rod.maxY)))
+                    for x in [w * 0.06, w * 0.37, w * 0.66, w * 0.95] {
+                        behind.fill(Path(CGRect(x: x, y: rod.minY, width: 1.2, height: rod.height)), with: .color(node))
+                    }
+                    for x in [1.0, w - 3.4] { context.fill(Path(roundedRect: CGRect(x: x, y: rod.minY - 0.6, width: 2.4, height: rod.height + 1.2), cornerRadius: 1), with: .color(node)) }
                 }
-                .padding(.leading, 14)
-                .padding(.vertical, 12)
-                Spacer(minLength: 8)
-                Image("glyph.chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.meta).padding(.trailing, 14)
+                // 丸纹：染在中间那幅上的白圈，里面是设置的图标。
+                ZStack {
+                    Circle().strokeBorder(.white.opacity(0.95), lineWidth: 2.2).frame(width: 46, height: 46)
+                    Circle().strokeBorder(.white.opacity(0.7), lineWidth: 0.7).frame(width: 38, height: 38)
+                    Image("glyph.settings").symbolRenderingMode(.monochrome).font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
+                }
+                .offset(y: -6)
             }
-            .frame(minHeight: 64)
-            .contentShape(.rect)
-            .paperField(cornerRadius: 6)
+            .frame(height: Self.height)
+            VStack(spacing: 3) {
+                Text("设置").font(.headline).tracking(6).foregroundStyle(Color.ink).padding(.leading, 6)
+                Text("外观、印章、提醒、语言、导出").font(.footnote).foregroundStyle(Color.meta).multilineTextAlignment(.center)
+            }
         }
-        .buttonStyle(.card)
-        .frame(maxWidth: 640)
-        .padding(.horizontal, Metrics.page)
-        .padding(.top, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .contentShape(Rectangle())
+        .animation(.spring(response: 0.3, dampingFraction: 0.55), value: pressed)
     }
 }
