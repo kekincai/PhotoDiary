@@ -48,9 +48,17 @@ PHPhotoLibrary（照片说明是唯一正本）
 | 一张纸上的颜色、某种深浅下的定色 | `PaperInks`、`ResolvedColors`（`Design/Components/Paper.swift`）；荷札的 `TagInks` 从 `PaperInks` 取共有的六种 |
 | 撕线、缺口、印框，按住一张票时的下沉（`PiecePressStyle`） | `Design/Components/TicketPiece.swift` |
 | “没有完成”的出错便笺 | `View.errorNote(_:)`（`Design/Components/NoteDialog.swift`） |
-| 齿孔边 | `Shared/Design/StampEdge.swift` |
+| 齿孔边；一排孔怎么匀开（`Perforation.centres`，票边、票间、附票、票根的孔都按它算） | `Shared/Design/StampEdge.swift` |
 | 外面进来的入口 | `DeepLink` → `DeepLinkInbox` → `Router.open`；能进日志的只有 `DeepLink.kind` |
-| 持久化的键 | 各自的类型旁边一个 `storageKey` 常量（见 backlog 的键表） |
+| 持久化的键 | 各自的类型旁边一个常量（`storageKey` 之类），`@AppStorage` / `@SceneStorage` 里不写字面量 |
+| 启动参数（界面测试和截图脚本用） | `LaunchOptions`（`PhotoDiary/App/LaunchOptions.swift`） |
+| 列表的顺序（新的在前，按月分组靠它） | `DiaryEntry.newestFirst` |
+| 设备有没有相机 | `Router.hasCamera`（问系统只在 `HomeScreenShortcuts.deviceHasCamera`） |
+| 最近的照片（不读说明） | `AssetImages.recentAssets(limit:editableOnly:)` |
+| 按语言找文字包、界面的 locale | `Bundle.language(_:)`、`Locale.interface(_:)`（`Shared/Model/AppLocalization.swift`） |
+| 某一天拍的照片（不读说明）、照片还在不在 | `DayPhotos.photos(on:)`、`DayPhotos.exists(_:)`（`Library/DayPhotos.swift`） |
+| 卡片的投影、按下、跟着字号放大多少、按名字的小歪斜 | `Design/Components/CardPieces.swift` |
+| 票面的纸（浅色白、深色用纸件那张纸） | `PaperInks.ticket(dark:)` |
 | 日志 | `PhotoDiary/App/Log.swift` |
 
 ## 状态归谁
@@ -62,7 +70,7 @@ PHPhotoLibrary（照片说明是唯一正本）
 
 ## 怎么验证一次重构
 
-1. 约定检查：`Tools/lint.sh`（几秒）。每确立一条“唯一出处”，就在这里加一条检查，并在旧写法上确认它会报。
+1. 约定检查：`Tools/lint.sh`（几秒；文字表那一段是 `Tools/lint-strings.py`）。每确立一条“唯一出处”，就在这里加一条检查，并在旧写法上确认它会报。
 2. 三个目标全量编译：`xcodebuild -scheme PhotoDiary -destination 'generic/platform=iOS Simulator' build`。
 3. 单元测试：`Tools/test.sh unit`，约 5 分钟，每批都跑。改了哪条规则，就在 `PhotoDiaryTests` 里把它钉住。
 4. 会动画面的改动：改动前后的 App 各装到同一台模拟器，经 `photodiary://` 链接逐屏打开，浅色深色各拍一遍，逐像素比（写作页不比，见 decisions 的 D6）。
