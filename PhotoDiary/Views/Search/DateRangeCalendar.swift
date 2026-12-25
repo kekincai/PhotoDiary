@@ -140,8 +140,8 @@ struct DateRangeCalendar: View {
                 monthRow.padding(.top, 8)
                 // 子持罫：一粗一细两道线，和明信片的框是同一种。
                 VStack(spacing: 2) {
-                    Rectangle().fill(TimePass.navy.opacity(dark ? 0.5 : 0.9)).frame(height: 1.6)
-                    Rectangle().fill(TimePass.navy.opacity(dark ? 0.4 : 0.7)).frame(height: 0.5)
+                    Rectangle().fill(dark ? Color.ink.opacity(0.55) : TimePass.navy.opacity(0.9)).frame(height: 1.6)
+                    Rectangle().fill(dark ? Color.ink.opacity(0.4) : TimePass.navy.opacity(0.7)).frame(height: 0.5)
                 }
                 .padding(.horizontal, 10).padding(.top, 2)
                 weekdays.padding(.top, 8)
@@ -203,7 +203,7 @@ struct DateRangeCalendar: View {
                 .fixedSize()
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: Self.oldNames[m - 1]).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).tracking(3).fixedSize()
-                Text(verbatim: DiaryDates.monthName(month)).font(.footnote.weight(.medium)).foregroundStyle(Color.meta).fixedSize()
+                Text(verbatim: DiaryDates.monthName(month)).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.meta).fixedSize()
             }
             .accessibilityHidden(true)
             Spacer(minLength: 2)
@@ -216,7 +216,7 @@ struct DateRangeCalendar: View {
     private var imprint: some View {
         HStack(spacing: 8) {
             Circle().fill(Color.sun).frame(width: 9, height: 9)
-            Text("照片日记").font(.system(size: 11, weight: .bold)).tracking(4).foregroundStyle(.white)
+            Text("照片日记").font(.system(size: 11, weight: .bold)).tracking(Locale.app.language.languageCode?.identifier == "en" ? 0.5 : 4).foregroundStyle(.white)
             Spacer()
             Text(verbatim: "\(Self.era.string(from: month))　\(Self.oldNames[Calendar.diary.component(.month, from: month) - 1])")
                 .font(.system(size: 9.5, weight: .medium)).tracking(1).foregroundStyle(.white.opacity(0.75))
@@ -275,7 +275,7 @@ struct DateRangeCalendar: View {
         return HStack(spacing: MonthColumns.plain.spacing) {
             ForEach(Array(DiaryDates.weekdaySymbols.enumerated()), id: \.offset) { i, name in
                 let weekday = (cal.firstWeekday - 1 + i) % 7 + 1
-                Text(name).font(.caption.weight(.semibold))
+                Text(name).font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(weekday == 1 ? Color.sun : weekday == 7 ? Self.saturday : Color.inkSecondary)
                     .frame(maxWidth: .infinity)
             }

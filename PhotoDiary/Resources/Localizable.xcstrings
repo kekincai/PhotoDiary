@@ -2695,22 +2695,6 @@
         }
       }
     },
-    "日期范围" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Date Range"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "期間"
-          }
-        }
-      }
-    },
     "日记" : {
       "localizations" : {
         "en" : {

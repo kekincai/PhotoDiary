@@ -18,7 +18,8 @@ nonisolated struct TimePassLayout: Equatable {
     /// 字比这个还大，一行就放不下两张。
     static let pairLimit: CGFloat = 1.2
 
-    var stub: CGFloat { (form ? 58 : low ? 46 : 36) * type }
+    /// 能填的那张字放大以后票根和空隙不跟着一直宽下去：地方留给两个格子。
+    var stub: CGFloat { form ? min(58 * type, 74) : (low ? 46 : 36) * type }
     var band: CGFloat { 21 * type }
     var face: CGRect { CGRect(x: 0, y: band, width: size.width - stub, height: size.height - band) }
 
@@ -38,7 +39,7 @@ nonisolated struct TimePassLayout: Equatable {
 
     /// 空白票上两个等着填的框，中间隔着箭头。
     var boxes: [CGRect] {
-        let gap = (form ? 26 : 34) * type, side = (form ? 10 : 12) * type, w = max((face.width - side * 2 - gap) / 2, 1), h = (form ? 42 : 24) * type, y = face.midY - h / 2
+        let gap = form ? min(26 * type, 32) : 34 * type, side = form ? min(10 * type, 12) : 12 * type, w = max((face.width - side * 2 - gap) / 2, 1), h = (form ? 42 : 24) * type, y = face.midY - h / 2
         return [CGRect(x: side, y: y, width: w, height: h), CGRect(x: side + w + gap, y: y, width: w, height: h)]
     }
 }
