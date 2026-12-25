@@ -95,16 +95,18 @@ private struct PaperContextMenu<Preview: View>: ViewModifier {
     let preview: (CGSize) -> Preview
     @Environment(\.brand) private var brand
     @State private var size: CGSize = .zero
+    @State private var isOpen = false
 
     func body(content: Content) -> some View {
         content
+            .environment(\.paperMenuOpen, isOpen)
             .onGeometryChange(for: CGSize.self, of: { $0.size }) { size = $0 }
             .gesture(PaperPress(secondary: false, action: open))
             .gesture(PaperPress(secondary: true, action: open))
     }
 
     private func open(at origin: CGPoint) {
-        PaperMenus.shared.open(items(), from: CGRect(origin: origin, size: size), brand: brand, preview: AnyView(preview(size)))
+        PaperMenus.shared.open(items(), from: CGRect(origin: origin, size: size), brand: brand, preview: AnyView(preview(size))) { isOpen = $0 }
     }
 }
 
@@ -404,6 +406,8 @@ private struct TicketMotion: ViewModifier {
 }
 
 extension EnvironmentValues {
+    /// 从这一格长按出来的菜单正开着；一开始收就是 false。
+    @Entry var paperMenuOpen = false
     @Entry fileprivate var ticketPressed = false
     /// 翻开、撕走的快慢；测试里放慢了看中间那几帧。
     @Entry var ticketPace = 1.0
@@ -732,7 +736,7 @@ final class PaperMenus {
         return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
 
-    func open(_ items: [PaperMenuItem], from anchor: CGRect, brand: Color, preview: AnyView? = nil) {
+    func open(_ items: [PaperMenuItem], from anchor: CGRect, brand: Color, preview: AnyView? = nil, onChange: @escaping (Bool) -> Void = { _ in }) {
         guard window == nil, !items.isEmpty, let scene = Self.scene else { return }
         let source = scene.keyWindow ?? scene.windows.first
         // iPad 上窗口不一定贴着屏幕边：换成窗口自己的坐标。
@@ -740,6 +744,7 @@ final class PaperMenus {
         let dismissals = PaperMenuDismissals()
         let window = PaperMenuWindow(windowScene: scene)
         let stage = PaperMenuStage(items: items, anchor: anchor, preview: preview, keyboardTop: keyboardTop, dismissals: dismissals) { [weak self] item in
+            onChange(false)
             self?.chose(item)
         } onGone: { [weak self, weak window] in
             self?.gone(window)
@@ -762,6 +767,7 @@ final class PaperMenus {
         }
         self.window = window
         self.dismissals = dismissals
+        onChange(true)
     }
 
     func dismiss() { dismissals.count += 1 }

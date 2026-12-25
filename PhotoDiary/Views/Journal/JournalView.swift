@@ -37,24 +37,25 @@ extension EnvironmentValues {
     @Entry var zoomNamespace: Namespace.ID? = nil
 }
 
-/// 日记：同一份日记的四种视图。白底，大标题随内容滚走；颜色交给照片。
+/// 日记：同一份日记的四种视图。顶上没有条：内容从状态栏底下穿过去，只有右上角一枚纸钮浮着；颜色交给照片。
 /// 视图切换在底部：标签栏收起时“日记”小胶囊旁边就是它（往下滚，或在顶部再点“日记”）；长按“日记”标签也能切。
 struct JournalView: View {
     @Binding var mode: JournalMode
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pastTitle = false
     /// 列表的可见大小（版面按宽度排，开篇照片按高度定上限）。
     @State private var viewport: CGSize = .zero
-    /// 日历刊头的高度，和星期行是不是已经吸顶（刊头整个滚出去了）。
-    @State private var mastheadHeight: CGFloat = 0
-    @State private var weekdaysPinned = false
     /// 列表顶上再往下拉 = 写今天。
     @State private var pull = PullToWrite()
+    /// 照片视图里面值和题字跟着字号长多少。
+    @ScaledMetric(relativeTo: .footnote) private var type: CGFloat = 1
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.displayScale) private var scale
     /// 照片视图滚动时浮出的月份。
     @State private var mediaMonth = MediaMonth()
     @Environment(\.isWide) private var wide
+    @Environment(\.statusBarInset) private var statusBar
     @Environment(\.assistiveTechnology) private var assistive
 
     var body: some View {
@@ -63,38 +64,29 @@ struct JournalView: View {
             case .list, .calendar: scroll
             // 还没有日记时，照片视图和列表一样显示空状态。
             case .media: if store.diaries.isEmpty { scroll } else { mediaScroll }
-            case .map: MapContent()
+            case .map: JournalMap(title: title) { moreMenu }
             }
         }
         .id(mode)
         .transition(.opacity)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: mode)
         .onChange(of: mode) {
-            pastTitle = false
-            weekdaysPinned = false
             router.resetScroll(.journal)
         }
 
+        .task { CoastView.warm() }
         .navigationTitle("日记")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(mode == .media && !pastTitle && !store.diaries.isEmpty ? .dark : nil, for: .navigationBar)
-        // 照片视图的照片一直铺到屏幕顶上，大标题滚走了才有纸。
-        .paperBar(line: mode != .calendar, paper: mode != .media || pastTitle || store.diaries.isEmpty, fixed: mode == .map)
+        // 日历的刊头上写着“日记”；别的视图没有大标题，留一个给 VoiceOver。
+        .openTop(spoken: mode == .calendar ? nil : title)
+        // 有导航栏在，系统会给地图垫一条模糊的亮底：手机上地图视图不要导航栏，那两枚纸件由地图自己放在同一个位置。
+        .toolbarVisibility(mode == .map && !wide ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                // 列表用系统的行内标题，一直在；日历、照片的大标题滚走后才出现。
-                Text("日记")
-                    .font(.headline)
-                    // 自己画的标题不跟 UINavigationBar 的 titleTextAttributes 走，墨色要自己给。
-                    .foregroundStyle(Color.ink)
-                    .opacity(showsInlineTitle ? 1 : 0)
-                    .animation(.easeOut(duration: 0.15), value: pastTitle)
-                    .accessibilityHidden(!showsInlineTitle)
-            }
             WideAddButton()
             PaperToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
     }
+
+    private var title: String { String(localized: "日记", bundle: .app, locale: .app) }
 
     // MARK: 列表、日历
 
@@ -102,34 +94,24 @@ struct JournalView: View {
     /// 监听挂在滚动视图上，不挂在列表行里（滚远后行会被回收，收不到通知）。
     private static let topID = "journal-top"
 
-    private var showsInlineTitle: Bool { mode == .list || mode == .map || pastTitle }
+    /// 第一行内容和右上角的纸钮并排：不是版铭、刊头的（进度、提示、空状态）要让到纸钮下面。
+    static let buttonRow: CGFloat = 48
+    /// 右上角的纸钮连左边的空，从版纸的右边纸量起占多宽。
+    static let buttonWidth: CGFloat = 48
 
     private var scroll: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 if mode == .calendar {
                     TitleBlock(subtitle: subtitle, wrote: store.writtenThisMonth > 0)
                         .id(Self.topID)
-                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { mastheadHeight = $0 }
-                    Section {
-                        CalendarContent()
-                    } header: {
-                        WeekdayHeader()
-                            .padding(.top, 16)
-                            // 吸顶以后，星期行上面（它自己的上边距、导航栏、状态栏）也是纸色：
-                            // 不然从星期行底下滚过去的日期和照片会在导航栏里又糊着露出来。
-                            .background {
-                                Color.canvas
-                                    .padding(.top, -400)
-                                    .opacity(weekdaysPinned ? 1 : 0)
-                                    .animation(.easeOut(duration: 0.12), value: weekdaysPinned)
-                            }
-                    }
+                    // 星期写在每个月自己的版上，不吸顶：吸着的话顶上又是一条。
+                    CalendarContent()
                 } else {
-                    // 列表没有刊头：回顶锚点是一条看不见的线，标题在导航栏里。
+                    // 列表没有刊头：回顶锚点是一条看不见的线，第一行就是月份。
                     Color.clear.frame(height: 0).id(Self.topID)
-                    ListContent(viewport: viewport)
+                    ListContent(viewport: viewport, clearance: statusBar > 0 ? Self.buttonRow : 0)
                 }
             }
             .padding(.bottom, Metrics.bottomBarInset)
@@ -148,16 +130,7 @@ struct JournalView: View {
         .background(Color.canvas.ignoresSafeArea())
         .collapsesTabBarOnScroll()
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { viewport = $0 }
-        .onScrollGeometryChange(for: Bool.self) { geo in
-            geo.contentOffset.y + geo.contentInsets.top > 46
-        } action: { _, past in
-            pastTitle = past
-        }
-        .onScrollGeometryChange(for: Bool.self) { geo in
-            mode == .calendar && mastheadHeight > 0 && geo.contentOffset.y + geo.contentInsets.top >= mastheadHeight
-        } action: { _, pinned in
-            weekdaysPinned = pinned
-        }
+        .reachesTop()
         .onChange(of: router.scrollToTopRequests[.journal]) {
             withAnimation(.move) { proxy.scrollTo(Self.topID, anchor: .top) }
         }
@@ -168,52 +141,43 @@ struct JournalView: View {
         PullToWrite.isAvailable(mode: mode, wide: wide, reduceMotion: reduceMotion, assistive: assistive.isRunning)
     }
 
-    // MARK: 照片网格：铺到屏幕顶部，标题压在照片上
+    // MARK: 照片：一个月一版邮票
 
     private var mediaScroll: some View {
-        GeometryReader { viewport in
-            ScrollViewReader { proxy in
-            ScrollView {
-                MediaGridContent()
-                    .id(Self.topID)
-                    .overlay(alignment: .top) {
-                        ZStack(alignment: .top) {
-                            PhotoScrim(edge: .top)
-                                .frame(height: max(190, viewport.safeAreaInsets.top + 92))
-                            TitleBlock(subtitle: subtitle, onPhoto: true)
-                                .padding(.top, viewport.safeAreaInsets.top)
-                                .allowsHitTesting(false)
-                        }
-                    }
-                    .padding(.bottom, Metrics.bottomBarInset)
+        ScrollViewReader { proxy in
+        ScrollView {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: AlbumLayout.top).id(Self.topID)
+                if album.width > 0 { AlbumContent(layout: album) }
             }
-            .scrollIndicators(.hidden)
-            .collapsesTabBarOnScroll()
-            .onScrollPhaseChange { _, phase in mediaMonth.phaseChanged(to: phase) }
-            // 月份看胶囊旁边那一行（导航栏下面）。换行才报一次，不随每一帧重算。
-            .onScrollGeometryChange(for: Int?.self) { geo in
-                MediaGridRows.firstIndex(at: geo.contentOffset.y + viewport.safeAreaInsets.top + 25,
-                                         width: geo.containerSize.width, wide: wide, count: store.diaries.count)
-            } action: { _, index in
-                if let index, store.diaries.indices.contains(index) { mediaMonth.look(at: store.diaries[index].day) }
-            }
-            .overlay(alignment: .topTrailing) {
-                MediaMonthPill(state: mediaMonth)
-                    .padding(.top, viewport.safeAreaInsets.top + 8)
-                    .padding(.trailing, Metrics.page)
-            }
-            .ignoresSafeArea(edges: .top)
-            .onChange(of: router.scrollToTopRequests[.journal]) {
-                withAnimation(.move) { proxy.scrollTo(Self.topID, anchor: .top) }
-            }
-            .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentOffset.y > 120
-            } action: { _, past in
-                pastTitle = past
-            }
-            }
+            .padding(.bottom, Metrics.bottomBarInset)
+        }
+        .scrollIndicators(.hidden)
+        .background(Color.canvas.ignoresSafeArea())
+        .collapsesTabBarOnScroll()
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { viewport = $0 }
+        .onScrollPhaseChange { _, phase in mediaMonth.phaseChanged(to: phase) }
+        // 状态栏下沿滚到了哪一张。换月、要让开题字时才报一次，不随每一帧重算。
+        .onScrollGeometryChange(for: Int?.self) { [album, counts = store.months.map(\.entries.count)] geo in
+            album.pillMonth(at: geo.contentOffset.y + geo.contentInsets.top - AlbumLayout.top, above: geo.contentInsets.top, counts: counts)
+        } action: { _, index in
+            mediaMonth.look(at: index.flatMap { store.months.indices.contains($0) ? store.months[$0].entries.first?.day : nil })
+        }
+        .onDisappear { mediaMonth.reset() }
+        // 和右上角的纸钮在同一行，靠左。
+        .overlay(alignment: .topLeading) {
+            MediaMonthPill(state: mediaMonth)
+                .padding(.top, AlbumLayout.pillTop)
+                .padding(.leading, Metrics.page)
+        }
+        .onChange(of: router.scrollToTopRequests[.journal]) {
+            withAnimation(.move) { proxy.scrollTo(Self.topID, anchor: .top) }
+        }
+        .reachesTop()
         }
     }
+
+    private var album: AlbumLayout { AlbumLayout(width: viewport.width, wide: wide, large: typeSize.isAccessibilitySize, type: type, scale: scale) }
 
     // MARK: 头部
 
@@ -227,56 +191,41 @@ struct JournalView: View {
         return n == 0 ? String(localized: "本月还没写", bundle: .app, locale: .app) : String(localized: "本月写了 \(n) 篇", bundle: .app, locale: .app)
     }
 
+    /// 右上角只剩设置一件事，不再包一层菜单。标签在搜索页里。
     private var moreMenu: some View {
-        PaperMenuButton {
-            [.action("标签", glyph: "tag") { router.push(.tags) },
-             .divider,
-             .action("设置", glyph: "settings") { router.showSettings = true }]
-        } label: {
-            GlyphIcon("更多选项", "more")
-        }
+        Button("设置", glyph: "settings") { router.showSettings = true }
     }
 }
 
-/// 刊头：一行小字（小日 + 副标题）压在大标题上，下面一条细线；照片网格里是白字压在照片上。
+/// 刊头：一行小字（小日 + 副标题）压在大标题上，下面一条细线。日历用。
 /// 本月写过，小日是朱红的；没写过是一个空心圈。
 private struct TitleBlock: View {
     let subtitle: String
-    var onPhoto = false
-    var wrote = false
+    let wrote: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 7) {
                 Group {
-                    if onPhoto {
-                        Circle().fill(Color.white.opacity(0.85)).frame(width: 5, height: 5)
-                    } else if wrote {
-                        Circle().fill(Color.sun).frame(width: 6, height: 6)
+                    if wrote {
+                        Circle().fill(Color.sun)
                     } else {
-                        Circle().strokeBorder(Color.ink.opacity(0.3), lineWidth: 1).frame(width: 6, height: 6)
+                        Circle().strokeBorder(Color.ink.opacity(0.3), lineWidth: 1)
                     }
                 }
+                .frame(width: 6, height: 6)
                 .accessibilityHidden(true)
                 Text(subtitle)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(onPhoto ? Color.white.opacity(0.9) : Color.meta)
+                    .foregroundStyle(Color.meta)
                     .contentTransition(.numericText())
                     .animation(.snappy, value: subtitle)
             }
             Text("日记")
                 .font(.diary(34, bold: true, relativeTo: .largeTitle))
                 .accessibilityAddTraits(.isHeader)
-            if !onPhoto {
-                Rectangle()
-                    .fill(Color.hairline)
-                    .frame(height: 0.5)
-                    .padding(.top, 12)
-                    .accessibilityHidden(true)
-            }
         }
-        .foregroundStyle(onPhoto ? Color.white : Color.ink)
-        .shadow(color: .black.opacity(onPhoto ? 0.25 : 0), radius: 8, y: 1)
+        .foregroundStyle(Color.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.text)
         .padding(.top, 2)

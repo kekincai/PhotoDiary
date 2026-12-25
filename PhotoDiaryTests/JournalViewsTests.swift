@@ -25,18 +25,6 @@ struct JournalViewsTests {
         #expect(SealPlaces.sealsDate(of: Self.entry("没有日期\n— 2026.12.25", on: nil), today: today))
     }
 
-    /// 印只换掉数字，星期和地点照旧；地点里的数字不会被认成日期。
-    @Test func sealReplacesOnlyTheDayNumber() throws {
-        let entry = Self.entry("晚霞", place: "25 号码头"), today = entry.day
-        let parts = try #require(EntryMeta.sealed(entry, today: today))
-        #expect(parts.day == "25")
-        #expect(!parts.after.hasPrefix("25"))
-        #expect(parts.after.hasSuffix("· 25 号码头"))
-        let squeeze: (String) -> String = { $0.filter { !$0.isWhitespace } }
-        #expect(squeeze(parts.before + parts.day + parts.after) == squeeze(EntryMeta.line(entry)))
-        #expect(EntryMeta.sealed(entry, today: DayStamp(year: 2026, month: 12, day: 26)!) == nil)
-    }
-
     // MARK: 某一天的时间
 
     @Test func timeIsLocalToWhereThePhotoWasTaken() throws {
@@ -62,28 +50,6 @@ struct JournalViewsTests {
 
     // MARK: 照片视图的月份
 
-    @Test func gridRowTellsWhichEntryIsOnTop() {
-        // 390 宽 3 列：格宽 128.67，一行连间距 130.67。
-        func first(_ y: CGFloat, count: Int = 20) -> Int? { MediaGridRows.firstIndex(at: y, width: 390, wide: false, count: count) }
-        #expect(first(0) == 0)
-        #expect(first(130) == 0)
-        #expect(first(131) == 3)
-        #expect(first(262) == 6)
-        // 拉过头：停在头尾。
-        #expect(first(-80) == 0)
-        #expect(first(99_999) == 18)
-        #expect(first(99_999, count: 18) == 15)
-        #expect(first(0, count: 0) == nil)
-        #expect(MediaGridRows.firstIndex(at: 0, width: 0, wide: false, count: 5) == nil)
-    }
-
-    @Test func wideGridFitsAsManyColumnsAsItCan() {
-        #expect(MediaGridRows.columns(width: 390, wide: false) == 3)
-        #expect(MediaGridRows.columns(width: 454, wide: true) == 3)   // 150×3 + 2×2
-        #expect(MediaGridRows.columns(width: 453, wide: true) == 2)
-        #expect(MediaGridRows.columns(width: 1024, wide: true) == 6)
-    }
-
     @Test func monthPillStaysWhileScrollingAndLeavesAfterward() async throws {
         let month = MediaMonth()
         month.look(at: try #require(DayStamp(year: 2026, month: 12, day: 25)))
@@ -91,6 +57,9 @@ struct JournalViewsTests {
         month.look(at: try #require(DayStamp(year: 2026, month: 12, day: 3)))
         #expect(month.month == shown, "同一个月里不该换")
         #expect(!month.shown, "没滚动就出现了")
+        // 回顶、换视图是程序自己滚的，不把它叫出来。
+        month.phaseChanged(to: .animating)
+        #expect(!month.shown)
         month.phaseChanged(to: .interacting)
         #expect(month.shown)
         month.phaseChanged(to: .idle)
@@ -101,6 +70,20 @@ struct JournalViewsTests {
         #expect(month.shown)
         month.phaseChanged(to: .idle)
         #expect(await eventually(timeout: .seconds(4)) { !month.shown })
+        // 滚着时页眉来了：让开；过去了再出来。
+        month.phaseChanged(to: .interacting)
+        #expect(month.visible)
+        month.look(at: nil)
+        #expect(!month.visible && month.shown && month.month == shown)
+        month.look(at: try #require(DayStamp(year: 2026, month: 11, day: 14)))
+        #expect(month.visible && month.month != shown)
+        // 滚着时点标签回顶：立刻收，后面没有 idle 也不留着。
+        month.phaseChanged(to: .animating)
+        #expect(!month.visible && !month.shown)
+        // 滚着时换了视图：下次回来不在。
+        month.phaseChanged(to: .decelerating)
+        month.reset()
+        #expect(!month.shown)
     }
 
     // MARK: 下拉写今天

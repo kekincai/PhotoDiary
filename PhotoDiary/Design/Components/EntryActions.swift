@@ -2,7 +2,7 @@ import CoreLocation
 import SwiftUI
 import UIKit
 
-/// 长按一篇日记：预览照片和标题，可以直接追加感想、编辑、分享、拷贝文字、在地图上看、删除照片。
+/// 长按一篇日记：预览照片和标题，可以直接追加感想、编辑、分享、拷贝文字、在地图上看、删除照片（视频）。
 /// 没有“在照片 App 中打开”：系统没有公开的方式跳到某一张照片，只能打开照片 App 的首页。
 /// 列表卡片、日历格子、照片网格都挂这一个。
 struct EntryContextMenu: ViewModifier {
@@ -10,13 +10,13 @@ struct EntryContextMenu: ViewModifier {
     @Environment(Router.self) private var router
     @Environment(DiaryStore.self) private var store
     @Environment(\.brand) private var brand
-    /// 点了几次“删除照片…”。
+    /// 点了几次删除。
     @State private var askDelete = 0
 
     func body(content: Content) -> some View {
         content
             // 确认框从这一篇上长出来。点过才挂上：每一行、每一格都带一个确认框太重。
-            .background { if askDelete > 0 { EntryDeletion(id: entry.id, ask: askDelete) } }
+            .background { if askDelete > 0 { EntryDeletion(id: entry.id, kind: entry.mediaKind, ask: askDelete) } }
             // 长按菜单里的操作，VoiceOver 用户上下轻扫就能选到，不用先打开菜单。
             .accessibilityAction(named: Text("追加感想")) {
                 router.editor = EditorRequest(assetID: entry.id, mode: .append)
@@ -27,7 +27,7 @@ struct EntryContextMenu: ViewModifier {
             .accessibilityActions {
                 Button("拷贝文字") { copyText() }
                 if entry.coordinate != nil { Button("在地图上看") { router.showOnMap(entry.id) } }
-                Button("删除照片…") { askDelete += 1 }
+                Button(entry.words.delete) { askDelete += 1 }
             }
             .paperContextMenu(items: { items }) { _ in EntryPreview(entry: entry) }
     }
@@ -46,7 +46,7 @@ struct EntryContextMenu: ViewModifier {
         if entry.coordinate != nil {
             out.append(.action("在地图上看", glyph: "map") { router.showOnMap(entry.id) })
         }
-        out += [.divider, .action("删除照片…", glyph: "trash", destructive: true) { askDelete += 1 }]
+        out += [.divider, .action(.ready(entry.words.delete), glyph: "trash", destructive: true) { askDelete += 1 }]
         return out
     }
 
@@ -68,13 +68,14 @@ extension DiaryEntry {
 /// 长按菜单里的删除：确认、没删成的提示都在这儿；删成了这一行自己就没了。
 private struct EntryDeletion: View {
     let id: String
+    let kind: MediaKind
     let ask: Int
     @State private var errorMessage: String?
 
     var body: some View {
         Color.clear
             .accessibilityHidden(true)
-            .modifier(PhotoDeletion(id: id, ask: ask, onFailure: { errorMessage = $0 }))
+            .modifier(PhotoDeletion(id: id, kind: kind, ask: ask, onFailure: { errorMessage = $0 }))
             .noteDialog("没有完成", isPresented: .constant(errorMessage != nil), message: Text(errorMessage ?? ""),
                         actions: [.stay("好") { errorMessage = nil }])
             .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }

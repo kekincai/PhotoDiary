@@ -100,21 +100,21 @@ struct PaperToolbarItem<Content: View>: ToolbarContent {
 
 extension View {
     /// 推入的页面：返回按钮换成纸钮。系统的返回手势（从左边沿、从内容上往右滑）照样能用。
-    func paperBackButton() -> some View { modifier(PaperBack()) }
+    /// `open`：标签页里推入的页面顶上没有条（`openTop()`）；设置里推入的还是一条纸。
+    func paperBackButton(open: Bool = false) -> some View { modifier(PaperBack(open: open)) }
 }
 
 extension View {
-    /// 顶栏是一条纸：内容滚到底下时露出平的纸色和下沿一道细线，不是系统的模糊。
+    /// 弹出来的单子（设置、选日期）顶栏是一条纸：内容滚到底下时露出平的纸色和下沿一道细线，不是系统的模糊。
     /// `line`：下面自己还有一条吸顶的（搜索框、星期行）时，线由那一条画。`paper`：铺到屏幕顶上的照片不垫纸。
-    /// `fixed`：地图没有“滚到底下”这回事，纸一直垫着，像图幅上方的题栏。
     /// 不用 toolbarBackground、toolbarBackgroundVisibility：它们会把标题的墨色一起换回系统的黑。
-    func paperBar(line: Bool = true, paper: Bool = true, fixed: Bool = false) -> some View {
-        modifier(PaperBar(line: line, paper: paper, fixed: fixed))
+    func paperBar(line: Bool = true, paper: Bool = true) -> some View {
+        modifier(PaperBar(line: line, paper: paper))
     }
 }
 
 private struct PaperBar: ViewModifier {
-    let line: Bool, paper: Bool, fixed: Bool
+    let line: Bool, paper: Bool
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
@@ -128,7 +128,7 @@ private struct PaperBar: ViewModifier {
             .overlay(alignment: .top) {
                 Rectangle().fill(line ? Color.hairline : .clear).frame(height: 0.5)
                     .background { Color.canvas.padding(.top, -400) }
-                    .opacity(paper && (scrolled || fixed) ? 1 : 0)
+                    .opacity(paper && scrolled ? 1 : 0)
                     .animation(.easeOut(duration: 0.12), value: scrolled)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -137,11 +137,11 @@ private struct PaperBar: ViewModifier {
 }
 
 private struct PaperBack: ViewModifier {
+    let open: Bool
     @Environment(\.dismiss) private var dismiss
 
     func body(content: Content) -> some View {
-        content
-            .paperBar()
+        Group { if open { content.openTop() } else { content.paperBar() } }
             .navigationBarBackButtonHidden()
             .toolbar {
                 PaperToolbarItem(placement: .topBarLeading) {

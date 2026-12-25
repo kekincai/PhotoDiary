@@ -128,6 +128,7 @@ final class DiaryStore {
     private var reconciledTags: [String: Set<String>] = [:]
     private var placeCache: [String: String] = [:]
     private var timeZoneCache: [String: String] = [:]
+    private var postalCache: [String: String] = [:]
     private var observer: AnyObject?
     private var syncTask: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
@@ -148,7 +149,7 @@ final class DiaryStore {
     // 自上次保存以来变化的行。保存时只写这些。
     private var dirtyIDs = Set<String>()
     private var removedIDs = Set<String>()
-    private var dirtyPlaces: [String: (name: String, timeZone: String?)] = [:]
+    private var dirtyPlaces: [String: (name: String, timeZone: String?, postal: String?)] = [:]
     private var tokenDirty = false
     /// 最近一次保存写了多少行（测试用来确认只写了变化的行；日志在 IndexDatabase.apply 里）。
     private(set) var lastSaveStats: IndexDatabase.Stats?
@@ -197,6 +198,7 @@ final class DiaryStore {
             self.database = database
             placeCache = loaded.places.names
             timeZoneCache = loaded.places.timeZones
+            postalCache = loaded.places.postalCodes
             writtenInApp = Set(loaded.entries.lazy.filter(\.writtenInApp).map(\.id))
             changeToken = loaded.changeToken
             tokenAccess = loaded.tokenAccess.flatMap(PHAuthorizationStatus.init(rawValue:))
@@ -386,12 +388,14 @@ final class DiaryStore {
         entry.writtenInApp = writtenInApp.contains(entry.id)
         if let old = entries[entry.id], old.latitude == entry.latitude, old.longitude == entry.longitude {
             entry.placeName = old.placeName
+            entry.postalCode = old.postalCode
             entry.timeZoneID = old.timeZoneID
         }
         if entry.placeName == nil, let key = placeKey(entry) {
             entry.placeName = placeCache[key]
             entry.timeZoneID = timeZoneCache[key]
         }
+        if entry.postalCode == nil, let key = placeKey(entry) { entry.postalCode = postalCache[key] }
     }
 
     private func afterSync(ids: [String]) {
@@ -786,7 +790,7 @@ final class DiaryStore {
                 order.append(key)
             }
             // 查到的地名攒一批再写回：每写一次 entries，所有界面都会重算。
-            var resolved: [String: (name: String, timeZone: String?)] = [:]
+            var resolved: [String: (name: String, timeZone: String?, postal: String?)] = [:]
             var lastFlush = ContinuousClock.now
             var looked = 0, failures = 0, filled = 0
             if !order.isEmpty { Log.places.info("待解析地名：\(order.count) 个坐标") }
@@ -794,15 +798,17 @@ final class DiaryStore {
                 guard !Task.isCancelled else { break }
                 if let cached = placeCache[key] {
                     filled += 1
-                    resolved[key] = (cached, timeZoneCache[key])
+                    resolved[key] = (cached, timeZoneCache[key], postalCache[key])
                 } else if let coordinate = pending[key], let place = await deps.placeNamer.place(for: coordinate, language: language), let name = place.name {
                     guard generation == placeGeneration else { break }
                     looked += 1
                     filled += 1
                     placeCache[key] = name
                     timeZoneCache[key] = place.timeZone
-                    dirtyPlaces[key] = (name, place.timeZone)
-                    resolved[key] = (name, place.timeZone)
+                    let postal = Self.settled(place.postal)
+                    postalCache[key] = postal
+                    dirtyPlaces[key] = (name, place.timeZone, postal)
+                    resolved[key] = (name, place.timeZone, postal)
                     try? await Task.sleep(for: deps.geocodeInterval) // 遵守地理编码的频率限制
                 } else {
                     looked += 1
@@ -822,6 +828,8 @@ final class DiaryStore {
             placeTask = nil
             // 有条目补上了地名才需要保存。
             if filled > 0 { scheduleSave() }
+            // 地名齐了，接着把还缺邮编的都补上：不等用户翻到那一篇。
+            queueMissingPostalCodes()
             // 查的时候又来了没地名的条目（新写的日记）：再查一轮。
             if !Task.isCancelled, diaries.contains(where: { $0.placeName == nil && $0.coordinate != nil && !placeFailures.contains($0.id) }) {
                 resolvePlaces()
@@ -829,15 +837,107 @@ final class DiaryStore {
         }
     }
 
-    private func applyPlaces(_ resolved: [String: (name: String, timeZone: String?)]) {
+    private func applyPlaces(_ resolved: [String: (name: String, timeZone: String?, postal: String?)]) {
         guard !resolved.isEmpty else { return }
         var copy = entries
         for e in copy.values where e.placeName == nil {
             guard let key = placeKey(e), let place = resolved[key] else { continue }
             copy[e.id]?.placeName = place.name
             copy[e.id]?.timeZoneID = place.timeZone
+            if let postal = place.postal { copy[e.id]?.postalCode = postal }
         }
         entries = copy
+    }
+
+    // MARK: 邮编
+
+    /// 等着补邮编的坐标，最后看到的排在最后。邮编和地名是同一次查来的；缺的（加邮编以前查的地名、当时没查到的）
+    /// 启动后在后台全部补上，列表里正在看的那几篇插到前面。
+    private var postalQueue: [(key: String, coordinate: CLLocationCoordinate2D)] = []
+    private var postalTask: Task<Void, Never>?
+    /// 这次运行里没查到的（没有网络、超了频率），下次启动再试。
+    private var postalFailures = Set<String>()
+
+    /// 还没有邮编：没查过，或者是旧版本记下的“那里没有”（那时只查拍摄的那一点，山里、水边常常没有）。
+    private static func lacksPostal(_ stored: String?) -> Bool { stored.map { ["", "-"].contains(PostalCode(stored: $0).code) } ?? true }
+    /// 查过了：附近也找不到的记一道杠，不再反复去查。
+    private static func settled(_ postal: PostalCode) -> String {
+        var postal = postal
+        if postal.code.isEmpty { postal.code = "--" }
+        return postal.stored
+    }
+
+    /// 把所有有地名、还缺邮编的都排进去，新的先查。
+    private func queueMissingPostalCodes() {
+        var seen = Set(postalQueue.map(\.key)), added: [(key: String, coordinate: CLLocationCoordinate2D)] = []
+        for e in diaries where e.placeName != nil && Self.lacksPostal(e.postalCode) {
+            guard let key = placeKey(e), let coordinate = e.coordinate, !postalFailures.contains(key), seen.insert(key).inserted else { continue }
+            added.append((key, coordinate))
+        }
+        guard !added.isEmpty else { return }
+        // 队列从尾上取：旧的垫在底下。
+        postalQueue.insert(contentsOf: added.reversed(), at: 0)
+        startPostalTask()
+    }
+
+    private func startPostalTask() {
+        guard postalTask == nil else { return }
+        postalTask = Task {
+            await fillPostalCodes()
+            postalTask = nil
+        }
+    }
+
+    /// 列表里出现了一篇还没有邮编的。
+    func needsPostalCode(_ entry: DiaryEntry) {
+        guard Self.lacksPostal(entry.postalCode), entry.placeName != nil, let key = placeKey(entry), let coordinate = entry.coordinate, !postalFailures.contains(key) else { return }
+        postalQueue.removeAll { $0.key == key }
+        postalQueue.append((key, coordinate))
+        startPostalTask()
+    }
+
+    private func fillPostalCodes() async {
+        // 等滑动停一停；地名还在查的话先让它查完，两边不同时发请求。
+        try? await Task.sleep(for: deps.geocodeInterval)
+        await placeTask?.value
+        var found: [String: String] = [:], missed = 0, lastFlush = ContinuousClock.now
+        while let next = postalQueue.popLast(), missed < 3 {
+            if let cached = postalCache[next.key], !Self.lacksPostal(cached) {
+                found[next.key] = cached
+            } else {
+                if let place = await deps.placeNamer.place(for: next.coordinate, language: deps.placeLanguage()) {
+                    let postal = Self.settled(place.postal)
+                    postalCache[next.key] = postal
+                    found[next.key] = postal
+                    if let name = placeCache[next.key] ?? place.name {
+                        dirtyPlaces[next.key] = (name, timeZoneCache[next.key] ?? place.timeZone, postal)
+                    }
+                    missed = 0
+                } else {
+                    postalFailures.insert(next.key)
+                    missed += 1
+                }
+                try? await Task.sleep(for: deps.geocodeInterval)
+            }
+            if postalQueue.isEmpty || ContinuousClock.now - lastFlush > .seconds(3) {
+                applyPostalCodes(found)
+                found.removeAll()
+                lastFlush = .now
+            }
+        }
+        applyPostalCodes(found)
+        postalQueue.removeAll()
+    }
+
+    private func applyPostalCodes(_ found: [String: String]) {
+        guard !found.isEmpty else { return }
+        var copy = entries
+        for e in copy.values where Self.lacksPostal(e.postalCode) {
+            if let key = placeKey(e), let postal = found[key] { copy[e.id]?.postalCode = postal }
+        }
+        entries = copy
+        scheduleSave()
+        Log.places.info("补上邮编：\(found.count) 个坐标")
     }
 
     // MARK: 持久化

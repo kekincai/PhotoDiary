@@ -52,6 +52,8 @@ nonisolated struct DiaryEntry: Identifiable, Hashable, Sendable {
     var pixelHeight: Int
     /// 地点名称，由反向地理编码得到，可为空。
     var placeName: String?
+    /// 拍摄地的邮编（`PostalCode.stored`），和地名同一次查来的。nil 是还没查过，空字是查过、没有。
+    var postalCode: String?
     /// 拍摄地时区（由位置得到）。照片日期按拍摄地当地时间算，和照片 App 一致。
     var timeZoneID: String? { didSet { if timeZoneID != oldValue { updateDay() } } }
     /// 曾在本 App 写过。决定同步时是否按标签改写关键词。
@@ -73,7 +75,7 @@ nonisolated struct DiaryEntry: Identifiable, Hashable, Sendable {
 
     init(id: String, caption: String, keywords: [String], creationDate: Date?, latitude: Double?,
          longitude: Double?, mediaKind: MediaKind, isCloudShared: Bool, pixelWidth: Int,
-         pixelHeight: Int, placeName: String? = nil, timeZoneID: String? = nil, writtenInApp: Bool = false,
+         pixelHeight: Int, placeName: String? = nil, postalCode: String? = nil, timeZoneID: String? = nil, writtenInApp: Bool = false,
          display: CaptionDisplay? = nil) {
         self.id = id
         self.caption = caption
@@ -86,6 +88,7 @@ nonisolated struct DiaryEntry: Identifiable, Hashable, Sendable {
         self.pixelWidth = pixelWidth
         self.pixelHeight = pixelHeight
         self.placeName = placeName
+        self.postalCode = postalCode
         self.timeZoneID = timeZoneID
         self.writtenInApp = writtenInApp
         // 从数据库读出时带着已有的解析结果，不再解析一遍。

@@ -167,8 +167,12 @@ struct SettingsViewsTests {
         let before = try await Log.count()
         #expect(before > 0)
         Log.app.notice("测试：数日志")
-        try await Task.sleep(for: .milliseconds(200))
-        let after = try await Log.count()
+        // 系统把日志写进库里要一点时间，机器忙的时候不止 200 毫秒：等到多出来为止，最多 5 秒。
+        var after = before
+        for _ in 0..<25 where after <= before {
+            try await Task.sleep(for: .milliseconds(200))
+            after = try await Log.count()
+        }
         #expect(after > before)
     }
 

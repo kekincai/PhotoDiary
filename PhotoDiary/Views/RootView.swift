@@ -78,6 +78,8 @@ private struct MainTabs: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @SceneStorage("journalMode") private var mode: JournalMode = .list
     @Namespace private var zoom
+    /// 状态栏多高：日记页的内容从它下沿排起，不给导航栏留空。
+    @State private var statusBar: CGFloat = 0
 
     private var wide: Bool { sizeClass == .regular }
     private var showsTabBar: Bool { !wide && router.isAtRoot && !(router.tab == .search && router.isTypingSearch) }
@@ -95,14 +97,14 @@ private struct MainTabs: View {
                 Label { Text(AppTab.journal.title) } icon: { Image.bridged(AppTab.journal.symbol) }
             }
             Tab(value: AppTab.review) {
-                NavigationStack(path: $router.reviewPath) { ReviewView().paperBar().routes() }
+                NavigationStack(path: $router.reviewPath) { ReviewView().openTop().toolbarVisibility(wide ? .automatic : .hidden, for: .navigationBar).routes() }
                     .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
             } label: {
                 Label { Text(AppTab.review.title) } icon: { Image.bridged(AppTab.review.symbol) }
             }
             // 普通的标签，不用 role: .search：搜索框在页面自己顶上，系统不要再在底部变出一个。
             Tab(value: AppTab.search) {
-                NavigationStack(path: $router.searchPath) { SearchView().paperBar(line: false).routes() }
+                NavigationStack(path: $router.searchPath) { SearchView().openTop().toolbarVisibility(wide ? .automatic : .hidden, for: .navigationBar).routes() }
                     .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
             } label: {
                 Label { Text(AppTab.search.title) } icon: { Image.bridged(AppTab.search.symbol) }
@@ -112,6 +114,8 @@ private struct MainTabs: View {
         .background(Color.canvas.ignoresSafeArea())
         .environment(\.zoomNamespace, zoom)
         .environment(\.isWide, wide)
+        .environment(\.statusBarInset, wide ? 0 : statusBar)
+        .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { statusBar = $0 }
         .overlay(alignment: .bottom) {
             if showsFade {
                 BottomFade(height: router.tabBarCollapsed || wide ? 110 : 140)
@@ -176,7 +180,7 @@ private struct Routes: ViewModifier {
                 case .place(let name): PlaceEntriesView(place: name)
                 }
             }
-            .paperBackButton()
+            .paperBackButton(open: true)
             .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
         }
     }
@@ -284,12 +288,12 @@ private struct FloatingTabBar: View {
     private var showsModes: Bool { collapsed && current == .journal }
 
     /// 视图切换：和小胶囊一样高；再点当前视图回到顶部（标签栏随之展开）。
-    /// 图标加名字放得下就都放；手机上名字小一号，再放不下（窄屏、大字号、名字长的语言）只留图标。
+    /// 只写名字，不带图标：四个图标加字挤不下，光图标又认不出。放不下就小一号。
     private var modeBar: some View {
         ViewThatFits(in: .horizontal) {
             modeRow(titleFont: .subheadline)
             modeRow(titleFont: .footnote)
-            modeRow(titleFont: nil)
+            modeRow(titleFont: .caption)
         }
         .frame(maxWidth: .infinity)
         .padding(Metrics.Spacing.xs)
@@ -300,14 +304,14 @@ private struct FloatingTabBar: View {
         .accessibilityIdentifier("journal-modes")
     }
 
-    private func modeRow(titleFont: Font?) -> some View {
+    private func modeRow(titleFont: Font) -> some View {
         FittedRow {
             ForEach(JournalMode.allCases) { option in
                 let selected = option == mode
                 Button {
                     if selected { router.scrollToTop(.journal) } else { mode = option }
                 } label: {
-                    SegmentLabel(title: option.title, glyph: option.smallSymbol, titleFont: titleFont, selected: selected)
+                    SegmentLabel(title: option.title, titleFont: titleFont, selected: selected)
                         .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity)

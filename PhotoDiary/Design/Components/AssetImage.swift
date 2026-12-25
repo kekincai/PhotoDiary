@@ -10,13 +10,15 @@ struct AssetImage: View {
     var pointSize: CGSize? = nil
     /// 请求的像素封顶。整屏的大图传 AssetImages.largePixels。
     var maxPixels: CGFloat = AssetImages.maxPixels
+    /// 图还没到时的底色。
+    var blank = Color(.secondarySystemFill)
 
     @State private var image: UIImage?
     @State private var size: CGSize = .zero
     @Environment(\.displayScale) private var scale
 
     var body: some View {
-        Color(.secondarySystemFill)
+        blank
             .overlay {
                 if let image = image ?? cachedImage {
                     Image(uiImage: image)

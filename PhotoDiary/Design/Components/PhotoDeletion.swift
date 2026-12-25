@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// “删除照片…”：先在 App 里说清日记也会跟着没了（系统那一问只说照片），再由系统确认，删完配一次 warning 触感。
+/// “删除照片…”“删除视频…”（措辞见 `MediaWords`）：先在 App 里说清日记也会跟着没了（系统那一问只说照片），再由系统确认，删完配一次 warning 触感。
 /// 详情页的“更多”和长按菜单共用这一份。
 struct PhotoDeletion: ViewModifier {
     let id: String
+    let kind: MediaKind
     /// 每加一问一次。
     let ask: Int
     var onDeleted: () -> Void = {}
@@ -14,11 +15,12 @@ struct PhotoDeletion: ViewModifier {
     @State private var confirming = false
 
     func body(content: Content) -> some View {
+        let words = MediaWords(kind)
         content
             .onChange(of: ask, initial: true) { if ask > 0 { confirming = true } }
-            .noteDialog("删除这张照片？", isPresented: $confirming,
-                        message: Text("日记写在这张照片的说明里，删除照片后日记也会一起删除。照片会移到“最近删除”。"), actions: [
-                .destructive("删除照片和日记") { delete() },
+            .noteDialog(Text(verbatim: words.deleteQuestion), isPresented: $confirming,
+                        message: Text(verbatim: words.deleteNote), actions: [
+                .destructive(.ready(words.deleteConfirm)) { delete() },
                 .stay("取消"),
             ])
     }

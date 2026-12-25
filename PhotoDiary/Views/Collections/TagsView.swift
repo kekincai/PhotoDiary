@@ -9,7 +9,7 @@ struct TagsView: View {
     @State private var selection = Set<String>()
     @State private var renaming: Set<String>?
     @State private var newName = ""
-    /// 正在改名、合并：要改几张照片的说明。
+    /// 正在改名、合并：要改几篇的说明。
     @State private var working: Int?
     /// 改完几次，配触感和封面闪一下用。
     @State private var renamed = 0
@@ -27,6 +27,7 @@ struct TagsView: View {
 
     var body: some View {
         ScrollView {
+            PageTitle(title: String(localized: "标签", bundle: .app, locale: .app), subtitle: store.tagCounts.isEmpty ? nil : Text(subtitle))
             if store.tagCounts.isEmpty {
                 EmptyStamp(glyph: "tag", title: "还没有标签")
             }
@@ -41,10 +42,7 @@ struct TagsView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("标签")
-        .navigationSubtitle(subtitle)
-        .toolbarTitleDisplayMode(.large)
         .toolbar {
-            if !store.tagCounts.isEmpty { LargeHeading(subtitle: Text(subtitle)) }
             if !store.tagCounts.isEmpty {
                 PaperToolbarItem(placement: .topBarTrailing, primary: selecting) {
                     // 和设置、选日期的“完成”一样用图标；读屏照样读“选择”“完成”。
@@ -259,16 +257,13 @@ struct TagEntriesView: View {
     let tag: String
     /// 从标签页的封面放大进来的（见 Route.tag）。
     var zooms = false
-    /// 正在返回上一页：先收起自己画的标题（见 LargeHeading）。
-    @State private var leaving = false
-    /// 顶栏和大标题在同一行（见 LargeHeading）。
-    @State private var shared = false
     @Environment(DiaryStore.self) private var store
     @Environment(\.zoomNamespace) private var namespace
 
     var body: some View {
         let entries = store.entries(tagged: tag)
         ScrollView {
+            PageTitle(title: tag, subtitle: Text("\(entries.count) 篇"), tag: true)
             EntryCardGrid(entries: entries)
                 .padding(.top, Metrics.Spacing.m)
                 .padding(.bottom, 40)
@@ -278,11 +273,6 @@ struct TagEntriesView: View {
             if entries.isEmpty { EmptyStamp(glyph: "tag", title: "这个标签下没有日记了") }
         }
         .navigationTitle(Text(verbatim: tag))
-        .navigationSubtitle(Text("\(entries.count) 篇"))
-        .toolbarTitleDisplayMode(.large)
-        .toolbar { LargeHeading(tag: tag, subtitle: Text("\(entries.count) 篇"), leaving: leaving, shared: shared) }
-        .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.trailing > 20 } action: { shared = $0 }
-        .background { PopObserver(leaving: $leaving) }
         .zoomDestination(zooms ? TagCover.zoomID(tag) : nil, in: namespace)
     }
 }
@@ -295,6 +285,7 @@ struct PlaceEntriesView: View {
     var body: some View {
         let entries = store.entries(at: place)
         ScrollView {
+            PageTitle(title: place, subtitle: Text("\(entries.count) 篇"))
             EntryCardGrid(entries: entries)
                 .padding(.top, Metrics.Spacing.m)
                 .padding(.bottom, 40)
@@ -304,9 +295,6 @@ struct PlaceEntriesView: View {
             if entries.isEmpty { EmptyStamp(glyph: "place", title: "这个地点没有日记了") }
         }
         .navigationTitle(place)
-        .navigationSubtitle(Text("\(entries.count) 篇"))
-        .toolbarTitleDisplayMode(.large)
-        .toolbar { LargeHeading(subtitle: Text("\(entries.count) 篇")) }
     }
 }
 
@@ -338,80 +326,6 @@ struct EntryCardGrid: View {
     }
 }
 
-/// 展开时大标题下面的篇数，数字用圆体。`tag` 是标签详情的大标题：名字前一枚主题色的荷札，系统的标题放不了图标，所以自己画。
-/// 往上滚收起后仍是系统的行内标题（`navigationTitle`、`navigationSubtitle` 照写）。
-private struct LargeHeading: ToolbarContent {
-    var tag: String? = nil
-    let subtitle: Text
-    /// 返回上一页时，系统会把自己画的标题留在上一页的导航栏里，跟那页的标题叠字半秒：一开始返回就让它先走。
-    var leaving = false
-    /// iPhone Duo 右边窄一条，按钮和大标题排在同一行：有自己画的大标题，返回钮就会被系统收进“…”，所以那里用系统的标题，没有荷札。
-    var shared = false
-
-    var body: some ToolbarContent {
-        if let tag, !shared {
-            ToolbarItem(placement: .largeTitle) {
-                TagHeading(tag: tag)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // 自己画的标题系统按字高排，会顶到返回按钮：上面补上系统大标题的那段留白。
-                    .padding(.top, 16)
-                    .opacity(leaving ? 0 : 1)
-                    .accessibilityAddTraits(.isHeader)
-            }
-        }
-        ToolbarItem(placement: .largeSubtitle) {
-            subtitle
-                .font(.footnote.weight(.medium).monospacedDigit()).fontDesign(.rounded)
-                .foregroundStyle(Color.meta)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-/// 主题色的小荷札和墨色的名字。
-private struct TagHeading: View {
-    let tag: String
-    @Environment(\.brand) private var brand
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image.bridged("tag", beside: .largeTitle)
-                .renderingMode(.template)
-                .foregroundStyle(brand)
-                .accessibilityHidden(true)
-            Text(verbatim: tag)
-                .foregroundStyle(Color.ink)
-        }
-        .font(.largeTitle.bold())
-        .lineLimit(1)
-    }
-}
-
-/// 这一页开始被弹出时 `leaving` 变 true，返回手势取消了再变回来。SwiftUI 的 onDisappear 要等转场走完才来。
-private struct PopObserver: UIViewControllerRepresentable {
-    @Binding var leaving: Bool
-
-    func makeUIViewController(context: Context) -> Controller { Controller() }
-    func updateUIViewController(_ controller: Controller, context: Context) { controller.changed = { leaving = $0 } }
-
-    final class Controller: UIViewController {
-        var changed: (Bool) -> Void = { _ in }
-
-        override func viewWillAppear(_ animated: Bool) {
-            super.viewWillAppear(animated)
-            changed(false)
-        }
-
-        override func viewWillDisappear(_ animated: Bool) {
-            super.viewWillDisappear(animated)
-            var page: UIViewController = self
-            while let parent = page.parent, !(parent is UINavigationController) { page = parent }
-            // SwiftUI 的导航栈弹出时 isMovingFromParent 是假的；这时这一页已经不在栈里了。推入下一页、切走标签时还在。
-            if let stack = page.navigationController, !stack.viewControllers.contains(page) { changed(true) }
-        }
-    }
-}
-
 /// 正在改标签：浮在封面上的一张小纸条。
 struct WorkingChip: View {
     let count: Int
@@ -419,7 +333,7 @@ struct WorkingChip: View {
     var body: some View {
         HStack(spacing: Metrics.Spacing.m) {
             InkSpinner(.medium).accessibilityHidden(true)
-            Text("正在改 \(count) 张照片的说明")
+            Text("正在改 \(count) 篇的说明")
                 .font(.subheadline.weight(.medium).monospacedDigit())
                 .multilineTextAlignment(.leading)
         }

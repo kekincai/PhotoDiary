@@ -1,0 +1,91 @@
+import SwiftUI
+import UIKit
+
+// 标签页和从它们推入的页面，顶上没有条：大标题写在内容里，跟着一起滚走；内容从状态栏底下穿过去，只有纸钮浮在上面。
+// 设置、编辑器、从照片添加这些弹出来的单子还是 `paperBar()`。
+
+/// 页面自己的大标题，在内容的最上面。
+struct PageTitle: View {
+    let title: String
+    /// 标题下面的小字，数字用圆体。
+    var subtitle: Text? = nil
+    /// 标签详情：名字前一枚主题色的荷札。
+    var tag = false
+    /// 日期：数字用圆体。
+    var rounded = false
+    @Environment(\.brand) private var brand
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if tag {
+                    Image("glyph.tag")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(brand)
+                        .accessibilityHidden(true)
+                }
+                Text(verbatim: title)
+                    .font(.diary(34, bold: true, relativeTo: .largeTitle))
+                    .fontDesign(rounded ? .rounded : nil)
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if let subtitle {
+                subtitle
+                    .font(.footnote.weight(.medium).monospacedDigit()).fontDesign(.rounded)
+                    .foregroundStyle(Color.meta)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Metrics.text)
+    }
+}
+
+extension EnvironmentValues {
+    /// 状态栏（刘海、灵动岛）占多高，不算导航栏。
+    @Entry var statusBarInset: CGFloat = 0
+}
+
+extension View {
+    /// 顶上没有条，滚走以后也不冒出居中的小标题。`spoken`：画面上没有标题的页面，给 VoiceOver 留一个。
+    func openTop(spoken: String? = nil) -> some View { modifier(OpenTop(spoken: spoken)) }
+
+    /// 滚动视图从状态栏下沿开始排，不给导航栏留一行空：纸钮浮在第一行的右边。挂在 `ScrollView` 上。
+    func reachesTop(_ enabled: Bool = true) -> some View { modifier(ReachesTop(enabled: enabled)) }
+}
+
+private struct OpenTop: ViewModifier {
+    let spoken: String?
+
+    func body(content: Content) -> some View {
+        content
+            .scrollEdgeEffectHidden(true, for: .top)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // 占住系统小标题的位置：`navigationTitle` 还在（返回、窗口的名字用它），只是不画出来。
+                ToolbarItem(placement: .principal) {
+                    Color.clear
+                        .frame(width: 44, height: 30)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: spoken ?? ""))
+                        .accessibilityAddTraits([.isHeader, .isStaticText])
+                        .accessibilityHidden(spoken == nil)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+    }
+}
+
+private struct ReachesTop: ViewModifier {
+    let enabled: Bool
+    @Environment(\.statusBarInset) private var inset
+
+    func body(content: Content) -> some View {
+        let on = enabled && inset > 0
+        content
+            .safeAreaPadding(.top, on ? inset : 0)
+            .ignoresSafeArea(.container, edges: on ? .top : [])
+    }
+}

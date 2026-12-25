@@ -1,6 +1,6 @@
 import MapKit
 
-/// 地图上的一个点：离得近的几篇并成一个，显示最新那篇的照片，角上是篇数（照片 App 的做法）。
+/// 地图上的一个点：离得近的几篇并成一个，显示最新那篇的照片，下面的纸边上印着篇数（`MapStamp`）。
 ///
 /// 每篇一个标注的话，切到地图时要一次建出全部标注、取全部缩略图，几百篇就卡半秒；
 /// 并起来以后屏幕上最多几十个点。放大地图时按新的范围重新分，点就散开了。
@@ -12,6 +12,8 @@ nonisolated struct MapCluster: Identifiable, Sendable {
     let rect: MKMapRect
     /// 这几篇都在同一个地名时是那个地名。
     let place: String?
+    /// 并进来的是哪几篇：连票按它找自己的那枚票。
+    var members: [String] = []
 
     var id: String { lead.id }
     var coordinate: CLLocationCoordinate2D { lead.coordinate ?? CLLocationCoordinate2D() }
@@ -47,7 +49,7 @@ nonisolated struct MapCluster: Identifiable, Sendable {
 }
 
 nonisolated enum MapClustering {
-    /// 一个点大约占的屏幕宽度（照片 46pt 加纸边和间隔）。
+    /// 一个点大约占的屏幕宽度（一枚票 54×64，见 `MapStampLayout`）。
     static let cellPoints: CGFloat = 64
     /// 放大时最小看到这么大一片（米）。
     static let minZoomMeters: Double = 400
@@ -56,13 +58,14 @@ nonisolated enum MapClustering {
     /// 从最新的一篇起：离已有的点不到一格（横竖都不到）就并进去，否则自己成一个新点。
     /// 这样每个点的照片就是里面最新的一篇，挨得近的不会因为正好落在两格的分界上被拆开，点和点之间至少隔一格。
     /// 只返回看得到的范围附近（四周各多半屏）的点，拖动时边上的点已经在了。
-    static func clusters(_ entries: [DiaryEntry], visible: MKMapRect, columns: Double) -> [MapCluster] {
+    /// `front`：连票上抬起的那一处的日记先排，那一处总有自己的一枚票。
+    static func clusters(_ entries: [DiaryEntry], visible: MKMapRect, columns: Double, front: Set<String> = []) -> [MapCluster] {
         guard !visible.isNull, visible.size.width > 0, columns >= 1 else { return [] }
         let cell = visible.size.width / columns
         let margin = visible.insetBy(dx: -visible.size.width / 2, dy: -visible.size.height / 2)
 
         struct Key: Hashable { let x: Int; let y: Int }
-        struct Group { let lead: DiaryEntry; let point: MKMapPoint; var count: Int; var rect: MKMapRect; var places: Set<String?> }
+        struct Group { let lead: DiaryEntry; let point: MKMapPoint; var count: Int; var rect: MKMapRect; var places: Set<String?>; var members: [String] }
         var groups: [Group] = []
         // 按格子记下每个点的位置，找附近的点只看周围九格。
         var index: [Key: [Int]] = [:]
@@ -70,7 +73,7 @@ nonisolated enum MapClustering {
             Key(x: Int((point.x / cell).rounded(.down)), y: Int((point.y / cell).rounded(.down)))
         }
 
-        for entry in entries.sorted(by: { $0.sortDate > $1.sortDate }) {
+        for entry in entries.sorted(by: { (front.contains($0.id) ? 1 : 0, $0.sortDate) > (front.contains($1.id) ? 1 : 0, $1.sortDate) }) {
             guard let coordinate = entry.coordinate, CLLocationCoordinate2DIsValid(coordinate) else { continue }
             let point = MKMapPoint(coordinate)
             guard margin.contains(point) else { continue }
@@ -90,14 +93,15 @@ nonisolated enum MapClustering {
                 groups[nearest.index].count += 1
                 groups[nearest.index].rect = groups[nearest.index].rect.union(here)
                 groups[nearest.index].places.insert(entry.placeName)
+                groups[nearest.index].members.append(entry.id)
             } else {
                 index[home, default: []].append(groups.count)
-                groups.append(Group(lead: entry, point: point, count: 1, rect: here, places: [entry.placeName]))
+                groups.append(Group(lead: entry, point: point, count: 1, rect: here, places: [entry.placeName], members: [entry.id]))
             }
         }
         return groups.map { group in
             let place = group.places.count == 1 ? group.places.first ?? nil : nil
-            return MapCluster(lead: group.lead, count: group.count, rect: group.rect, place: place)
+            return MapCluster(lead: group.lead, count: group.count, rect: group.rect, place: place, members: group.members)
         }
     }
 

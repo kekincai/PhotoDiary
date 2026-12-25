@@ -153,8 +153,16 @@ struct SearchAndTagsTests {
         defer { host.close() }
         let top = CGRect(x: 0, y: 0, width: host.window.bounds.width * 0.6, height: 180)
         let shot = host.shot()
-        #expect(shot.pixels(in: top) { r, g, b in abs(r - 47) < 14 && abs(g - 102) < 14 && abs(b - 144) < 14 }.count > 300, "名字前没有主题色的荷札")
-        let ink = shot.pixels(in: top) { r, g, b in abs(r - 20) < 14 && abs(g - 36) < 14 && abs(b - 58) < 14 }
+        let brand = shot.pixels(in: top) { r, g, b in abs(r - 47) < 14 && abs(g - 102) < 14 && abs(b - 144) < 14 }.count
+        // iPhone Duo 右边让出一条时，大标题和按钮同一行：自己画的标题会把返回钮挤进“…”，那里用系统的标题，没有荷札（见 TagsView 的 LargeHeading）。
+        if host.window.safeAreaInsets.right > 20 {
+            #expect(brand < 60, "侧栏机型上标题前不该有荷札")
+        } else {
+            #expect(brand > 300, "名字前没有主题色的荷札")
+        }
+        // 系统的标题在侧栏机型上排在按钮那一行，不一定落在左上这块里：整个顶部都算。
+        let titleArea = host.window.safeAreaInsets.right > 20 ? CGRect(x: 0, y: 0, width: host.window.bounds.width, height: 180) : top
+        let ink = shot.pixels(in: titleArea) { r, g, b in abs(r - 20) < 14 && abs(g - 36) < 14 && abs(b - 58) < 14 }
         #expect(ink.count > 300, "名字不是藏青")
     }
 
@@ -216,6 +224,8 @@ struct SearchAndTagsTests {
         defer { host.close() }
         path.routes = [.tag("旅行")]
         try await Task.sleep(for: .milliseconds(1200))
+        // 侧栏机型（iPhone Duo）上详情用系统的标题，没有自己画的荷札，也就没有会留下来的东西。
+        if host.window.safeAreaInsets.right > 20 { return }
         // 标题那一条：标签页的标题里没有主题色，出现了就是详情的荷札。
         func slips(_ shot: Shot) -> CGRect? {
             shot.bounds(in: CGRect(x: 0, y: 0, width: host.window.safeAreaLayoutGuide.layoutFrame.maxX - 60, height: titleBottom)) { r, g, b in

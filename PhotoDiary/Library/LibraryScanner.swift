@@ -31,8 +31,8 @@ nonisolated enum LibraryScanner {
 
         var errorDescription: String? {
             switch self {
-            case .missing: String(localized: "这张照片已经不在照片库里了", bundle: .app, locale: .app)
-            case .notEditable: String(localized: "这张照片的说明改不了", bundle: .app, locale: .app)
+            case .missing: String(localized: "原件已经不在照片库里了", bundle: .app, locale: .app)
+            case .notEditable: String(localized: "这一篇的说明改不了", bundle: .app, locale: .app)
             }
         }
     }

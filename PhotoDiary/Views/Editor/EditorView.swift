@@ -46,6 +46,8 @@ struct EditorView: View {
 
     private var entry: DiaryEntry? { store.entry(assetID) }
     private var asset: PHAsset? { AssetImages.shared.asset(assetID) }
+    /// 写的是照片还是视频。
+    private var words: MediaWords { MediaWords(entry?.mediaKind ?? (asset?.mediaType == .video ? .video : .photo)) }
     private var photoDate: Date { entry?.displayDate ?? asset?.creationDate ?? .now }
 
     private var isDirty: Bool { controller.text != original }
@@ -73,8 +75,8 @@ struct EditorView: View {
                 .destructive("放弃") { close(saved: false) },
                 .stay("继续写") { if wasWriting { controller.focus() } },
             ])
-            .noteDialog("清除这张照片的说明？", isPresented: $confirmClear,
-                        message: Text("日记写在照片说明里，清除后在照片 App 里也看不到了。"), actions: [
+            .noteDialog(Text(verbatim: words.clearQuestion), isPresented: $confirmClear,
+                        message: Text("日记写在说明里，清除后在照片 App 里也看不到了。"), actions: [
                 .destructive("清除说明") { save() },
                 .stay("取消") { if wasWriting { controller.focus() } },
             ])
@@ -228,7 +230,7 @@ struct EditorView: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.press)
-            .accessibilityLabel(Text("照片"))
+            .accessibilityLabel(Text(verbatim: words.name))
             .accessibilityValue(Text(verbatim: photoCaption))
             .accessibilityHint(Text("全屏查看"))
             .accessibilityIdentifier("editor.reference")
@@ -252,7 +254,7 @@ struct EditorView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.press)
-        .accessibilityLabel(Text("照片"))
+        .accessibilityLabel(Text(verbatim: words.name))
         .accessibilityValue(Text(verbatim: photoCaption))
         .accessibilityHint(Text("继续写"))
         .accessibilityIdentifier("editor.reference.photo")
@@ -277,13 +279,13 @@ struct EditorView: View {
 
     private var placeholder: String {
         mode == .append
-            ? String(localized: "过了些日子，再看这张照片…", bundle: .app, locale: .app)
+            ? words.appendPrompt
             : String(localized: "写下当时的感受，用 #话题# 加标签", bundle: .app, locale: .app)
     }
 
     private var sharedWarning: some View {
         Label {
-            Text("这张照片在共享图库中，其他成员可能看到这段日记")
+            Text(verbatim: words.sharedNote)
         } icon: {
             Image("glyph.people")
         }
@@ -384,12 +386,12 @@ struct EditorView: View {
                 try await store.save(text: controller.text, mode: mode, for: assetID)
                 // 写进照片的那一下配触感，然后收回按钮；新的那段在详情页上洇出来。
                 savedCount += 1
-                AccessibilityNotification.Announcement(String(localized: "已写进照片说明", bundle: .app, locale: .app)).post()
+                AccessibilityNotification.Announcement(String(localized: "已写进说明", bundle: .app, locale: .app)).post()
                 original = controller.text
                 close(saved: true)
             } catch {
                 if error.isUserCancellation { return }
-                errorMessage = String(localized: "写入照片说明失败：\(error.localizedDescription)", bundle: .app, locale: .app)
+                errorMessage = String(localized: "写入说明失败：\(error.localizedDescription)", bundle: .app, locale: .app)
             }
         }
     }

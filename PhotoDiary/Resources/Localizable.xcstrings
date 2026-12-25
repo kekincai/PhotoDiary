@@ -40,6 +40,44 @@
         }
       }
     },
+    "%@，%@，%lld 篇" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, %#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg entry"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg entries"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@、%3$lld件"
+          }
+        }
+      }
+    },
     "%@，%lld 篇" : {
       "localizations" : {
         "en" : {
@@ -138,6 +176,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@。%2$@"
+          }
+        }
+      }
+    },
+    "%@%@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@%2$@"
           }
         }
       }
@@ -478,6 +526,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld件"
+          }
+        }
+      }
+    },
+    "%lld 处" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld places"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldか所"
           }
         }
       }
@@ -1127,12 +1203,12 @@
         }
       }
     },
-    "写入照片说明失败：%@" : {
+    "写入说明失败：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t write the photo caption: %@"
+            "value" : "Couldn’t write the caption: %@"
           }
         },
         "ja" : {
@@ -1303,6 +1379,22 @@
         }
       }
     },
+    "删除视频…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Video…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオを削除…"
+          }
+        }
+      }
+    },
     "删除照片和日记" : {
       "localizations" : {
         "en" : {
@@ -1319,6 +1411,22 @@
         }
       }
     },
+    "删除视频和日记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Video and Entry"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオと日記を削除"
+          }
+        }
+      }
+    },
     "删除这张照片？" : {
       "localizations" : {
         "en" : {
@@ -1331,6 +1439,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この写真を削除しますか？"
+          }
+        }
+      }
+    },
+    "删除这段视频？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this video?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビデオを削除しますか？"
           }
         }
       }
@@ -1991,6 +2115,22 @@
         }
       }
     },
+    "已写进说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written into the caption"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "説明に書き込みました"
+          }
+        }
+      }
+    },
     "已发到 iPhone" : {
       "localizations" : {
         "en" : {
@@ -2174,7 +2314,6 @@
       }
     },
     "手记建议" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2606,18 +2745,18 @@
         }
       }
     },
-    "日记写在照片说明里，清除后在照片 App 里也看不到了。" : {
+    "日记写在说明里，清除后在照片 App 里也看不到了。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The entry is the photo’s caption. Once cleared, it’s gone from the Photos app too."
+            "value" : "The entry is the caption. Once cleared, it’s gone from the Photos app too."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日記は写真のキャプションです。消去すると「写真」アプリからも見えなくなります。"
+            "value" : "日記はキャプションに書かれています。消去すると写真Appでも見えなくなります。"
           }
         }
       }
@@ -2634,6 +2773,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日記はこの写真のキャプションにあるため、写真を削除すると日記も削除されます。写真は「最近削除した項目」に移動します。"
+          }
+        }
+      }
+    },
+    "日记写在这段视频的说明里，删除视频后日记也会一起删除。视频会移到“最近删除”。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The entry is stored in this video’s caption, so deleting the video deletes the entry too. The video will move to Recently Deleted."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日記はこのビデオのキャプションにあるため、ビデオを削除すると日記も削除されます。ビデオは「最近削除した項目」に移動します。"
           }
         }
       }
@@ -3098,7 +3253,7 @@
         }
       }
     },
-    "正在改 %lld 张照片的说明" : {
+    "正在改 %lld 篇的说明" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3106,13 +3261,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Updating the caption of %lld photo"
+                  "value" : "Updating the caption of %lld entry"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Updating the captions of %lld photos"
+                  "value" : "Updating captions of %lld entries"
                 }
               }
             }
@@ -3121,7 +3276,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld枚の写真のキャプションを変更中"
+            "value" : "%lld件のキャプションを変更中"
           }
         }
       }
@@ -3430,6 +3585,22 @@
         }
       }
     },
+    "清除这段视频的说明？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear this video’s caption?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビデオのキャプションを消去しますか？"
+          }
+        }
+      }
+    },
     "湖蓝" : {
       "localizations" : {
         "en" : {
@@ -3730,6 +3901,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "翌日"
+          }
+        }
+      }
+    },
+    "等 %lld 处" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %lld place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %lld places"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "など%lldか所"
           }
         }
       }
@@ -4182,6 +4381,22 @@
         }
       }
     },
+    "过了些日子，再看这段视频…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking at this video again, some time later…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しばらく経って、このビデオを見返すと…"
+          }
+        }
+      }
+    },
     "返回" : {
       "localizations" : {
         "en" : {
@@ -4402,50 +4617,66 @@
         }
       }
     },
-    "这张照片已经不在了" : {
+    "这段视频在共享图库中，其他成员可能看到这段日记" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This photo is gone"
+            "value" : "This video is in a Shared Library. Other members may see this entry"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この写真はもうありません"
+            "value" : "このビデオは共有ライブラリにあります。ほかのメンバーにもこの日記が見える場合があります"
           }
         }
       }
     },
-    "这张照片已经不在照片库里了" : {
+    "这一篇已经不在了" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This photo is no longer in your library"
+            "value" : "This entry is gone"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この写真はもうライブラリにありません"
+            "value" : "この日記はもうありません"
           }
         }
       }
     },
-    "这张照片的说明改不了" : {
+    "原件已经不在照片库里了" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This photo’s caption can’t be changed"
+            "value" : "The original is no longer in your library"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この写真のキャプションは変更できません"
+            "value" : "元の項目はもうライブラリにありません"
+          }
+        }
+      }
+    },
+    "这一篇的说明改不了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This entry’s caption can’t be changed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この日記のキャプションは変更できません"
           }
         }
       }

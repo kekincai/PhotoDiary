@@ -13,7 +13,7 @@
 - 空状态一律用 `EmptyStamp`：一枚小票，票面一个三色图标，票下一句标题，最多一个文字按钮。
 - 标签一律用 `TagLabel`（荷札，`TagLabel.swift`）显示，界面上不出现“#”；存进说明的格式、正文原文（编辑器里、说明格式页的原文）和教人怎么输入的提示（搜索框的占位字）除外。
 - 弹窗一律用 `.noteDialog`（便笺，`NoteDialog.swift`），菜单用 `PaperMenuButton` / `.paperContextMenu`（连票，`PaperMenu.swift`；长按一篇日记是 `.entryContextMenu`），不用系统的 `alert`、`confirmationDialog`、`Menu`、`contextMenu`。
-- 顶栏的按钮是纸钮（`PaperButton.swift`）：`PaperToolbarItem` 里放 `Button("…", glyph:)` 或 `PaperMenuButton`，推入的页面加 `paperBackButton()`（`routes()` 里的已经加了），顶栏垫纸用 `paperBar()`。输入框垫 `.paperField(cornerRadius:)`，清除键用 `PaperClearButton`（`PaperField.swift`）。
+- 顶栏的按钮是纸钮（`PaperButton.swift`）：`PaperToolbarItem` 里放 `Button("…", glyph:)` 或 `PaperMenuButton`，推入的页面加 `paperBackButton()`（`routes()` 里的已经加了）。三个标签页和推入的页面顶上没有条：`openTop()`，标题是内容里的 `PageTitle`，跟着滚走，别加回导航栏标题和底色；只有设置、编辑器这些表单的顶栏垫纸（`paperBar()`）。输入框垫 `.paperField(cornerRadius:)`，清除键用 `PaperClearButton`（`PaperField.swift`）。
 - iPhone 底部的标签栏保留现在的样子（玻璃胶囊加主题色“+”，`RootView` 的 `FloatingTabBar`），只换图标：用户 2026-12-25 定的，不要再提议重做。
 - 票据的细节共用一套，不另画：撕线、缺口、印框在 `TicketPiece.swift`（`TicketTear`、`TicketPiece`），纸的颜色和侧面那一线厚度在 `Paper.swift`（`PaperInks`、`PaperCanvas`）；菜单的连票是 `TicketShape`，荷札是 `TagShape`。
 - 回顾页顶上那幅画（`SceneCard`）和图标是同一份画法（SealKit 的 `StampScene`）：改它之前先存一份图标的校验值，改完跑 `Tools/AppIcon/generate.sh`，三张图标必须一个字节都不变。
@@ -31,5 +31,5 @@
 
 ## 测试
 
-- 每一条用户操作都要有测试：改了写入、同步、界面流程，就在 `PhotoDiaryTests`（逻辑）或 `PhotoDiaryUITests`（流程）里补上，交付前跑 `Tools/test.sh`（全量和 `unit` 的末尾会借一台已有的手表模拟器跑 `PhotoDiaryWatchTests`，没有手表模拟器就跳过）。
+- 设计和功能还在改的阶段不写也不跑测试，也不编测试目标：只做设计、实现、编译装到模拟器看效果。“交付”只有一个时刻——用户看过说这一轮定了。到那时再给定下来的用户操作补测试（改了写入、同步、界面流程，就在 `PhotoDiaryTests`（逻辑）或 `PhotoDiaryUITests`（流程）里补上），推送前跑**一次** `Tools/test.sh`（全量和 `unit` 的末尾会借一台已有的手表模拟器跑 `PhotoDiaryWatchTests`，没有手表模拟器就跳过）；它一次要一个多小时、占满整台机器，不要为中间版本跑。
 - 系统在后台队列上调用的代码（PhotoKit 的观察者和回调、`performChanges` 的闭包、WCSession 代理、`requestPlayerItem` 等）必须是 `nonisolated` 或 `@Sendable` 闭包：工程默认主线程隔离，写错了不会编译报错，运行时直接闪退。新加这类回调要在 `PhotoKitIntegrationTests` 里真的触发一次。

@@ -5,20 +5,24 @@ import MapKit
 
 // MARK: 列表
 
-/// 按照片拍摄月份翻阅：每月第一篇是开篇，其余收成一行一行（见 MonthSpread）。
+/// 按照片拍摄月份翻阅：一篇一张明信片（见 MonthSpread）。
 /// 写作统计留在回顾，往年的照片从回顾进入；这里只有日记本身。
 struct ListContent: View {
-    /// 滚动视图的可见大小：宽度定版面，开篇照片最多占高度的 48%。
+    /// 滚动视图的可见大小：宽度定版面，头条照片最多占高度的 48%。
     let viewport: CGSize
+    /// 顶上右边浮着纸钮：第一样东西不是版铭时，往下让这么多。
+    var clearance: CGFloat = 0
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     @Environment(\.displayScale) private var scale
 
     private var width: CGFloat { viewport.width }
-    private var layout: SpreadLayout { SpreadLayout(width: width, viewportHeight: viewport.height) }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var layout: SpreadLayout { SpreadLayout(width: width, viewportHeight: viewport.height, stacked: typeSize.isAccessibilitySize) }
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
+            if store.isLimited || store.isFirstScan || store.diaries.isEmpty { Color.clear.frame(height: clearance) }
             if store.isLimited {
                 LimitedAccessBanner().padding(.horizontal, Metrics.page).padding(.top, 12)
             }
@@ -31,23 +35,22 @@ struct ListContent: View {
             }
             if width > 0 {
                 ForEach(Array(store.months.enumerated()), id: \.element.id) { index, month in
-                    MonthSpread(month: month, layout: layout, isFirst: index == 0, onAppear: prefetch(after:))
+                    MonthSpread(month: month, layout: layout, isFirst: index == 0, onAppear: appeared)
                 }
             }
         }
     }
 
-    /// 一篇出现时，让后面几篇的照片先解好：开篇按它在版面上的实际大小，余篇按缩略图。
-    /// 尺寸要和 AssetImage 请求的一模一样，否则命中不了缓存。
-    private func prefetch(after entry: DiaryEntry) {
+    /// 一篇出现时，让后面几篇的照片先解好。尺寸要和 AssetImage 请求的一模一样，否则命中不了缓存。
+    /// 还没有邮编的旧条目，看到了再去补。
+    private func appeared(_ entry: DiaryEntry) {
+        store.needsPostalCode(entry)
         guard width > 0 else { return }
         let next = store.entries(after: entry.id, count: 6)
         guard !next.isEmpty else { return }
         let leads = Set(store.months.compactMap { $0.entries.first?.id })
-        let thumb = AssetImages.pixelSize(points: CGSize(width: SpreadLayout.thumb, height: SpreadLayout.thumb), scale: scale)
-        AssetImages.shared.startCaching(ids: next.filter { !leads.contains($0.id) }.map(\.id), pixelSize: thumb)
-        for lead in next where leads.contains(lead.id) {
-            AssetImages.shared.startCaching(ids: [lead.id], pixelSize: AssetImages.pixelSize(points: layout.leadPhotoSize(for: lead), scale: scale))
+        for (size, entries) in Dictionary(grouping: next, by: { layout.photoSize(for: $0, isLead: leads.contains($0.id)) }) {
+            AssetImages.shared.startCaching(ids: entries.map(\.id), pixelSize: AssetImages.pixelSize(points: size, scale: scale))
         }
     }
 
@@ -183,9 +186,10 @@ struct MonthColumns {
     var grid: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: spacing), count: 7) }
 }
 
-/// 星期行：吸顶，下方一条细线，所有月份共用。
+/// 星期行。选日期时吸顶、下方一条细线，所有月份共用；日记的日历里每个月自己带一行，没有底色和线。
 struct WeekdayHeader: View {
     var columns = MonthColumns.sheet
+    var ruled = true
 
     var body: some View {
         let names = DiaryDates.weekdaySymbols
@@ -198,11 +202,11 @@ struct WeekdayHeader: View {
             }
         }
         .padding(.horizontal, columns.inset)
-        .padding(.vertical, 8)
+        .padding(.vertical, ruled ? 8 : 0)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .background(Color.canvas)
+        .background(ruled ? Color.canvas : .clear)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.hairline).frame(height: 0.5)
+            if ruled { Rectangle().fill(Color.hairline).frame(height: 0.5) }
         }
         .accessibilityHidden(true)
     }
@@ -271,6 +275,8 @@ struct MonthFrame<Cell: View>: View {
             MonthHeading(date: firstDay, count: total == 0 ? nil : total)
                 .padding(.horizontal, Metrics.text)
             if sheet {
+                WeekdayHeader(ruled: false)
+                    .padding(.bottom, -6)
                 LazyVGrid(columns: MonthColumns.sheet.grid, spacing: MonthColumns.sheet.spacing) {
                     ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
                     ForEach(days, id: \.self) { day in cell(day) }
@@ -344,6 +350,8 @@ private struct MonthGrid: View {
                             .accessibilityHidden(true)
                     }
                     .clipShape(.rect(cornerRadius: 2, style: .continuous))
+                    // 叠着的时候最上面一张描一圈纸边，和底下的分得开。
+                    .overlay { if entries.count > 1 { RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(Color.paperCard, lineWidth: 1).allowsHitTesting(false) } }
                     .overlay(alignment: .topLeading) {
                         Text("\(day.day)")
                             .font(.caption.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
@@ -352,8 +360,18 @@ private struct MonthGrid: View {
                             .padding(.leading, 4)
                             .padding(.top, 4)
                     }
-                    .overlay(alignment: .bottomLeading) {
-                        if entries.count > 1 { CountDot(count: entries.count).padding(3) }
+                    // 一天不止一篇：票叠成一小摞，后面歪着露出另外一两张的角。不写篇数——格子里只有日期一个数。
+                    .background {
+                        let rest = Array(entries.dropFirst().prefix(2))
+                        ZStack {
+                            ForEach(Array(rest.enumerated().reversed()), id: \.offset) { index, other in
+                                AssetImage(id: other.id)
+                                    .clipShape(.rect(cornerRadius: 2, style: .continuous))
+                                    .overlay { RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(Color.paperCard, lineWidth: 1) }
+                                    .rotationEffect(.degrees(index == 0 ? 9 : -8))
+                            }
+                        }
+                        .accessibilityHidden(true)
                     }
                     // 今天写过：右下角盖一枚小日，像邮戳。
                     .overlay(alignment: .bottomTrailing) {
@@ -400,191 +418,6 @@ private struct MonthGrid: View {
     }
 }
 
-// MARK: 照片
-
-/// 有日记的照片网格：3 列贴边。
-struct MediaGridContent: View {
-    @Environment(DiaryStore.self) private var store
-    @Environment(\.zoomNamespace) private var namespace
-    @Environment(\.isWide) private var wide
-    /// iPhone 3 列；iPad 按宽度自适应，格子 150pt 左右。
-    private var columns: [GridItem] {
-        wide ? [GridItem(.adaptive(minimum: MediaGridRows.wideCell), spacing: MediaGridRows.spacing)]
-             : Array(repeating: GridItem(.flexible(), spacing: MediaGridRows.spacing), count: 3)
-    }
-
-    var body: some View {
-        LazyVGrid(columns: columns, spacing: MediaGridRows.spacing) {
-            ForEach(store.diaries) { entry in
-                NavigationLink(value: Route.entry(entry.id)) {
-                    Color.clear
-                        .aspectRatio(1, contentMode: .fit)
-                        .overlay { AssetImage(id: entry.id) }
-                        .clipped()
-                        .overlay(alignment: .bottomTrailing) {
-                            if entry.segments.count > 1 { ParagraphBadge(count: entry.segments.count, compact: true).padding(6) }
-                        }
-                        .overlay(alignment: .topTrailing) { MediaBadge(kind: entry.mediaKind).padding(6) }
-                        .zoomSource(entry.id, in: namespace, cornerRadius: 0)
-                }
-                .buttonStyle(.press)
-                .entryContextMenu(entry)
-                .accessibilityLabel(entry.spokenSummary)
-            }
-        }
-    }
-}
-
-// MARK: 地图
-
-/// 按照片自带位置显示有日记的照片。离得近的并成一个点（最新那张 + 篇数），点一下放大分开（见 MapClusters）。
-struct MapContent: View {
-    @Environment(DiaryStore.self) private var store
-    @Environment(Router.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.zoomNamespace) private var namespace
-    @State private var position: MapCameraPosition = .automatic
-    /// 地图当前看到的范围；还没报上来时按全部日记的范围分。
-    @State private var visible: MKMapRect?
-    @State private var size = CGSize(width: 390, height: 700)
-    /// 知道地图有多大了。
-    @State private var measured = false
-    /// 点过标注、从“在地图上看”来的：镜头归用户，不再自己框。
-    @State private var framed = false
-    /// 点了几次标注，配触感用。
-    @State private var pinTaps = 0
-
-    var body: some View {
-        let located = store.diaries.filter { $0.coordinate != nil }
-        let clusters = MapClustering.clusters(located, visible: visible ?? MapClustering.initialRect(located),
-                                              columns: max(1, size.width / MapClustering.cellPoints))
-        Map(position: $position) {
-            MapPaper()
-            ForEach(clusters) { cluster in
-                Annotation(cluster.lead.title, coordinate: cluster.coordinate, anchor: .bottom) {
-                    Button { open(cluster) } label: { MapTicket(cluster: cluster, namespace: namespace) }
-                        .buttonStyle(.press)
-                        .accessibilityLabel(label(cluster))
-                }
-                .annotationTitles(.hidden)
-            }
-        }
-        .onMapCameraChange(frequency: .onEnd) { context in visible = context.rect }
-        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
-            self.size = size
-            measured = size.width > 0 && size.height > 0
-            frame(located)
-        }
-        // 日记还在读进来：没动过地图就跟着重新框。
-        .onChange(of: located.count) { frame(located) }
-        // 长按菜单的“在地图上看”：居中到那一篇。刚换到地图时直接定位，已经在地图上就移过去。
-        .onChange(of: router.mapFocus, initial: true) { _, id in
-            guard let id else { return }
-            router.mapFocus = nil
-            guard let entry = store.entry(id), let rect = MapClustering.focusRect(entry) else { return }
-            let arriving = visible == nil
-            framed = true
-            visible = rect
-            withAnimation(arriving || reduceMotion ? nil : .move) { position = .rect(rect) }
-        }
-        .diaryMapStyle()
-        .sensoryFeedback(.selection, trigger: pinTaps)
-        // 地图铺满屏幕，浮在上面的按钮留在安全区里。
-        .ignoresSafeArea()
-        // 有标注跑出屏幕了才出现，回到刚打开地图时的范围。
-        .overlay(alignment: .topTrailing) {
-            if let visible, MapClustering.isAway(located, visible: visible, viewSize: size) {
-                MapHomeButton {
-                    withAnimation(reduceMotion ? nil : .move) { position = .rect(MapClustering.homeRect(located, viewSize: size)) }
-                }
-                .transition(.opacity)
-            }
-        }
-        .overlay {
-            if located.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image("glyph.place").accessibilityHidden(true)
-                    Text("写过说明的照片里，还没有带位置的")
-                        .multilineTextAlignment(.center)
-                }
-                .font(.footnote)
-                .padding(.horizontal, Metrics.page).padding(.vertical, 12)
-                .paperChip(radius: 6, framed: true)
-                .padding(.horizontal, Metrics.page)
-            }
-        }
-    }
-
-    /// 开场范围：全部标注，跨了几个大洲、一屏放不下时先看最新那篇一带。
-    /// 不用 `.automatic`：它会把铺满世界的那层纸（MapPaper）也算进去，一打开就是整个地球。
-    private func frame(_ located: [DiaryEntry]) {
-        guard measured, !framed, !position.positionedByUser, !located.isEmpty else { return }
-        let rect = MapClustering.homeRect(located, viewSize: size)
-        visible = rect
-        position = .rect(rect)
-    }
-
-    /// 一篇读这一篇；几篇先说篇数，再读看得到的那张。
-    private func label(_ cluster: MapCluster) -> String {
-        guard cluster.count > 1 else { return cluster.lead.spokenSummary }
-        return Spoken.sentences([String(localized: "\(cluster.count) 篇", bundle: .app, locale: .app), cluster.lead.spokenSummary])
-    }
-
-    private func open(_ cluster: MapCluster) {
-        pinTaps += 1
-        switch cluster.action {
-        case .open(let id): router.push(.entry(id))
-        case .place(let name): router.push(.place(name))
-        case .zoom(let rect):
-            framed = true
-            withAnimation(reduceMotion ? nil : .move) { position = .rect(rect) }
-        }
-    }
-}
-
-/// 地图上的一个点：一枚小票，照片四周一圈纸边，打着齿孔。几篇并在一起是两枚叠着，后面那枚歪一点，右下角是篇数。
-///
-/// 放大、拖动时几十个点一起重画：齿孔的轮廓只算一次，投影画在纸的填色里（不另起一层离屏渲染），叠在后面的那枚不取照片。
-private struct MapTicket: View {
-    let cluster: MapCluster
-    let namespace: Namespace.ID?
-
-    private static let photo: CGFloat = 46
-    private static let border: CGFloat = 3
-    private static let side = photo + border * 2
-    private static let paper = StampEdge(radius: 1.6).path(in: CGRect(x: 0, y: 0, width: side, height: side))
-
-    var body: some View {
-        ZStack {
-            if cluster.count > 1 {
-                paper
-                    .overlay { Color.tile.padding(Self.border) }
-                    .rotationEffect(.degrees(6))
-            }
-            paper
-                .overlay {
-                    AssetImage(id: cluster.lead.id, pointSize: CGSize(width: Self.photo, height: Self.photo))
-                        .frame(width: Self.photo, height: Self.photo)
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if cluster.count > 1 { CountDot(count: cluster.count).padding(Self.border + 2) }
-                }
-                .zoomSource(cluster.lead.id, in: opensEntry ? namespace : nil, cornerRadius: 0)
-        }
-    }
-
-    private var paper: some View {
-        Self.paper
-            .fill(Color.paperCard.shadow(.drop(color: .black.opacity(0.22), radius: 3, y: 1.5)))
-            .frame(width: Self.side, height: Self.side)
-    }
-
-    /// 点了直接进详情的才是 zoom 的来源；放大地图、进地点页的不是。
-    private var opensEntry: Bool {
-        if case .open = cluster.action { true } else { false }
-    }
-}
-
 // MARK: 某一天
 
 struct DayEntriesView: View {
@@ -598,6 +431,7 @@ struct DayEntriesView: View {
     var body: some View {
         let entries = store.entries(on: day)
         ScrollView {
+            PageTitle(title: DiaryDates.full(day), rounded: true)
             LazyVStack(spacing: 0) {
                 ForEach(entries) { entry in
                     NavigationLink(value: Route.entry(entry.id)) {
@@ -621,17 +455,7 @@ struct DayEntriesView: View {
             guard entries.isEmpty else { hasPhotos = false; return }
             hasPhotos = await !DayPhotos.unwritten(on: day, store: store).isEmpty
         }
-        // 系统画的行内标题用不了圆体数字：自己画一份，系统那份留给返回按钮。
         .navigationTitle(DiaryDates.full(day))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(DiaryDates.full(day))
-                    .font(.headline.monospacedDigit()).fontDesign(.rounded)
-                    .foregroundStyle(Color.ink)
-                    .accessibilityAddTraits(.isHeader)
-            }
-        }
     }
 }
 

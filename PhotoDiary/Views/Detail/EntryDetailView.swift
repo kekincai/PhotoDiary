@@ -23,10 +23,9 @@ struct EntryDetailView: View {
     @State private var showViewer = false
     /// 视频放起来了：角上的邮票和邮戳让开，露出播放器的按钮。
     @State private var videoStarted = false
-    /// 点了几次“删除照片…”（见 PhotoDeletion）。
+    /// 点了几次删除（见 PhotoDeletion）。
     @State private var askDelete = 0
     @State private var errorMessage: String?
-    @State private var pastPhoto = false
     @Namespace private var viewerNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 刚追加的一段（序号）和它渗进纸里的进度：在这页上追加感想、保存回来时，新的那段像墨水一样洇出来。
@@ -47,7 +46,7 @@ struct EntryDetailView: View {
             if let entry = store.entry(id) {
                 content(entry)
             } else {
-                EmptyStamp(glyph: "empty.photo", title: "这张照片已经不在了")
+                EmptyStamp(glyph: "empty.photo", title: "这一篇已经不在了")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.canvas.ignoresSafeArea())
             }
@@ -58,34 +57,19 @@ struct EntryDetailView: View {
             await ShaderWarmup.paper()
             await ShaderWarmup.ink()
         }
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let entry = store.entry(id) {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 1) {
-                        Text(DiaryDates.dayTitle(entry.displayDate))
-                            .font(.headline.monospacedDigit()).fontDesign(.rounded)
-                            .foregroundStyle(Color.ink)
-                        Text(DiaryDates.year(entry.displayDate))
-                            .font(.caption.weight(.medium).monospacedDigit()).fontDesign(.rounded)
-                            .foregroundStyle(Color.meta)
-                    }
-                    .opacity(pastPhoto ? 1 : 0)
-                    .animation(.easeOut(duration: 0.15), value: pastPhoto)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityHidden(!pastPhoto)
-                }
                 PaperToolbarItem(placement: .topBarTrailing) {
                     Button("编辑", glyph: "edit") {
                         router.editor = EditorRequest(assetID: id, mode: .edit)
                     }
                 }
                 PaperToolbarItem(placement: .topBarTrailing) {
-                    PaperMenuButton(items: { [.action("删除照片…", glyph: "trash", destructive: true) { askDelete += 1 }] }) {
+                    PaperMenuButton(items: { [.action(.ready(entry.words.delete), glyph: "trash", destructive: true) { askDelete += 1 }] }) {
                         GlyphIcon("更多选项", "more")
                     }
                     // 确认挂在“更多”上：从按钮长出来，不在屏幕中间凭空弹出。
-                    .modifier(PhotoDeletion(id: id, ask: askDelete, onDeleted: { dismiss() }, onFailure: { errorMessage = $0 }))
+                    .modifier(PhotoDeletion(id: id, kind: entry.mediaKind, ask: askDelete, onDeleted: { dismiss() }, onFailure: { errorMessage = $0 }))
                 }
             }
         }
@@ -126,11 +110,6 @@ struct EntryDetailView: View {
                             .padding(.bottom, 28)
                     }
                     .coordinateSpace(.named(LandingGeometry.space))
-                }
-                .onScrollGeometryChange(for: Bool.self) { geo in
-                    geo.contentOffset.y + geo.contentInsets.top > Self.cardTop + layout.card.height - 60
-                } action: { _, past in
-                    pastPhoto = past
                 }
                 .onScrollGeometryChange(for: LandingGeometry.Viewport.self) { geo in
                     LandingGeometry.Viewport(top: geo.contentOffset.y + geo.contentInsets.top,
@@ -486,7 +465,7 @@ private struct MediaHeader: View {
             // 照片本身对辅助功能是隐藏的，要在这里自己成为一个元素，否则 VoiceOver 摸不到它、也就点不开大图。
             // 视频保留播放器自己的控件。
             .accessibilityElement(children: entry.mediaKind == .video ? .contain : .ignore)
-            .accessibilityLabel(entry.mediaKind == .video ? Text("视频") : Text("照片"))
+            .accessibilityLabel(Text(verbatim: entry.words.name))
             .accessibilityAddTraits(.isImage)
     }
 
@@ -504,9 +483,10 @@ private struct MediaHeader: View {
             case .livePhoto:
                 LivePhotoView(id: entry.id, size: size)
                     .overlay(alignment: .topLeading) {
-                        Label("实况", image: "glyph.live")
+                        Image("glyph.live")
                             .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .padding(6)
+                            .accessibilityLabel(Text("实况"))
                             .paperChip()
                             .padding(12)
                     }

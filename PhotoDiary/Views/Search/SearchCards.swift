@@ -1,7 +1,7 @@
 import Photos
 import SwiftUI
 
-// 搜索页“地点”“时间”两排共用的：取图、按下、按名字算出来的小歪斜。票在 `PlaceStamp`，明信片在 `TimeBundle`。
+// 搜索页“地点”“时间”两排共用的：取图、按下、按名字算出来的小歪斜。邮票在 `PlaceStamp`，定期券在 `TimePass`。
 
 /// 卡片上那张照片的三种情形。取不到和还没取到分开：没取到之前是一块素底，取不到才换成画好的票面。
 enum CardPicture {

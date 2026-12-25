@@ -25,6 +25,7 @@ nonisolated final class EntryRecord {
     var pixelWidth: Int
     var pixelHeight: Int
     var placeName: String?
+    var postalCode: String?
     var timeZoneID: String?
     var writtenInApp: Bool
     /// 解析结果（CaptionDisplay 的 JSON）和当时的解析规则版本。
@@ -43,6 +44,7 @@ nonisolated final class EntryRecord {
         pixelWidth = entry.pixelWidth
         pixelHeight = entry.pixelHeight
         placeName = entry.placeName
+        postalCode = entry.postalCode
         timeZoneID = entry.timeZoneID
         writtenInApp = entry.writtenInApp
         display = Data()
@@ -51,6 +53,7 @@ nonisolated final class EntryRecord {
     }
 
     func update(from entry: DiaryEntry) {
+        postalCode = entry.postalCode
         caption = entry.caption
         keywords = entry.keywords
         creationDate = entry.creationDate
@@ -73,7 +76,7 @@ nonisolated final class EntryRecord {
         let entry = DiaryEntry(id: id, caption: caption, keywords: keywords, creationDate: creationDate,
                                latitude: latitude, longitude: longitude,
                                mediaKind: MediaKind(rawValue: mediaKind) ?? .photo, isCloudShared: isCloudShared,
-                               pixelWidth: pixelWidth, pixelHeight: pixelHeight, placeName: placeName,
+                               pixelWidth: pixelWidth, pixelHeight: pixelHeight, placeName: placeName, postalCode: postalCode,
                                timeZoneID: timeZoneID, writtenInApp: writtenInApp, display: cached)
         return (entry, cached == nil)
     }
@@ -92,17 +95,19 @@ nonisolated final class SyncRecord {
     }
 }
 
-/// 坐标（约 1km 精度）→ 地名、拍摄地时区。
+/// 坐标（约 1km 精度）→ 地名、拍摄地时区、邮编。
 @Model
 nonisolated final class PlaceRecord {
     @Attribute(.unique) var key: String
     var name: String
     var timeZone: String?
+    var postalCode: String?
 
-    init(key: String, name: String, timeZone: String?) {
+    init(key: String, name: String, timeZone: String?, postalCode: String?) {
         self.key = key
         self.name = name
         self.timeZone = timeZone
+        self.postalCode = postalCode
     }
 }
 
@@ -110,6 +115,7 @@ nonisolated final class PlaceRecord {
 nonisolated struct PlaceCache: Sendable, Equatable {
     var names: [String: String] = [:]
     var timeZones: [String: String] = [:]
+    var postalCodes: [String: String] = [:]
 }
 
 @ModelActor
@@ -129,7 +135,7 @@ actor IndexDatabase {
         var deletions: Set<String> = []
         var changeToken: Data?
         var tokenAccess: Int?
-        var places: [String: (name: String, timeZone: String?)] = [:]
+        var places: [String: (name: String, timeZone: String?, postal: String?)] = [:]
     }
 
     struct Stats: Sendable, Equatable {
@@ -228,6 +234,7 @@ actor IndexDatabase {
             for place in try modelContext.fetch(FetchDescriptor<PlaceRecord>()) {
                 loaded.places.names[place.key] = place.name
                 loaded.places.timeZones[place.key] = place.timeZone
+                loaded.places.postalCodes[place.key] = place.postalCode
             }
             Log.index.info("读入索引：\(loaded.entries.count) 条，地名 \(loaded.places.names.count) 个")
         } catch {
@@ -290,8 +297,9 @@ actor IndexDatabase {
                 if let record = byKey[key] {
                     record.name = place.name
                     record.timeZone = place.timeZone
+                    record.postalCode = place.postal
                 } else {
-                    modelContext.insert(PlaceRecord(key: key, name: place.name, timeZone: place.timeZone))
+                    modelContext.insert(PlaceRecord(key: key, name: place.name, timeZone: place.timeZone, postalCode: place.postal))
                 }
             }
         }

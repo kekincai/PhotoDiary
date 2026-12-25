@@ -162,13 +162,13 @@ struct ReviewViewsTests {
             let shot = try await Shot(stamp, size: width)
             let photos = try #require(shot.bounds(in: CGRect(x: 0, y: 0, width: width, height: 220 * k), where: isBlue))
             #expect(abs(photos.minX - 12 * k) < 0.7 && abs(photos.maxX - 154 * k) < 0.7, "\(photos)")
-            #expect(abs(photos.minY - 12 * k) < 0.7 && abs(photos.maxY - 160 * k) < 0.7, "\(photos)")
+            #expect(abs(photos.minY - 45 * k) < 0.7 && abs(photos.maxY - 187 * k) < 0.7, "\(photos)")
             // 四格之间留着纸。
-            #expect(shot.pixels(in: CGRect(x: 82 * k, y: 12 * k, width: 2 * k, height: 148 * k), where: isBlue).isEmpty)
-            // 纸边上左边是年份（墨色），右边是篇数。
-            let year = shot.darkest(in: CGRect(x: 12 * k, y: 164 * k, width: 60 * k, height: 50 * k))
+            #expect(shot.pixels(in: CGRect(x: 82 * k, y: 46 * k, width: 2 * k, height: 140 * k), where: isBlue).isEmpty)
+            // 照片上面左边是年份（墨色），右边是篇数。
+            let year = shot.darkest(in: CGRect(x: 12 * k, y: 8 * k, width: 60 * k, height: 32 * k))
             #expect(year.r < 60 && year.b > year.r, "年份不是墨色：\(year)")
-            #expect(shot.darkest(in: CGRect(x: 110 * k, y: 164 * k, width: 44 * k, height: 50 * k)).r < 160, "右边没有篇数")
+            #expect(shot.darkest(in: CGRect(x: 110 * k, y: 8 * k, width: 44 * k, height: 32 * k)).r < 160, "右边没有篇数")
         }
     }
 

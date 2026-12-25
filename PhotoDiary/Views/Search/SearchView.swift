@@ -1,7 +1,7 @@
 import SwiftUI
 import Photos
 
-/// 搜索：输入前按标签、地点、时间浏览；查询单（搜索框）在标题下面，往下滚时贴在导航栏下。基于本地索引。
+/// 搜索：输入前按标签、地点、时间浏览；查询单（搜索框）在标题下面，跟着内容一起滚走；写了字才贴在状态栏下沿，随时看得到、清得掉。基于本地索引。
 /// 再点标签栏里的“搜索”：有输入、筛选或滚动过时回到起点（浏览页顶部）；已在起点就开始输入。
 struct SearchView: View {
     enum Range: Hashable {
@@ -14,16 +14,6 @@ struct SearchView: View {
             case .year: String(localized: "最近一年", bundle: .app, locale: .app)
             case .onThisDay: String(localized: "那年今日", bundle: .app, locale: .app)
             case .custom: String(localized: "选择日期", bundle: .app, locale: .app)
-            }
-        }
-
-        /// 纸带左端的图标。
-        var glyph: String {
-            switch self {
-            case .any, .month: "calendar"
-            case .year: "review"
-            case .onThisDay: "onthisday"
-            case .custom: "calendar.plus"
             }
         }
     }
@@ -52,14 +42,13 @@ struct SearchView: View {
     @FocusState private var focused: Bool
     /// 浏览页滚动位置在顶部附近（再点“搜索”判断是否已在起点）。
     @State private var nearTop = true
-    /// 查询单贴住了导航栏：下面多一道细线，和滚过去的内容分开。
-    @State private var pinned = false
     /// 再点“搜索”回到起点时加一，没有筛选变化时也滚回顶部。
     @State private var startRequests = 0
+    /// 开始输入、清空文字时页面不在顶上就加一：滑回顶上，查询单回到原位。
+    @State private var slipRequests = 0
     @Environment(\.isWide) private var wide
     @Environment(\.assistiveTechnology) private var assistive
-    @Environment(\.dynamicTypeSize) private var typeSize
-    /// 地点那一排的高度跟着字号走，和票自己算的一样。
+    /// 地点那一排的高度、时间一行几张跟着字号走，和票自己算的一样。
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
@@ -71,7 +60,10 @@ struct SearchView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: query.isEmpty ? [] : [.sectionHeaders]) {
+                PageTitle(title: String(localized: "搜索", bundle: .app, locale: .app))
+                    .padding(.top, 8)
+                    .padding(.bottom, 6)
                 Section {
                     if isTypingTag {
                         tagSuggestions
@@ -97,6 +89,7 @@ struct SearchView: View {
             }
             // 换了筛选条件就从头显示，连同大标题。
             .background { ScrollToTop(trigger: filterKey + ["\(startRequests)"]) }
+            .background { ScrollToTop(trigger: ["\(slipRequests)"], animated: !reduceMotion) }
         }
         .background(Color.canvas.ignoresSafeArea())
         .scrollDismissesKeyboard(.immediately)
@@ -113,11 +106,6 @@ struct SearchView: View {
             geo.contentOffset.y + geo.contentInsets.top < 24
         } action: { _, top in
             nearTop = top
-        }
-        .onScrollGeometryChange(for: Bool.self) { geo in
-            geo.contentOffset.y + geo.contentInsets.top > 4
-        } action: { _, now in
-            pinned = now
         }
         .onScrollPhaseChange { _, newPhase in
             phase = newPhase
@@ -136,7 +124,10 @@ struct SearchView: View {
         .onChange(of: router.tab == .search && router.searchPath.isEmpty) { _, visible in
             if !visible { focused = false }
         }
-        .onChange(of: focused) { _, typing in router.isTypingSearch = typing }
+        .onChange(of: focused) { _, typing in
+            router.isTypingSearch = typing
+            if typing, !nearTop { slipRequests += 1 }
+        }
         .onChange(of: router.scrollToTopRequests[.search]) { backToStart() }
         // 快捷指令带着文字打开：换成这段文字，其他条件清掉。
         .onChange(of: router.searchRequest, initial: true) { _, request in
@@ -148,8 +139,6 @@ struct SearchView: View {
             query = request
         }
         .navigationTitle("搜索")
-        // 大标题就写在顶栏那一行：这一页顶栏没有按钮，另起一行的话上面空一大截。
-        .toolbarTitleDisplayMode(.inlineLarge)
         // 停下来半秒再问模型；字面匹配的结果先出来，模型拆出来的条件到了再并进去。
         .task(id: trimmed) {
             let text = trimmed
@@ -227,63 +216,43 @@ struct SearchView: View {
             }
 
             groupTitle(String(localized: "时间", bundle: .app, locale: .app)).padding(.top, 28)
-            // 每段时间的日记只查一次：卡片上的篇数和封面都从这里取。
-            let found = timeEntries
-            let covers = timeCovers(found)
-            // 辅助功能字号下一行一捆：两列的话纸带上写不下。
-            let columns = (wide ? 4 : 2) / (typeSize.isAccessibilitySize ? 2 : 1)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 12) {
-                ForEach(timeOptions, id: \.self) { option in
-                    Button {
-                        focused = false
-                        // 自选日期：在日历里点完“完成”才生效。
-                        if option == .custom { showCustom = true } else { range = option }
-                    } label: { timeBundle(option, count: found[option]?.count ?? 0, cover: covers[option]) }
-                        .buttonStyle(.card)
+            VStack(spacing: 10) {
+                ForEach(timeRows, id: \.self) { row in
+                    HStack(spacing: 12) {
+                        ForEach(row, id: \.self) { option in
+                            Button {
+                                focused = false
+                                // 自选日期：在日历里点完“完成”才生效。
+                                if option == .custom { showCustom = true } else { range = option }
+                            } label: { timePass(option, low: row.contains(.custom) && row.count < 3) }
+                                .buttonStyle(.card)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, Metrics.page)
         }
     }
 
-    /// 那年今日没有日记时不列出来。
-    private var timeOptions: [Range] {
-        store.onThisDay.isEmpty ? [.month, .year, .custom] : [.onThisDay, .month, .year, .custom]
+    /// 一行放哪几张票：上面两张、下面一张空白票；那年今日没有日记时不列出来，有就和空白票并排。
+    /// 宽屏全在一行；字大了一行放不下两张，就一行一张。
+    private var timeRows: [[Range]] {
+        let blank: [Range] = store.onThisDay.isEmpty ? [.custom] : [.onThisDay, .custom]
+        let large = CardType.scale(type) > TimePassLayout.pairLimit
+        if wide { return large ? [[.month, .year], blank] : [[.month, .year] + blank] }
+        return large ? ([.month, .year] + blank).map { [$0] } : [[.month, .year], blank]
     }
 
-    private func entries(in option: Range) -> [DiaryEntry] {
-        option == .onThisDay ? store.onThisDay : store.search(text: "", tags: [], range: dateRange(option))
-    }
-
-    /// 那年今日、最近 30 天、最近一年各自的日记。
-    private var timeEntries: [Range: [DiaryEntry]] {
-        [.onThisDay: store.onThisDay, .month: entries(in: .month), .year: entries(in: .year)]
-    }
-
-    /// 每块时间卡片的封面：这段时间里最近写的一张。几块尽量不用同一张：最近一年去掉最近 30 天里的，
-    /// “选择日期”用一年以前的；哪块没得挑了就用这段时间里的全部。
-    /// 封面不轮换：正在辨认的图不会换掉；照片删了、日记变了才跟着换。
-    private func timeCovers(_ found: [Range: [DiaryEntry]]) -> [Range: String] {
-        let month = (found[.month] ?? []).map(\.id)
-        let year = (found[.year] ?? []).map(\.id)
-        let all = store.diaries.map(\.id)
-        let monthSet = Set(month)
-        let yearSet = Set(year)
-        let yearOnly = year.filter { !monthSet.contains($0) }
-        let older = all.filter { !yearSet.contains($0) }
-        return [
-            .onThisDay: store.onThisDay.first?.id,
-            .month: month.first,
-            .year: (yearOnly.isEmpty ? year : yearOnly).first,
-            .custom: (older.isEmpty ? all : older).first,
-        ].compactMapValues { $0 }
-    }
-
-    /// 一段时间是一捆扎着的明信片，最上面一张是封面。
-    private func timeBundle(_ option: Range, count: Int, cover: String?) -> some View {
-        CardPhoto(id: cover, pointSize: CGSize(width: typeSize.isAccessibilitySize ? 380 : 220, height: 120)) {
-            TimeBundle(title: option.title, glyph: option.glyph, count: count, picture: $0)
+    /// 一段时间是一张定期券。票面上的起讫就是筛选用的范围，篇数是点进去看到的。
+    private func timePass(_ option: Range, low: Bool) -> some View {
+        let period = option == .custom ? nil : dateRange(option)
+        let count = switch option {
+        case .any, .custom: 0
+        case .onThisDay: store.onThisDay.count
+        case .month, .year: store.search(text: "", tags: [], range: period).count
         }
+        let days = option == .onThisDay ? DayStamp.today...DayStamp.today : period.map { DayStamp($0.lowerBound)...DayStamp($0.upperBound) }
+        return TimePass(title: option.title, days: days, count: count, low: low)
     }
 
     private func groupTitle(_ title: String) -> some View {
@@ -471,20 +440,23 @@ struct SearchView: View {
 
     private var dateRange: ClosedRange<Date>? { dateRange(range) }
 
+    /// 都是整天：从起始那天的零点到最后一天结束，票面和标签上写的起讫就是筛出来的范围。
     private func dateRange(_ range: Range) -> ClosedRange<Date>? {
-        let cal = Calendar.diary
+        let cal = Calendar.diary, now = Date.now
+        func days(_ a: Date, _ b: Date) -> ClosedRange<Date> {
+            let from = cal.startOfDay(for: min(a, b))
+            let to = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: max(a, b)))!.addingTimeInterval(-1)
+            return from...to
+        }
         switch range {
         case .any, .onThisDay: return nil
-        case .month: return (cal.date(byAdding: .day, value: -30, to: .now) ?? .now)...Date.now
-        case .year: return (cal.date(byAdding: .year, value: -1, to: .now) ?? .now)...Date.now
-        case .custom:
-            let from = cal.startOfDay(for: min(customFrom, customTo))
-            let to = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: max(customFrom, customTo)))!.addingTimeInterval(-1)
-            return from...to
+        case .month: return days(cal.date(byAdding: .day, value: -30, to: now) ?? now, now)
+        case .year: return days(cal.date(byAdding: .year, value: -1, to: now) ?? now, now)
+        case .custom: return days(customFrom, customTo)
         }
     }
 
-    // MARK: 查询单：标题下面，滚动时吸顶
+    // MARK: 查询单：标题下面，跟着滚走；写了字才吸顶
 
     private var searchBar: some View {
         HStack(spacing: 0) {
@@ -505,7 +477,11 @@ struct SearchView: View {
                 .frame(minHeight: 50)
             if !query.isEmpty {
                 // 清除只清空文字，键盘保留，方便接着输入（系统搜索框的做法）。
-                PaperClearButton { query = "" }
+                // 没有字就不吸顶了：滚下去以后清的，跟着回到顶上。
+                PaperClearButton {
+                    query = ""
+                    if !nearTop { slipRequests += 1 }
+                }
                     .transition(.opacity)
             }
         }
@@ -519,14 +495,6 @@ struct SearchView: View {
         .padding(.top, 6)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            // 吸顶以后上面（导航栏、状态栏）也是纸色，滚过去的照片不会在标题后面糊着露出来。
-            Color.canvas.padding(.top, -400).opacity(pinned ? 1 : 0)
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.hairline).frame(height: 0.5).opacity(pinned ? 1 : 0).accessibilityHidden(true)
-        }
-        .animation(.easeOut(duration: 0.12), value: pinned)
     }
 
     /// 再点标签栏里的“搜索”：先回到起点；已在起点就开始输入（系统标签栏的做法）。
@@ -562,6 +530,8 @@ struct SearchView: View {
 /// 所以借 UIKit 直接设偏移。
 private struct ScrollToTop: UIViewRepresentable {
     let trigger: [String]
+    /// 滑回去，不是一下子跳回去。
+    var animated = false
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
@@ -577,6 +547,10 @@ private struct ScrollToTop: UIViewRepresentable {
             var ancestor: UIView? = view
             while let current = ancestor, !(current is UIScrollView) { ancestor = current.superview }
             guard let scroll = ancestor as? UIScrollView else { return }
+            if animated {
+                scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: true)
+                return
+            }
             // 先越过顶端一点，导航栏才会展开成大标题（内容边距随之变大）；下一轮再贴回新的顶端。
             scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top - 80), animated: false)
             DispatchQueue.main.async {

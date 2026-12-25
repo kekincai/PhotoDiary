@@ -3,7 +3,7 @@ import Testing
 import UIKit
 @testable import PhotoDiary
 
-/// 搜索页的“地点”和“时间”：一枚纪念邮票、一捆扎着的明信片。
+/// 搜索页的“地点”和“时间”：一枚纪念邮票、一张定期券。
 @Suite(.serialized)
 @MainActor
 struct SearchCardsTests {
@@ -52,10 +52,6 @@ struct SearchCardsTests {
     private func stamp(_ name: String = "杉并区", count: Int = 3, picture: CardPicture = SearchCardsTests.photo()) -> PlaceStamp {
         PlaceStamp(name: name, count: count, date: "12.23", year: "2026", picture: picture)
     }
-    private func bundle(_ picture: CardPicture = SearchCardsTests.photo(), count: Int = 12) -> some View {
-        TimeBundle(title: "最近 30 天", glyph: "calendar", count: count, picture: picture).frame(width: 174)
-    }
-    private let bundleLayout = TimeBundleLayout(size: CGSize(width: 174, height: TimeBundleLayout.height(1)), key: "calendar")
 
     // MARK: 邮票
 
@@ -165,73 +161,17 @@ struct SearchCardsTests {
         #expect(FaceValue.text("没有", large: 18, small: 9).runs.count == 1)
     }
 
-    // MARK: 明信片
-
-    /// 至少三张纸错开：底下两张露在最上面那张外面，但都在这一格里；纸带横过所有的纸，两端比纸宽。
-    @Test(arguments: ["onthisday", "calendar", "review", "calendar.plus"], [CGFloat(174), 358]) func cardsFanOutUnderOneBand(key: String, width: CGFloat) {
-        let size = CGSize(width: width, height: TimeBundleLayout.height(1)), layout = TimeBundleLayout(size: size, key: key)
-        let inks = PaperInks(brand: Self.brand, dark: false, high: false)
-        let marks = [TimeCardDrawing.Layer.back, .middle].flatMap { TimeCardDrawing(layer: $0, layout: layout, paper: .white, inks: inks, pixel: 1 / 3).marks(in: size) }
-        let cards = marks.filter { $0.name == "back" || $0.name == "middle" }
-        #expect(cards.count == 2)
-        #expect(layout.angles.back > 0 && layout.angles.middle < 0)
-        // 实际大小下看得出：最底下的在左上、中间的在右上，各探出 4 到 6 点。
-        let left = layout.card.minY - layout.back.boundingRect.minY, right = layout.card.minY - layout.middle.boundingRect.minY
-        #expect((4...6.2).contains(left) && (4...6.2).contains(right), "左上 \(left) 右上 \(right)")
-        #expect(layout.back.contains(CGPoint(x: layout.card.minX + 8, y: layout.card.minY - 3)) && layout.middle.contains(CGPoint(x: layout.card.maxX - 8, y: layout.card.minY - 2.5)))
-        for card in cards {
-            #expect(!card.path.subtracting(layout.sheet).isEmpty, "\(card.name) 没有露出来")
-            let box = card.path.boundingRect
-            #expect(box.minX >= 0 && box.minY >= 0 && box.maxX <= size.width && box.maxY <= size.height, "\(card.name) 出了格子：\(box)")
-            // 扎着的地方没有散开：纸带正中那一行上，纸不伸出纸带。
-            #expect(!card.path.contains(CGPoint(x: layout.band.minX - 0.3, y: layout.band.midY)) && !card.path.contains(CGPoint(x: layout.band.maxX + 0.3, y: layout.band.midY)))
-        }
-        #expect(layout.band.minX < layout.card.minX && layout.band.maxX > layout.card.maxX && layout.band.midY > layout.card.midY && layout.band.maxY < layout.card.maxY)
-    }
-
-    /// 画出来：纸带压在照片上面，上下都还看得见照片；两端折过去的地方深一线；上下各一道细线。
-    @Test(arguments: [false, true]) func bandLiesOverThePhoto(dark: Bool) throws {
-        let layout = bundleLayout, picture = try draw(bundle(), dark: dark), band = layout.band
-        #expect(picture.share(band.insetBy(dx: 1, dy: 1), where: Self.isPhoto) == 0, "照片盖住了纸带")
-        #expect(picture.share(CGRect(x: layout.picture.minX + 1, y: layout.picture.minY + 1, width: layout.picture.width - 2, height: band.minY - layout.picture.minY - 2), where: Self.isPhoto) > 0.98)
-        #expect(picture.share(CGRect(x: layout.picture.minX + 1, y: band.maxY + 2, width: layout.picture.width - 2, height: layout.picture.maxY - band.maxY - 3), where: Self.isPhoto) > 0.98)
-        func light(_ x: CGFloat, _ y: CGFloat) -> Int { let c = picture.rgb(x, y); return c.r + c.g + c.b }
-        let paper = light(band.minX + TimeBundleLayout.fold + 3, band.midY)
-        #expect(light(band.minX + 2, band.midY) < paper - 20 && light(band.maxX - 2, band.midY) < paper - 20, "两端没有折过去")
-        for y in [band.minY + TimeBandDrawing.ruleInset, band.maxY - TimeBandDrawing.ruleInset] { #expect(abs(light(band.midX, y) - paper) > 60, "没有细线") }
-        // 白边是纸；深色下不刺眼。
-        let edge = light(layout.card.midX, layout.card.minY + 2.5)
-        #expect(dark ? edge < 200 : edge > 740, "\(edge)")
-    }
-
-    /// 没有照片：右上一个邮票框、左边三道地址线，都在纸带上面；有照片时没有。
-    @Test func blankPostcardHasStampBoxAndAddress() throws {
-        let layout = bundleLayout, inks = PaperInks(brand: Self.brand, dark: false, high: false)
-        func names(_ blank: Bool) -> [String] {
-            TimeCardDrawing(layer: .top, layout: layout, blank: blank, paper: .white, inks: inks, pixel: 1 / 3).marks(in: layout.size).map(\.name)
-        }
-        #expect(names(true).filter { $0 == "address" }.count == 3 && names(true).contains("stampBox"))
-        #expect(!names(false).contains("address") && !names(false).contains("stampBox"))
-        #expect(layout.stampBox.maxY < layout.band.minY && layout.stampBox.minX > layout.card.midX && layout.addressLines.allSatisfy { $0.minY < layout.band.minY - 4 && $0.maxX < layout.stampBox.minX })
-        let picture = try draw(bundle(.missing))
-        #expect(picture.share(layout.picture, where: Self.isPhoto) == 0)
-        #expect(picture.rgb(layout.stampBox.midX, layout.stampBox.midY).r > 245)
-        #expect(picture.rgb(layout.stampBox.midX, layout.stampBox.minY).r < 220, "没有邮票框")
-    }
-
-    /// 大字号：票和纸带跟着长，到顶为止；纸带始终在明信片里。
+    /// 大字号：票跟着长，到顶为止。
     @Test func everythingGrowsWithTheType() {
         #expect(CardType.scale(0.8) == 1 && CardType.scale(1.3) == 1.3 && CardType.scale(3.2) == CardType.largest)
         let big = PlaceStampLayout(type: CardType.largest)
         #expect(abs(big.size.width / PlaceStampLayout().size.width - CardType.largest) < 0.001 && big.size.width < 300)
         #expect(abs(big.name.height / PlaceStampLayout().name.height - CardType.largest) < 0.001)
-        let layout = TimeBundleLayout(size: CGSize(width: 358, height: TimeBundleLayout.height(CardType.largest)), type: CardType.largest, key: "calendar")
-        #expect(layout.bandHeight >= 32 * CardType.largest && layout.band.maxY < layout.card.maxY && layout.band.minY > layout.card.minY + 40)
     }
 
     // MARK: 整页
 
-    /// 整枚票、整捆是一个按钮，读“地名，N 篇”“最近 30 天，N 篇”；取不到封面也不影响。
+    /// 整张票是一个按钮，读“地名，N 篇”“最近 30 天，起讫，N 篇”；取不到封面也不影响。
     @Test func eachCardIsOneButton() async throws {
         AccessibilityTree.build()
         let library = FakeLibrary(), places = FakePlaceNamer()

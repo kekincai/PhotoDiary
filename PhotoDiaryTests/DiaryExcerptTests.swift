@@ -159,8 +159,9 @@ struct MonthSpreadDataTests {
                        mediaKind: .photo, isCloudShared: false, pixelWidth: w, pixelHeight: h)
         }
         let landscape = layout.leadPhotoSize(for: photo(4032, 3024))
-        #expect(landscape.width == 390)
-        #expect(abs(landscape.height - 292.5) <= 1)
+        // 明信片：左右各留 12，照片四周再留一圈 14 的纸边。
+        #expect(landscape.width == 390 - 24 - 28)
+        #expect(abs(landscape.height - 253.5) <= 1)
         let portrait = layout.leadPhotoSize(for: photo(3024, 4032))
         #expect(portrait.height == (700 * 0.48).rounded())
         #expect(abs(portrait.width / portrait.height - 0.75) < 0.01)

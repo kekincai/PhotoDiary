@@ -187,7 +187,8 @@ class DiaryUITestCase: XCTestCase {
     /// 从搜索页去别的标签。搜索框拿着键盘时标签栏让开了：先滑一下收起键盘。
     @MainActor func leaveSearch(to title: String = "日记", file: StaticString = #filePath, line: UInt = #line) {
         let target = tab(title)
-        if !target.waitForExistence(timeout: 2) {
+        // 键盘在的时候标签栏让开了：拖一下内容收起键盘。机器忙的时候这一拖会被吞，没收起来就再拖。
+        for _ in 0..<3 where !target.waitForExistence(timeout: 2) {
             // 从键盘上方起手：swipeUp() 从屏幕中间偏下开始，iPhone Duo 屏幕矮，那里已经是键盘。
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.45))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.2)))
