@@ -112,8 +112,8 @@ final class MoreFlowsTests: DiaryUITestCase {
 
         card.swipeUp()
         XCTAssertFalse(app.buttons["拷贝文字"].waitForExistence(timeout: 2), "滚动时出了菜单")
-        app.swipeDown()
-        app.swipeDown()
+        // 滑回去，卡片回到屏幕里就停：列表到了顶上再往下拉是“写今天”（PullToWrite），会打开从照片添加。
+        for _ in 0..<3 where !card.isHittable { app.swipeDown() }
         openEntry("银杏开始黄了")
         goToJournalRoot()
     }
