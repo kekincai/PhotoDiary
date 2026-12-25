@@ -722,11 +722,12 @@ final class DiaryStore {
         return Array(diaries[(index + 1)..<min(index + 1 + count, diaries.count)])
     }
 
-    func search(text: String, tags: [String], range: ClosedRange<Date>?) -> [DiaryEntry] {
+    /// 按日期筛，筛的是显示的那一天（`day`，拍摄地的日历日）：卡片和邮戳上写着 11 月 1 日的，筛 11 月 1 日就有它。两头的日子都算在内。
+    func search(text: String, tags: [String], days: ClosedRange<DayStamp>?) -> [DiaryEntry] {
         let needle = text.trimmingCharacters(in: .whitespaces)
         return diaries.filter { e in
             if !tags.allSatisfy(e.tags.contains) { return false }
-            if let range, !range.contains(e.sortDate) { return false }
+            if let days, !days.contains(e.day) { return false }
             if needle.isEmpty { return true }
             return e.caption.containsLoosely(needle) || e.placeName?.containsLoosely(needle) == true
         }
@@ -734,11 +735,10 @@ final class DiaryStore {
 
     /// 模型拆出来的条件：关键词任一命中即可，标签都要有，地点、日期照旧。
     func search(_ filter: SearchFilter) -> [DiaryEntry] {
-        let range = filter.dateRange
-        return diaries.filter { e in
+        diaries.filter { e in
             if !filter.tags.allSatisfy(e.tags.contains) { return false }
             if let place = filter.place, e.placeName != place { return false }
-            if let range, !range.contains(e.sortDate) { return false }
+            if let days = filter.days, !days.contains(e.day) { return false }
             if filter.keywords.isEmpty { return true }
             return filter.keywords.contains { word in
                 e.caption.containsLoosely(word) || e.placeName?.containsLoosely(word) == true

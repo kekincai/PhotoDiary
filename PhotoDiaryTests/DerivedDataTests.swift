@@ -57,6 +57,31 @@ struct DerivedDataTests {
         #expect(store.diaries.map(\.id) == ["十一月", "东边凌晨", "深夜", "十月"])
     }
 
+    /// 按日期筛的是显示的那一天：拍摄地在东边的凌晨照片，卡片上写的是 11 月 1 日（本地还是 10 月 31 日深夜），
+    /// 筛 11 月 1 日有它，筛 10 月 31 日没有。字面搜索和模型拆出来的条件是同一个口径。
+    @Test func searchByDaysUsesTheDisplayedDay() async {
+        let local = FakeLibrary()
+        let places = FakePlaceNamer()
+        let east = TimeZone(secondsFromGMT: TimeZone.current.secondsFromGMT() + 3600)!.identifier
+        places.set("东边", timeZone: east, latitude: 35.68, longitude: 139.77)
+        var eastCalendar = Calendar.diary
+        eastCalendar.timeZone = TimeZone(identifier: east)!
+        local.seed("深夜", caption: "十月最后", date: Calendar.diary.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 23, minute: 45))!)
+        local.seed("东边凌晨", caption: "十一月第一张", date: eastCalendar.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 0, minute: 30))!,
+                   latitude: 35.68, longitude: 139.77)
+        let store = await startedStore(local, places: places, clock: TestClock(date(2026, 11, 3)))
+        #expect(await eventually { store.entry("东边凌晨")?.timeZoneID == east })
+        let october = stamp(2026, 10, 31), november = stamp(2026, 11, 1)
+        #expect(store.entry("东边凌晨")?.day == november)
+        #expect(store.search(text: "", tags: [], days: november...november).map(\.id) == ["东边凌晨"])
+        #expect(store.search(text: "", tags: [], days: october...october).map(\.id) == ["深夜"])
+        #expect(store.search(SearchFilter(days: november...november)).map(\.id) == ["东边凌晨"])
+        #expect(store.search(SearchFilter(days: october...october)).map(\.id) == ["深夜"])
+        #expect(store.search(text: "", tags: [], days: october...november).map(\.id) == ["东边凌晨", "深夜"])
+    }
+
+    private func stamp(_ year: Int, _ month: Int, _ day: Int) -> DayStamp { DayStamp(year: year, month: month, day: day)! }
+
     /// 列表的顺序只有一条：先照片日期，再时刻，同一刻按 id。搜索把两路结果并起来以后也按这条重排，月份不会被拆成两段。
     @Test func newestFirstPutsTheDayBeforeTheMoment() {
         func entry(_ id: String, _ utc: (Int, Int, Int, Int, Int), zone: String?) -> DiaryEntry {
@@ -148,20 +173,23 @@ struct DerivedDataTests {
 
     @Test func searchByTextPlaceTagsAndRange() async {
         let store = await store()
-        #expect(store.search(text: "海边", tags: [], range: nil).map(\.id) == ["a"])
-        #expect(store.search(text: " 镰仓 ", tags: [], range: nil).map(\.id) == ["a", "c"])
-        #expect(store.search(text: "", tags: ["旅行", "日常"], range: nil).map(\.id) == ["c"])
-        #expect(store.search(text: "", tags: [], range: date(2026, 9, 1)...date(2026, 10, 31)).map(\.id) == ["a", "d"])
-        #expect(store.search(text: "", tags: [], range: nil).count == 4)
-        #expect(store.search(text: "导入", tags: [], range: nil).isEmpty) // 被隐藏的不出现
+        #expect(store.search(text: "海边", tags: [], days: nil).map(\.id) == ["a"])
+        #expect(store.search(text: " 镰仓 ", tags: [], days: nil).map(\.id) == ["a", "c"])
+        #expect(store.search(text: "", tags: ["旅行", "日常"], days: nil).map(\.id) == ["c"])
+        // 两头的日子都算在内：9 月 15 日到 10 月 30 日，正好是 d 和 a 的日子。
+        #expect(store.search(text: "", tags: [], days: stamp(2026, 9, 15)...stamp(2026, 10, 30)).map(\.id) == ["a", "d"])
+        #expect(store.search(text: "", tags: [], days: stamp(2026, 9, 16)...stamp(2026, 10, 29)).isEmpty)
+        #expect(store.search(SearchFilter(days: stamp(2026, 9, 15)...stamp(2026, 9, 15))).map(\.id) == ["d"])
+        #expect(store.search(text: "", tags: [], days: nil).count == 4)
+        #expect(store.search(text: "导入", tags: [], days: nil).isEmpty) // 被隐藏的不出现
     }
 
     @Test func searchIgnoresCaseAndWidth() async {
         let library = FakeLibrary()
         library.seed("a", caption: "Sunset at Kamakura", date: date(2026, 10, 1))
         let store = await startedStore(library)
-        #expect(store.search(text: "sunset", tags: [], range: nil).map(\.id) == ["a"])
-        #expect(store.search(text: "ＫＡＭＡＫＵＲＡ", tags: [], range: nil).map(\.id) == ["a"])
+        #expect(store.search(text: "sunset", tags: [], days: nil).map(\.id) == ["a"])
+        #expect(store.search(text: "ＫＡＭＡＫＵＲＡ", tags: [], days: nil).map(\.id) == ["a"])
     }
 
     // MARK: 设置里的建议与导出

@@ -254,13 +254,13 @@ struct SearchView: View {
 
     /// 一段时间是一张定期券。票面上的起讫就是筛选用的范围，篇数是点进去看到的。
     private func timePass(_ option: Range, low: Bool) -> some View {
-        let period = option == .custom ? nil : dateRange(option)
+        let period = option == .custom ? nil : dayRange(option)
         let count = switch option {
         case .any, .custom: 0
         case .onThisDay: store.onThisDay.count
-        case .month, .year: store.search(text: "", tags: [], range: period).count
+        case .month, .year: store.search(text: "", tags: [], days: period).count
         }
-        let days = option == .onThisDay ? DayStamp.today...DayStamp.today : period.map { DayStamp($0.lowerBound)...DayStamp($0.upperBound) }
+        let days = option == .onThisDay ? DayStamp.today...DayStamp.today : period
         return TimePass(title: option.title, days: days, count: count, low: low)
     }
 
@@ -323,14 +323,14 @@ struct SearchView: View {
     }
 
     private var results: [DiaryEntry] {
-        var out = store.search(text: query, tags: tags, range: dateRange)
+        var out = store.search(text: query, tags: tags, days: dayRange)
         if let intent = visibleIntent {
             // 模型的条件和已选条件一起查，结果并进字面匹配的结果里。
             var combined = intent
             combined.tags = (tags + intent.tags).uniqued()
             if let place { combined.place = place }
-            let explicit = dateRange
-            let extra = store.search(combined).filter { e in explicit.map { $0.contains(e.sortDate) } ?? true }
+            let explicit = dayRange
+            let extra = store.search(combined).filter { e in explicit.map { $0.contains(e.day) } ?? true }
             let seen = Set(out.map(\.id))
             out = (out + extra.filter { !seen.contains($0.id) }).sorted(by: DiaryEntry.newestFirst)
         }
@@ -436,12 +436,12 @@ struct SearchView: View {
         }
     }
 
-    private var dateRange: ClosedRange<Date>? { dateRange(range) }
+    private var dayRange: ClosedRange<DayStamp>? { dayRange(range) }
 
-    /// 都是整天：从起始那天的零点到最后一天结束，票面和标签上写的起讫就是筛出来的范围。
-    private func dateRange(_ range: Range) -> ClosedRange<Date>? {
+    /// 都是整天，按日记显示的那一天筛（DiaryStore.search）：票面和标签上写的起讫就是筛出来的范围。
+    private func dayRange(_ range: Range) -> ClosedRange<DayStamp>? {
         let cal = Calendar.diary, now = Date.now
-        func days(_ a: Date, _ b: Date) -> ClosedRange<Date> { DayStamp(min(a, b)).start...DayStamp(max(a, b)).end }
+        func days(_ a: Date, _ b: Date) -> ClosedRange<DayStamp> { DayStamp(min(a, b))...DayStamp(max(a, b)) }
         switch range {
         case .any, .onThisDay: return nil
         case .month: return days(cal.date(byAdding: .day, value: -30, to: now) ?? now, now)
@@ -449,8 +449,7 @@ struct SearchView: View {
         case .custom:
             // 空着的那一头不设限。
             guard customFrom != nil || customTo != nil else { return nil }
-            let from = customFrom?.start ?? .distantPast
-            let to = customTo?.end ?? .distantFuture
+            let from = customFrom ?? DayStamp(.distantPast), to = customTo ?? DayStamp(.distantFuture)
             return min(from, to)...max(from, to)
         }
     }

@@ -58,11 +58,6 @@ nonisolated struct SearchFilter: Sendable, Hashable {
     var days: ClosedRange<DayStamp>?
 
     var isEmpty: Bool { keywords.isEmpty && tags.isEmpty && place == nil && days == nil }
-
-    /// 日期范围换成时刻：起始日的 0 点到结束日的最后一刻。
-    var dateRange: ClosedRange<Date>? {
-        days.map { $0.lowerBound.start...$0.upperBound.end }
-    }
 }
 
 nonisolated extension String {

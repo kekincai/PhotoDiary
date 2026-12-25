@@ -45,37 +45,21 @@ struct DayStampTests {
         #expect(zip(days, days.dropFirst()).allSatisfy { $0.days(to: $1) == 1 })
     }
 
-    // MARK: 一天的起止
+    // MARK: 一天的起点
 
-    @Test func startAndEndBracketTheWholeDay() {
+    @Test func startIsMidnightOfTheSameDay() {
         let d = day(2026, 10, 31), cal = Calendar.diary
         #expect(cal.dateComponents([.hour, .minute, .second], from: d.start) == DateComponents(hour: 0, minute: 0, second: 0))
         #expect(DayStamp(d.start) == d)
-        #expect(DayStamp(d.end) == d)
-        #expect(DayStamp(d.end.addingTimeInterval(1)) == d.adding(days: 1)) // 最后一刻再过一秒就是第二天
-        #expect(d.start < d.date && d.date < d.end)
+        #expect(DayStamp(d.start.addingTimeInterval(-1)) == d.adding(days: -1)) // 零点前一秒还是前一天
+        #expect(d.start < d.date && d.date < d.adding(days: 1).start)
     }
 
-    /// 半开的“这一天”（问照片库要某一天的照片）和闭区间的起止是同一条边界。
+    /// 半开的“这一天”（问照片库要某一天的照片）：从这天零点到第二天零点。
     @Test func dayPhotosRangeUsesTheSameBoundaries() {
         let d = day(2026, 10, 31), range = DayPhotos.range(of: d)
         #expect(range.lowerBound == d.start)
-        #expect(range.upperBound == d.end.addingTimeInterval(1))
         #expect(range.upperBound == d.adding(days: 1).start)
-    }
-
-    /// 搜索的日期范围：起始日的零点到结束日的最后一刻，两头的照片都筛得到。
-    @Test func searchFilterCoversBothEndDays() {
-        let from = day(2026, 10, 1), to = day(2026, 10, 31)
-        let range = SearchFilter(days: from...to).dateRange!
-        #expect(range.lowerBound == from.start && range.upperBound == to.end)
-        #expect(range.contains(from.start) && range.contains(to.end))
-        #expect(!range.contains(from.start.addingTimeInterval(-1)))
-        #expect(!range.contains(to.end.addingTimeInterval(1)))
-        #expect(SearchFilter(keywords: ["海"]).dateRange == nil)
-        // 只有一天也是一整天。
-        let one = SearchFilter(days: to...to).dateRange!
-        #expect(one.upperBound.timeIntervalSince(one.lowerBound) == 86_399)
     }
 
     // MARK: 一周七天
@@ -102,8 +86,9 @@ struct DayStampTests {
         let monday = day(2026, 10, 26), sunday = day(2026, 11, 1)
         let expected = cal.week(containing: monday.date)
         #expect(cal.week(containing: monday.start) == expected)
-        #expect(cal.week(containing: sunday.end) == expected)
-        #expect(cal.week(containing: sunday.end.addingTimeInterval(1)).first == day(2026, 11, 2))
+        let nextMonday = sunday.adding(days: 1).start
+        #expect(cal.week(containing: nextMonday.addingTimeInterval(-1)) == expected)
+        #expect(cal.week(containing: nextMonday).first == day(2026, 11, 2))
     }
 }
 

@@ -53,11 +53,6 @@ nonisolated struct DayStamp: Hashable, Comparable, Codable, Sendable {
     /// 这一天的零点。
     var start: Date { Calendar.diary.startOfDay(for: date) }
 
-    /// 这一天的最后一刻：第二天零点前一秒。按整天筛选的闭区间（搜索的日期范围）用它收尾。
-    var end: Date {
-        Calendar.diary.date(byAdding: .day, value: 1, to: start)?.addingTimeInterval(-1) ?? date
-    }
-
     static func < (lhs: DayStamp, rhs: DayStamp) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }
