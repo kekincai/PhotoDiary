@@ -80,7 +80,8 @@ struct ReplyCardLayout {
         let place = stacked ? CGRect(x: m + 2, y: row + cell.height + 8, width: edge - m - 2, height: 17 * type)
                             : CGRect(x: m + 2 + boxesWidth + 10, y: row, width: edge - m - 12 - boxesWidth, height: cell.height)
         let font = CardWriting.font(16), pitch = max(26, font.lineHeight * 1.32), room = inner - 4
-        let top = stacked ? max(mark.y + radius, place.maxY) + 2 : row + cell.height + 5
+        // 没有地点的一篇不画邮编格，字往上提一行。
+        let top = stacked ? max(mark.y + radius, place.maxY) + 2 : entry.placeName == nil ? row + 2 : row + cell.height + 5
         // 戳还在旁边的那几行短一点，绕开它。
         func fits(_ i: Int) -> CGFloat { beside || top + pitch * CGFloat(i) + 4 > mark.y + radius ? room : mark.x - radius - 8 - (m + 2) }
         let lines = CardWriting.lines(entry, limit: limit, font: font, width: fits)
@@ -317,8 +318,8 @@ struct ReplyCard<Photo: View>: View {
                 .zoomSource(entry.id, in: namespace, cornerRadius: 1)
                 .offset(x: layout.photo.minX, y: layout.photo.minY)
             Path { $0.move(to: layout.divider.0); $0.addLine(to: layout.divider.1) }.stroke(Color.glyphTone, lineWidth: 1)
-            PostalBoxes(postal: entry.postalCode.map(PostalCode.init(stored:)), cell: layout.boxCell).offset(x: layout.boxes.x, y: layout.boxes.y)
             if let place = entry.placeName {
+                PostalBoxes(postal: entry.postalCode.map(PostalCode.init(stored:)), cell: layout.boxCell).offset(x: layout.boxes.x, y: layout.boxes.y)
                 Text(verbatim: place)
                     .font(.system(size: 12 * type * (layout.k > 1 ? 1.1 : 1), weight: .semibold))
                     .foregroundStyle(Color.inkSecondary)

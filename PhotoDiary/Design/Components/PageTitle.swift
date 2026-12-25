@@ -50,7 +50,7 @@ extension EnvironmentValues {
 
 extension View {
     /// 顶上没有条，滚走以后也不冒出居中的小标题。`spoken`：画面上没有标题的页面，给 VoiceOver 留一个。
-    func openTop(spoken: String? = nil) -> some View { modifier(OpenTop(spoken: spoken)) }
+    func openTop(spoken: String? = nil, veil: Bool = true) -> some View { modifier(OpenTop(spoken: spoken, veil: veil)) }
 
     /// 滚动视图从状态栏下沿开始排，不给导航栏留一行空：纸钮浮在第一行的右边。挂在 `ScrollView` 上。
     func reachesTop(_ enabled: Bool = true) -> some View { modifier(ReachesTop(enabled: enabled)) }
@@ -58,10 +58,24 @@ extension View {
 
 private struct OpenTop: ViewModifier {
     let spoken: String?
+    /// 铺满整屏的画面（地图）不垫。
+    var veil = true
 
     func body(content: Content) -> some View {
         content
             .scrollEdgeEffectHidden(true, for: .top)
+            // 内容一直滑到状态栏底下；只在钟点和电量那一行垫一层往下化开的纸色，字和照片滑过去时不和它们叠成一团。不占地方。
+            .overlay(alignment: .top) {
+                GeometryReader { geo in
+                    LinearGradient(stops: [.init(color: Color.canvas, location: 0), .init(color: Color.canvas, location: 0.8), .init(color: Color.canvas.opacity(0), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: min(geo.safeAreaInsets.top, 62))
+                        .opacity(veil ? 1 : 0)
+                        .ignoresSafeArea(edges: .top)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // 占住系统小标题的位置：`navigationTitle` 还在（返回、窗口的名字用它），只是不画出来。
