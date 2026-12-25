@@ -22,9 +22,7 @@
 
 ## 待做
 
-任务池里价值高、能安全做的都做完了。剩下一条价值中低的留着，别的要么要用户定，要么核对后不值得做（各在下面两节）。
-
-- ⏳ 便笺、荷札、开关手传 `brand / dark / high / scale`：核对属实，约 8 处（`NoteDialog` 3、`TagLabel` 2、`SettingsParts` 的开关 2、`TagRail` 1），各自从环境读四个值再传进去，而 `@Paper` 已经做了同一件事。收法是让 `NoteSlip.body / stub / inks`、`TagInks.init`、`SwitchDrawing` 收一个 `Paper.Stock`（`Stock` 要多带一个 `scale`，别用 `1 / pixel` 反推）。纯改签名，连带三个测试文件；没做是因为只省参数、不减概念。
+没有了。任务池里价值高、能安全做的都做完；别的要么要用户定，要么核对后不值得做（各在下面两节）。
 
 ## 要用户定
 
@@ -37,7 +35,7 @@
 - ❓ **地图的空状态是自画的**，没用 `EmptyStamp`（`JournalMap.swift`）：换了会改画面。
 - ❓ **历史文档**：`docs/audit-2026-11-10.md`、`cache-and-testing-plan.md`、`ui-redesign-todo.md`（文首自述已作废）、两份 study 样张、`docs/design/` 下零引用的 7 个文件（548K）。删不删。
 - ❓ **README**：工程结构缺 `PhotoDiaryWatchTests/`、`docs/`、`Tools/Glyphs`、`Tools/MapData`；“每次打开都一样”和开场片矛盾；四张截图是 10 月的。
-- ❓ **三个目标各带全套 55 个图标**，Watch 只用 13 个、小组件只用 4 个：要改就改 `Tools/Glyphs/generate.sh`。
+- ❓ **三个目标各带全套 55 个图标**，Watch 只用 13 个、小组件只用 4 个：要改就改 `Tools/Glyphs/generate.sh`。改了的话 `Tools/lint.sh` 里“三份图标资源逐字节相同”那条要跟着改成“各自是 App 那份的子集”。
 - ❓ **`ShortcutSeal` 图片集没人用**，但 `Tools/AppIcon/make-icon.swift` 还在生成它。
 
 ## 小问题（核对过，没改）
@@ -62,6 +60,7 @@
 - ✋ “从照片添加”自己那份查照片库（`AddFromPhotosView.fetchPhotos`）并进 `AssetImages.recentAssets`：它要长宽比、能限定某一天，不是同一个查询。
 - ✋ `title.isEmpty ? preview : title` 收成 `headline`：五处分属三种类型，收了不比现在好（D5）。
 - ✋ 合并 `WholeHeight`（`TicketPiece`）和 `WholePoints.Rounded`（`PaperMenu`）：核对过，并不同义——一个只取整高度并垫到最小高度，一个宽高都取整、提案方式也不同。
+- 便笺、荷札、开关手传 `brand / dark / high / scale`（约 8 处：`NoteDialog` 3、`TagLabel` 2、`SettingsParts` 的开关 2、`TagRail` 1），想过让画法函数改收一个 `Paper.Stock`。不做：这些函数现在显式收四个值，单元测试直接构造就能测每一笔；改成收环境里来的对象，换来的只是调用处少读几个环境值，测试反而要先造一个 `Stock`。
 
 ## 验证记录
 
@@ -71,6 +70,8 @@
 | `6b38e6d` 测试跟上改版 | 测试目标通过 | 不涉及 | 555 个用例全过；同一套在 `4bfabbc` 上跑过作对照 |
 | `b4873dd` 日期和标签的口径 | 通过 | 14 张相同；首页两张差 79 和 16 个像素，落在已知的噪声区 | 同上 |
 | `3531e0a` 便笺、按压样式、写作模式、日志 | 通过 | 没拍（前后代码逐行等价，不改静态画面） | 同上 |
-| `27c7356` 第五批 | 这个提交单独检出，App 和两个测试目标都编过 | 没拍（齿孔的算法只是搬到一处，孔数和间距的单元测试对着旧公式写） | 和下面三行一起跑：570 个单元测试全过 |
-| `eee2546` 第六批 | 同上，单独检出编过，约定检查通过 | 没拍（搬文件、改名，颜色的表达式没变） | 同上 |
+| `27c7356` 第五批 | 这个提交单独检出，App 和两个测试目标都编过 | 和下面几行一起，在 `492a74d` 上拍：18 张里 15 张逐像素相同；首页浅色差 16 个像素，在已知的噪声区；写作页两张不比（D6） | 和下面三行一起跑：570 个单元测试全过 |
+| `eee2546` 第六批 | 同上，单独检出编过，约定检查通过 | 同上 | 同上 |
 | `c91369c` 两处 bug、写库一次一批 | 通过 | 不涉及 | 同上；`savesThatOverlapAfterLanguageChangeKeepTheNewNames` 在去掉保护的代码上确认会不过 |
+| `fb00696` 四条守卫 | 通过 | 同上（只加了注释） | 约定检查通过；每条都故意改坏过一次 |
+| `577ea15` 界面测试 | 测试目标通过 | 不涉及 | 上一轮不过的 26 条加新补的 2 条，分五组在专用模拟器上单独跑过，都过 |
