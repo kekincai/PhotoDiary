@@ -102,6 +102,22 @@ final class DiaryStore {
         var id: String
         var start: Date
         var entries: [DiaryEntry]
+
+        /// 按拍摄的月份（entry.day）分组。给进来的已经从新到旧排好；日记列表和找出来的日记（搜索、标签、地点）都从这里分。
+        static func groups(of entries: [DiaryEntry]) -> [MonthGroup] {
+            let cal = Calendar.diary
+            var months: [MonthGroup] = []
+            for entry in entries {
+                let d = entry.day, key = "\(d.year)-\(d.month)"
+                if months.last?.id == key {
+                    months[months.count - 1].entries.append(entry)
+                } else {
+                    let start = cal.date(from: DateComponents(year: d.year, month: d.month, day: 1)) ?? entry.displayDate
+                    months.append(MonthGroup(id: key, start: start, entries: [entry]))
+                }
+            }
+            return months
+        }
     }
 
     struct PlaceGroup: Hashable, Identifiable {
@@ -558,7 +574,7 @@ final class DiaryStore {
         var byTag: [String: [DiaryEntry]] = [:]
         var byDay: [DayStamp: [DiaryEntry]] = [:]
         var byPlace: [String: [DiaryEntry]] = [:]
-        var months: [MonthGroup] = []
+        let months = MonthGroup.groups(of: visible)
         var placeCounts: [String: (count: Int, cover: String)] = [:]
         var placeOrder: [String] = []
         var writing = Set<DayStamp>()
@@ -573,13 +589,6 @@ final class DiaryStore {
             }
             let d = entry.day
             byDay[d, default: []].append(entry)
-            let key = "\(d.year)-\(d.month)"
-            if months.last?.id == key {
-                months[months.count - 1].entries.append(entry)
-            } else {
-                let start = cal.date(from: DateComponents(year: d.year, month: d.month, day: 1)) ?? entry.displayDate
-                months.append(MonthGroup(id: key, start: start, entries: [entry]))
-            }
             if let place = entry.placeName {
                 byPlace[place, default: []].append(entry)
                 if let p = placeCounts[place] { placeCounts[place] = (p.count + 1, p.cover) }

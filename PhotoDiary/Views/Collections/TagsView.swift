@@ -250,7 +250,7 @@ struct TagCover: View {
     }
 }
 
-/// 某个标签下的日记：和首页一样的大照片卡片。
+/// 某个标签下的日记：和日记列表一样的明信片（PostcardList）。
 struct TagEntriesView: View {
     let tag: String
     /// 从标签页的封面放大进来的（见 Route.tag）。
@@ -262,8 +262,8 @@ struct TagEntriesView: View {
         let entries = store.entries(tagged: tag)
         ScrollView {
             PageTitle(title: tag, subtitle: Text("\(entries.count) 篇"), tag: true)
-            EntryCardGrid(entries: entries)
-                .padding(.top, Metrics.Spacing.m)
+            PostcardList(entries: entries)
+                .padding(.top, Metrics.Spacing.xl)
                 .padding(.bottom, 40)
         }
         .background(Color.canvas.ignoresSafeArea())
@@ -284,8 +284,8 @@ struct PlaceEntriesView: View {
         let entries = store.entries(at: place)
         ScrollView {
             PageTitle(title: place, subtitle: Text("\(entries.count) 篇"))
-            EntryCardGrid(entries: entries)
-                .padding(.top, Metrics.Spacing.m)
+            PostcardList(entries: entries)
+                .padding(.top, Metrics.Spacing.xl)
                 .padding(.bottom, 40)
         }
         .background(Color.canvas.ignoresSafeArea())
@@ -293,31 +293,6 @@ struct PlaceEntriesView: View {
             if entries.isEmpty { EmptyStamp(glyph: "place", title: "这个地点没有日记了") }
         }
         .navigationTitle(place)
-    }
-}
-
-/// 大照片卡片的网格：iPhone 一栏，iPad 自适应多栏。标签和地点页用。
-struct EntryCardGrid: View {
-    let entries: [DiaryEntry]
-    @Environment(\.zoomNamespace) private var namespace
-    @Environment(\.isWide) private var wide
-
-    private var columns: [GridItem] {
-        wide ? [GridItem(.adaptive(minimum: 340, maximum: 520), spacing: Metrics.Spacing.xl, alignment: .top)]
-             : [GridItem(.flexible())]
-    }
-
-    var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.Spacing.xxl) {
-            ForEach(entries) { entry in
-                NavigationLink(value: Route.entry(entry.id)) {
-                    EntryCard(entry: entry, namespace: namespace)
-                }
-                .buttonStyle(.press)
-                .entryContextMenu(entry)
-            }
-        }
-        .padding(.horizontal, Metrics.page)
     }
 }
 

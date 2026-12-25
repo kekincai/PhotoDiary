@@ -342,36 +342,15 @@ struct SearchView: View {
         return out
     }
 
-    /// 结果按月分组，月份标题和日记页一样。
+    /// 结果和日记列表是同一种明信片，按月分开（PostcardList）。
     @ViewBuilder private var resultsList: some View {
         let results = self.results
         if results.isEmpty {
             // 不用系统的 ContentUnavailableView.search：它的文字跟系统语言，App 内切换语言时不会变。
             EmptyStamp(glyph: "empty.search", title: "没有找到", action: ("清除条件", clearFilters))
         } else {
-            ForEach(Array(months(of: results).enumerated()), id: \.element.start) { index, month in
-                MonthHeading(date: month.start, count: month.entries.count)
-                    .padding(.horizontal, Metrics.text)
-                    .padding(.top, index == 0 ? 16 : 20)
-                ForEach(month.entries) { entry in
-                    NavigationLink(value: Route.entry(entry.id)) {
-                        EntryRow(entry: entry, showsSeparator: entry.id != month.entries.last?.id)
-                    }
-                    .buttonStyle(EntryRow.pressStyle)
-                    .entryContextMenu(entry)
-                }
-            }
+            PostcardList(entries: results).padding(.top, 20)
         }
-    }
-
-    private func months(of entries: [DiaryEntry]) -> [(start: Date, entries: [DiaryEntry])] {
-        let cal = Calendar.diary
-        var out: [(start: Date, entries: [DiaryEntry])] = []
-        for entry in entries {
-            let start = cal.dateInterval(of: .month, for: entry.day.date)?.start ?? entry.day.date
-            if out.last?.start == start { out[out.count - 1].entries.append(entry) } else { out.append((start, [entry])) }
-        }
-        return out
     }
 
     /// 已选的筛选条件：主题色的荷札，撕线右边一个 ✕ 去掉；日期点一下回到日历改。

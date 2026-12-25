@@ -405,7 +405,6 @@ struct DayEntriesView: View {
     let day: DayStamp
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
-    @Environment(\.zoomNamespace) private var namespace
     /// 那天有还没写的照片：空状态下面给“从照片写”。
     @State private var hasPhotos = false
 
@@ -413,16 +412,9 @@ struct DayEntriesView: View {
         let entries = store.entries(on: day)
         ScrollView {
             PageTitle(title: DiaryDates.full(day), rounded: true)
-            LazyVStack(spacing: 0) {
-                ForEach(entries) { entry in
-                    NavigationLink(value: Route.entry(entry.id)) {
-                        EntryRow(entry: entry, showsSeparator: entry.id != entries.last?.id, side: .time, namespace: namespace)
-                    }
-                    .buttonStyle(EntryRow.pressStyle)
-                    .entryContextMenu(entry)
-                }
-            }
-            .padding(.vertical, 8)
+            PostcardList(entries: entries, plates: false)
+                .padding(.top, Metrics.Spacing.m)
+                .padding(.bottom, 40)
         }
         .background(Color.canvas.ignoresSafeArea())
         // “打开今天的日记”（小组件、快捷指令）在今天还没写时也会到这里。

@@ -9,7 +9,6 @@ struct MonthSpread: View {
     let layout: SpreadLayout
     var isFirst = false
     var onAppear: (DiaryEntry) -> Void = { _ in }
-    @Environment(\.zoomNamespace) private var namespace
 
     /// 头一个月的版铭离顶上多远：和右边的纸钮齐平。
     static let firstTop: CGFloat = 8
@@ -33,15 +32,49 @@ struct MonthSpread: View {
     }
 
     private func card(_ entry: DiaryEntry, isLead: Bool) -> some View {
-        NavigationLink(value: Route.entry(entry.id)) {
-            EntryPostcard(entry: entry, layout: layout, isLead: isLead, namespace: namespace)
+        PostcardLink(entry: entry, layout: layout, isLead: isLead).onAppear { onAppear(entry) }
+    }
+}
+
+/// 找出来的日记（搜索结果、标签页、地点页、某一天）：和日记列表是同一种明信片，每一篇都是照片在左的那种；
+/// 按拍摄的月份分开，版铭也和列表一样。放在滚动视图里用，宽度自己量。
+struct PostcardList: View {
+    let entries: [DiaryEntry]
+    /// 整页都是同一天时不要版铭。
+    var plates = true
+    @Environment(DiaryStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let layout = SpreadLayout(width: width, stacked: typeSize.isAccessibilitySize)
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if width > 0 {
+                if plates {
+                    ForEach(Array(DiaryStore.MonthGroup.groups(of: entries).enumerated()), id: \.element.id) { index, month in
+                        MonthPlate(date: month.start, count: month.entries.count)
+                            .padding(.horizontal, Metrics.text)
+                            .padding(.top, index == 0 ? 0 : 36)
+                            .padding(.bottom, 16)
+                        stack(month.entries, layout)
+                    }
+                } else {
+                    stack(entries, layout)
+                }
+            }
         }
-        .buttonStyle(.card)
-        .entryContextMenu(entry)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(entry.spokenSummary)
-        .accessibilityAddTraits(.isButton)
-        .onAppear { onAppear(entry) }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+    }
+
+    private func stack(_ entries: [DiaryEntry], _ layout: SpreadLayout) -> some View {
+        LazyVGrid(columns: layout.rowColumns, alignment: .leading, spacing: MonthSpread.gap) {
+            ForEach(entries) { entry in
+                // 还没有邮编的旧条目，看到了再去补（和列表一样）。
+                PostcardLink(entry: entry, layout: layout).onAppear { store.needsPostalCode(entry) }
+            }
+        }
+        .padding(.horizontal, SpreadLayout.cardInset)
     }
 }
 
@@ -54,6 +87,17 @@ struct SpreadLayout: Equatable {
 
     /// 够宽时（iPad 全屏、横屏）头条的照片也在左边，余篇两列；分屏变窄就退回一列。
     var wide: Bool { width >= 700 }
+
+    init(width: CGFloat, viewportHeight: CGFloat, stacked: Bool = false) {
+        self.width = width
+        self.viewportHeight = viewportHeight
+        self.stacked = stacked
+    }
+
+    /// 不是日记列表的地方没有头条，视口多高只在大字号（照片在上）时用得到：按两倍宽算，照片最高和卡差不多宽。
+    init(width: CGFloat, stacked: Bool) {
+        self.init(width: width, viewportHeight: width * 2, stacked: stacked)
+    }
 
     /// 头条的照片最多占可用视口的 48%，底栏上方还能看到下一张卡。
     var leadMaxHeight: CGFloat { max(220, viewportHeight * 0.48) }
@@ -84,19 +128,26 @@ struct SpreadLayout: Equatable {
     }
 }
 
-/// 一篇：把版面和照片放到一起。
-private struct EntryPostcard: View {
+/// 一篇：一张点得进详情的明信片（版面、照片、长按菜单、旁白）。列表里所有地方的一篇都是它。
+struct PostcardLink: View {
     let entry: DiaryEntry
     let layout: SpreadLayout
-    let isLead: Bool
-    let namespace: Namespace.ID?
+    var isLead = false
+    @Environment(\.zoomNamespace) private var namespace
     @ScaledMetric(relativeTo: .footnote) private var type: CGFloat = 1
 
     var body: some View {
-        ReplyCard(entry: entry, layout: layout.card(for: entry, isLead: isLead, type: type), namespace: namespace) {
-            AssetImage(id: entry.id, allowNetwork: isLead, pointSize: layout.photoSize(for: entry, isLead: isLead))
+        NavigationLink(value: Route.entry(entry.id)) {
+            ReplyCard(entry: entry, layout: layout.card(for: entry, isLead: isLead, type: type), namespace: namespace) {
+                AssetImage(id: entry.id, allowNetwork: isLead, pointSize: layout.photoSize(for: entry, isLead: isLead))
+            }
+            .contentShape(.rect)
         }
-        .contentShape(.rect)
+        .buttonStyle(.card)
+        .entryContextMenu(entry)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(entry.spokenSummary)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
