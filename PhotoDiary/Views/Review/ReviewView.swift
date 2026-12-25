@@ -29,6 +29,7 @@ struct ReviewView: View {
                 UnwrittenSection()
                 SuggestionsSection()
                 TagsSection()
+                SettingsSlip()
             }
             .padding(.top, 8)
             .padding(.bottom, Metrics.bottomBarInset)
@@ -411,5 +412,42 @@ private struct TagsSection: View {
                 TagRail(tags: Array(tags.prefix(6)))
             }
         }
+    }
+}
+
+/// 回顾页最底下的设置入口：和查询单一样的一张单据——左边票根上是设置的图标，票面写着“设置”和里面有什么。
+private struct SettingsSlip: View {
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        Button { router.showSettings = true } label: {
+            HStack(spacing: 0) {
+                Image("glyph.settings")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                    .font(.system(size: 22, weight: .medium))
+                    .frame(width: 56)
+                    .slipStub(.leading)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("设置").font(.headline).foregroundStyle(Color.ink)
+                    Text("外观、印章、提醒、语言、导出").font(.footnote).foregroundStyle(Color.meta)
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                }
+                .padding(.leading, 14)
+                .padding(.vertical, 12)
+                Spacer(minLength: 8)
+                Image("glyph.chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.meta).padding(.trailing, 14)
+            }
+            .frame(minHeight: 64)
+            .contentShape(.rect)
+            .paperField(cornerRadius: 6)
+        }
+        .buttonStyle(.card)
+        .frame(maxWidth: 640)
+        .padding(.horizontal, Metrics.page)
+        .padding(.top, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }

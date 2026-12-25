@@ -64,7 +64,7 @@ struct JournalView: View {
             case .list, .calendar: scroll
             // 还没有日记时，照片视图和列表一样显示空状态。
             case .media: if store.diaries.isEmpty { scroll } else { mediaScroll }
-            case .map: JournalMap(title: title) { moreMenu }
+            case .map: JournalMap(title: title) { EmptyView() }
             }
         }
         .id(mode)
@@ -82,7 +82,6 @@ struct JournalView: View {
         .toolbarVisibility(mode == .map && !wide ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             WideAddButton()
-            PaperToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
     }
 
@@ -191,10 +190,6 @@ struct JournalView: View {
         return n == 0 ? String(localized: "本月还没写", bundle: .app, locale: .app) : String(localized: "本月写了 \(n) 篇", bundle: .app, locale: .app)
     }
 
-    /// 右上角只剩设置一件事，不再包一层菜单。标签在搜索页里。
-    private var moreMenu: some View {
-        Button("设置", glyph: "settings") { router.showSettings = true }
-    }
 }
 
 /// 刊头：一行小字（小日 + 副标题）压在大标题上，下面一条细线。日历用。

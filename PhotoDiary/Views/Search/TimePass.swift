@@ -11,12 +11,14 @@ nonisolated struct TimePassLayout: Equatable {
     var blank = false
     /// 矮的一张：空白票，和它并排的那张。
     var low = false
+    /// 能填的那张：两个格子高一些放得下年份，票根宽一些是个按得到的键。
+    var form = false
 
     static func height(low: Bool, type: CGFloat) -> CGFloat { (low ? 58 : 82) * type }
     /// 字比这个还大，一行就放不下两张。
     static let pairLimit: CGFloat = 1.2
 
-    var stub: CGFloat { (low ? 46 : 36) * type }
+    var stub: CGFloat { (form ? 58 : low ? 46 : 36) * type }
     var band: CGFloat { 21 * type }
     var face: CGRect { CGRect(x: 0, y: band, width: size.width - stub, height: size.height - band) }
 
@@ -36,7 +38,7 @@ nonisolated struct TimePassLayout: Equatable {
 
     /// 空白票上两个等着填的框，中间隔着箭头。
     var boxes: [CGRect] {
-        let gap = 34 * type, side = 12 * type, w = max((face.width - side * 2 - gap) / 2, 1), h = 24 * type, y = face.midY - h / 2
+        let gap = (form ? 26 : 34) * type, side = (form ? 10 : 12) * type, w = max((face.width - side * 2 - gap) / 2, 1), h = (form ? 42 : 24) * type, y = face.midY - h / 2
         return [CGRect(x: side, y: y, width: w, height: h), CGRect(x: side + w + gap, y: y, width: w, height: h)]
     }
 }
@@ -193,5 +195,93 @@ struct TimePass: View {
         let period = DiaryDates.range(days.lowerBound, days.upperBound)
         return count > 0 ? String(localized: "\(title)，\(period)，\(count) 篇", bundle: .app, locale: .app)
             : String(localized: "\(title)，\(period)", bundle: .app, locale: .app)
+    }
+}
+
+// MARK: 能填的空白票
+
+/// 填的是哪一头。
+enum DateEnd: String, Identifiable {
+    case start, end
+    var id: String { rawValue }
+}
+
+/// “选择日期”是一张自己填的定期券：左右两格各填一头，只填一头也行；撕线外的票根是检索键。
+struct DateForm: View {
+    let title: String
+    let from: DayStamp?
+    let to: DayStamp?
+    /// 正在填的那一格描主题色。
+    var active: DateEnd? = nil
+    let pick: (DateEnd) -> Void
+    let search: () -> Void
+    @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
+    @Paper private var stock
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.brand) private var brand
+
+    var body: some View {
+        let k = CardType.scale(type), inks = stock(), dark = scheme == .dark, ready = from != nil || to != nil
+        GeometryReader { proxy in
+            let layout = TimePassLayout(size: proxy.size, type: k, blank: true, form: true), face = layout.face, boxes = layout.boxes
+            ZStack(alignment: .topLeading) {
+                PaperCanvas(drawing: TimePassDrawing(layout: layout, paper: PlaceStamp.paper(inks, dark: dark), band: .glyphTone, inks: inks, pixel: stock.pixel)).equatable()
+                    .cardShadow(dark: dark, pressed: false)
+                Text(verbatim: title)
+                    .font(.system(size: 12.5 * k, weight: .bold)).foregroundStyle(TimePass.navy)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: max(face.width - 16 * k, 0), height: layout.band, alignment: .leading)
+                    .offset(x: 10 * k)
+                    .accessibilityAddTraits(.isHeader)
+                box(.start, from, boxes[0], k, inks.ink)
+                TimePassArrow(color: inks.ink).frame(width: 16 * k, height: 14 * k)
+                    .position(x: (boxes[0].maxX + boxes[1].minX) / 2, y: boxes[0].midY)
+                box(.end, to, boxes[1], k, inks.ink)
+                Button(action: search) {
+                    ZStack {
+                        if ready {
+                            RoundedRectangle(cornerRadius: 5 * k, style: .continuous).fill(brand).padding(6 * k)
+                            Image("glyph.search").font(.system(size: 21 * k, weight: .semibold)).symbolRenderingMode(.monochrome).foregroundStyle(.white)
+                        } else {
+                            Image("glyph.search").font(.system(size: 21 * k, weight: .semibold))
+                                .symbolRenderingMode(.palette).foregroundStyle(Color.ink, Color.glyphTone, Color.sun)
+                        }
+                    }
+                    .frame(width: layout.stub, height: max(face.height, 0))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+                .offset(x: face.maxX, y: face.minY)
+                .accessibilityLabel(Text("检索"))
+            }
+        }
+        .frame(height: TimePassLayout.height(low: false, type: k))
+    }
+
+    private func box(_ end: DateEnd, _ day: DayStamp?, _ rect: CGRect, _ k: CGFloat, _ ink: Color) -> some View {
+        let on = active == end, shape = RoundedRectangle(cornerRadius: 3 * k, style: .continuous)
+        return Button { pick(end) } label: {
+            ZStack {
+                if on {
+                    shape.fill(Color.canvas)
+                    shape.fill(brand.opacity(0.10))
+                    shape.strokeBorder(brand, lineWidth: 1.5)
+                }
+                if let day {
+                    VStack(spacing: -1 * k) {
+                        Text(verbatim: DiaryDates.year(day.date)).font(.system(size: 9.5 * k, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(ink.opacity(0.62))
+                        Text(verbatim: DiaryDates.postmark(day.date)).font(.system(size: 17.5 * k, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(ink)
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                }
+            }
+            .frame(width: rect.width, height: rect.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .offset(x: rect.minX, y: rect.minY)
+        .accessibilityLabel(end == .start ? Text("开始日期") : Text("结束日期"))
+        .accessibilityValue(Text(verbatim: day.map(DiaryDates.full) ?? ""))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

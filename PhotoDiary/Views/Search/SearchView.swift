@@ -28,9 +28,10 @@ struct SearchView: View {
     @State private var tags: [String] = []
     @State private var place: String?
     @State private var range: Range = .any
-    @State private var customFrom = Calendar.diary.date(byAdding: .month, value: -3, to: .now) ?? .now
-    @State private var customTo = Date.now
-    @State private var showCustom = false
+    /// 自选日期的两头，哪一头都可以空着。填了还没按检索时只是票上写着，`range` 是 `.custom` 才生效。
+    @State private var customFrom: DayStamp?
+    @State private var customTo: DayStamp?
+    @State private var picking: DateEnd?
     /// 在日历里点了几次“完成”：改已有的范围时筛选的个数没变，触感靠它。
     @State private var pickedRanges = 0
     /// 有筛选条件时往下拉：拉过这个距离松手就清掉所有条件。
@@ -154,12 +155,16 @@ struct SearchView: View {
             withAnimation(.snappy) { intent = result }
         }
         .sensoryFeedback(.selection, trigger: [tags.count, place == nil ? 0 : 1, range == .any ? 0 : 1, pickedRanges])
-        .sheet(isPresented: $showCustom) {
-            DateRangeCalendar(initial: range == .custom ? (DayStamp(customFrom), DayStamp(customTo)) : nil) { from, to in
-                customFrom = from.date
-                customTo = to.date
-                range = .custom
-                pickedRanges += 1
+        .sheet(item: $picking) { end in
+            DateRangeCalendar(from: customFrom, to: customTo, active: end) { from, to, search in
+                customFrom = from
+                customTo = to
+                if from == nil, to == nil {
+                    if range == .custom { range = .any }
+                } else if search {
+                    range = .custom
+                    pickedRanges += 1
+                }
             }
         }
     }
@@ -220,12 +225,18 @@ struct SearchView: View {
                 ForEach(timeRows, id: \.self) { row in
                     HStack(spacing: 12) {
                         ForEach(row, id: \.self) { option in
-                            Button {
-                                focused = false
-                                // 自选日期：在日历里点完“完成”才生效。
-                                if option == .custom { showCustom = true } else { range = option }
-                            } label: { timePass(option, low: row.contains(.custom) && row.count < 3) }
-                                .buttonStyle(.card)
+                            if option == .custom {
+                                // 自己填的那张：点哪一格填哪一头，按票根才检索；两格都空着时按票根先去填。
+                                DateForm(title: option.title, from: customFrom, to: customTo,
+                                         pick: { focused = false; picking = $0 },
+                                         search: {
+                                             focused = false
+                                             if customFrom == nil, customTo == nil { picking = .start } else { range = .custom; pickedRanges += 1 }
+                                         })
+                            } else {
+                                Button { focused = false; range = option } label: { timePass(option, low: row.count == 1) }
+                                    .buttonStyle(.card)
+                            }
                         }
                     }
                 }
@@ -234,13 +245,12 @@ struct SearchView: View {
         }
     }
 
-    /// 一行放哪几张票：上面两张、下面一张空白票；那年今日没有日记时不列出来，有就和空白票并排。
-    /// 宽屏全在一行；字大了一行放不下两张，就一行一张。
+    /// 一行放哪几张票：上面两张现成的；那年今日有日记时自己一行；最后是自己填的那张，独占一行才放得下两格和检索键。
+    /// 字大了一行放不下两张，就一行一张。
     private var timeRows: [[Range]] {
-        let blank: [Range] = store.onThisDay.isEmpty ? [.custom] : [.onThisDay, .custom]
         let large = CardType.scale(type) > TimePassLayout.pairLimit
-        if wide { return large ? [[.month, .year], blank] : [[.month, .year] + blank] }
-        return large ? ([.month, .year] + blank).map { [$0] } : [[.month, .year], blank]
+        let ready: [[Range]] = large ? [[.month], [.year]] : [[.month, .year]]
+        return ready + (store.onThisDay.isEmpty ? [] : [[.onThisDay]]) + [[.custom]]
     }
 
     /// 一段时间是一张定期券。票面上的起讫就是筛选用的范围，篇数是点进去看到的。
@@ -382,11 +392,11 @@ struct SearchView: View {
                 }
                 if range != .any {
                     FilterToken(label: range == .custom ? customRangeTitle : range.title, symbol: "glyph.calendar",
-                                edit: { focused = false; showCustom = true }) {
+                                edit: { focused = false; picking = .start }) {
                         withAnimation(.snappy) { range = .any }
                     }
                 } else {
-                    Button { focused = false; showCustom = true } label: {
+                    Button { focused = false; picking = .start } label: {
                         // 一枚还没写的签：再挂一个日期。
                         BlankSlip { Image("glyph.calendar.plus").font(.body.weight(.medium)) }
                             .frame(minHeight: 44)
@@ -410,8 +420,8 @@ struct SearchView: View {
                     }
                     if let days = intent.days {
                         IntentToken(label: DiaryDates.range(days.lowerBound, days.upperBound), symbol: "glyph.calendar") {
-                            customFrom = days.lowerBound.date
-                            customTo = days.upperBound.date
+                            customFrom = days.lowerBound
+                            customTo = days.upperBound
                             range = .custom
                         }
                     }
@@ -434,8 +444,18 @@ struct SearchView: View {
         .scrollIndicators(.hidden)
     }
 
+    /// 两头都有写起讫；只有一头写“某天 起”“至 某天”。
     private var customRangeTitle: String {
-        DiaryDates.range(DayStamp(min(customFrom, customTo)), DayStamp(max(customFrom, customTo)))
+        switch (customFrom, customTo) {
+        case let (from?, to?): return DiaryDates.range(min(from, to), max(from, to))
+        case let (from?, nil):
+            let date = DiaryDates.full(from)
+            return String(localized: "\(date) 起", bundle: .app, locale: .app)
+        case let (nil, to?):
+            let date = DiaryDates.full(to)
+            return String(localized: "至 \(date)", bundle: .app, locale: .app)
+        case (nil, nil): return Range.custom.title
+        }
     }
 
     private var dateRange: ClosedRange<Date>? { dateRange(range) }
@@ -452,7 +472,12 @@ struct SearchView: View {
         case .any, .onThisDay: return nil
         case .month: return days(cal.date(byAdding: .day, value: -30, to: now) ?? now, now)
         case .year: return days(cal.date(byAdding: .year, value: -1, to: now) ?? now, now)
-        case .custom: return days(customFrom, customTo)
+        case .custom:
+            // 空着的那一头不设限。
+            guard customFrom != nil || customTo != nil else { return nil }
+            let from = customFrom.map { cal.startOfDay(for: $0.date) } ?? .distantPast
+            let to = customTo.map { cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: $0.date))!.addingTimeInterval(-1) } ?? .distantFuture
+            return min(from, to)...max(from, to)
         }
     }
 
