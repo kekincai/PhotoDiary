@@ -16,6 +16,10 @@ struct ReviewView: View {
     private var spread: Bool { width >= SpreadLayout.spreadWidth && !typeSize.isAccessibilitySize }
     /// iPad 那么宽（竖着也算；分屏窄到手机那么宽不算）：一栏还是两栏，纸件都比手机上大一档。
     private var roomy: Bool { width >= 700 && !typeSize.isAccessibilitySize }
+    /// 竖着的 iPad 上有那年今日：明信片排在那幅画的右边，不另占一行。
+    private var besideScene: Bool { roomy && !spread && !store.onThisDay.isEmpty }
+    /// 横着的 iPad 上有那年今日：明信片和“还没写的照片”排成一行，一左一右。
+    private var besideBlanks: Bool { spread && !store.onThisDay.isEmpty }
     /// 空白明信片、荷札、年票放大多少：屏幕大了，手机上的大小显得小。
     private static let growth: CGFloat = 1.25
     /// 一栏时七联票放大到正好铺满一行，和手机上一样两头顶到页边。
@@ -28,20 +32,22 @@ struct ReviewView: View {
                 VStack(spacing: 12) {
                     PageTitle(title: String(localized: "回顾", bundle: .app, locale: .app))
                     // 一栏时画不跟着屏幕放大：竖着的 iPad 上居中一块（铺满的话占大半屏高）。
-                    if spread { ReviewSpread() } else { SceneCard() }
+                    if spread { ReviewSpread() } else if besideScene { MemorySpread(width: width) } else { SceneCard() }
                 }
                 .id("review-top")
                 // 照片库读完一遍才下结论：第一次读取还没读到时不说没有。
                 if store.hasSynced, store.diaries.isEmpty {
                     EmptyStamp(glyph: "review", title: "写下第一篇，这里就有东西可看了")
                 }
-                OnThisDaySection()
+                if !besideScene, !besideBlanks { OnThisDaySection() }
                 if !spread {
                     WeekSection().environment(\.paperGrowth, weekGrowth)
                     YearsSection().environment(\.paperGrowth, roomy ? Self.growth : 1)
                 }
-                UnwrittenSection()
-                    .environment(\.paperGrowth, roomy ? Self.growth : 1)
+                Group {
+                    if besideBlanks { MemoryRow() } else { UnwrittenSection() }
+                }
+                .environment(\.paperGrowth, roomy ? Self.growth : 1)
                 SuggestionsSection()
                 if spread, !store.tagCounts.isEmpty {
                     // 横着的 iPad：挂荷札的杆和挂暖帘的竹竿排在一条线上，一左一右，和顶上的两栏对着。
@@ -113,9 +119,61 @@ private struct ReviewSpread: View {
     }
 }
 
+// MARK: 竖着的 iPad：那幅画在左，那年今日的明信片在右，两边一样高
+
+private struct MemorySpread: View {
+    /// 这一页多宽。
+    let width: CGFloat
+    /// 右栏除了照片那一块还有多高（节标题、白边、写字的地方、翻页的点）：和宽度无关，量出来。
+    @State private var extra: CGFloat?
+
+    var body: some View {
+        let room = width - Metrics.page * 3, scene = 1 - StampScene.liveTop
+        // 画的高 = 明信片那一栏的高：(room − 卡宽) × 画的高宽比 = 卡宽 × 照片的高宽比 + extra。
+        let card = extra.map { min(max(((room * scene - $0) / (scene + MemoryCardLayout.pictureAspect)).rounded(), 300), room / 2) } ?? (room * 0.43).rounded()
+        HStack(alignment: .top, spacing: Metrics.page) {
+            SceneCard(fills: true)
+            OnThisDaySection(column: card)
+                .frame(width: card)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height - $0.size.width * MemoryCardLayout.pictureAspect }) { new in
+                    // 照片的高取整，差一点点不重排，免得两个宽度之间来回跳。
+                    if abs(new - (extra ?? -100)) > 1.5 { extra = new }
+                }
+        }
+        .padding(.horizontal, Metrics.page)
+    }
+}
+
+// MARK: 横着的 iPad：那年今日的明信片在左，还没写的照片在右排成两行，两边一样高
+
+private struct MemoryRow: View {
+    /// 左栏除了照片那一块还有多高，右栏一共多高：量出来。
+    @State private var extra: CGFloat?
+    @State private var blanks: CGFloat = 0
+
+    var body: some View {
+        // 明信片的宽由右边那两行的高定；右边没有照片（只有一句话）时用手机上的大小。
+        let card = extra.flatMap { blanks > 300 ? min(max(((blanks - $0) / MemoryCardLayout.pictureAspect).rounded(), 320), 620) : nil } ?? 390
+        HStack(alignment: .top, spacing: Metrics.page) {
+            OnThisDaySection(column: card)
+                .frame(width: card)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height - $0.size.width * MemoryCardLayout.pictureAspect }) { new in
+                    if abs(new - (extra ?? -100)) > 1.5 { extra = new }
+                }
+            UnwrittenSection(column: true)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { blanks = $0 }
+        }
+        .padding(.leading, Metrics.page)
+    }
+}
+
 // MARK: 那年今日：从那一年寄来的明信片；多张时横向翻页，露出下一张的边缘
 
 private struct OnThisDaySection: View {
+    /// 排在一栏里（iPad，画或者空白明信片的旁边），这一栏多宽：一张占满这一栏，不留页边、不露下一张，翻页时不滑到栏外面去。
+    /// 宽度直接给，不让明信片去问滚动区域多宽：那样高度比宽度晚一拍，旁边按高度对齐的版面会来回跳个不停。
+    var column: CGFloat?
     @Environment(DiaryStore.self) private var store
     @State private var page: String?
 
@@ -126,26 +184,27 @@ private struct OnThisDaySection: View {
         if !memories.isEmpty {
             VStack(alignment: .leading, spacing: Metrics.reviewTitleGap) {
                 SectionTitle(title: String(localized: "那年今日", bundle: .app, locale: .app))
-                    .padding(.horizontal, Metrics.text)
+                    .padding(.horizontal, column != nil ? Metrics.text - Metrics.page : Metrics.text)
                 ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 12) {
-                        ForEach(memories) { entry in
-                            OnThisDayPage(entry: entry)
-                                // width 已经扣掉了两边的边距：只有一张时占满，多张时右边露出下一张 24 pt 的边。
-                                .containerRelativeFrame(.horizontal) { width, _ in
-                                    min(memories.count > 1 ? width - 20 : width, 520)
-                                }
-                                .id(entry.id)
+                    // 一栏里不用懒加载的那种：它的高是按头一次排版的宽度记下的，栏宽一变（两边对齐要排两遍）就多出一截空白。最多几张，不用懒。
+                    if let column {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(memories) { OnThisDayPage(entry: $0).frame(width: column).id($0.id) }
                         }
+                        .scrollTargetLayout()
+                    } else {
+                        LazyHStack(alignment: .top, spacing: 12) { pages(memories) }.scrollTargetLayout()
                     }
-                    .scrollTargetLayout()
                 }
-                .contentMargins(.horizontal, Metrics.page, for: .scrollContent)
+                // 一栏里要裁：翻过去的那张不能盖到左边的画上。四周让出 8 pt 给投影。
+                .contentMargins(.horizontal, column != nil ? 8 : Metrics.page, for: .scrollContent)
+                .contentMargins(.vertical, column != nil ? 8 : 0, for: .scrollContent)
+                .padding(column != nil ? -8 : 0)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $page)
                 .scrollIndicators(.hidden)
                 // 明信片的投影不被滚动区域裁掉。
-                .scrollClipDisabled()
+                .scrollClipDisabled(column == nil || memories.count < 2)
                 .scrollDisabled(memories.count < 2)
                 // 按第几张比，不按 id：第一次排好版时 page 从空变成第一张，不算翻页。
                 .sensoryFeedback(.selection, trigger: index)
@@ -154,6 +213,17 @@ private struct OnThisDaySection: View {
                     PageDots(count: memories.count, index: index)
                 }
             }
+        }
+    }
+
+    private func pages(_ memories: [DiaryEntry]) -> some View {
+        ForEach(memories) { entry in
+            OnThisDayPage(entry: entry)
+                // width 已经扣掉了两边的边距：只有一张时占满，多张时右边露出下一张 24 pt 的边。
+                .containerRelativeFrame(.horizontal) { width, _ in
+                    min(memories.count > 1 ? width - 20 : width, 520)
+                }
+                .id(entry.id)
         }
     }
 }
@@ -367,6 +437,8 @@ private struct YearsSection: View {
 // MARK: 还没写的照片：一排还没寄出的明信片，点一张直接打开编辑器
 
 private struct UnwrittenSection: View {
+    /// 排在一栏里（横着的 iPad，那年今日的右边）：两行，左边到栏为止，右边一直滑到屏幕外。
+    var column = false
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     @State private var photos: [(id: String, date: Date?)] = []
@@ -379,19 +451,37 @@ private struct UnwrittenSection: View {
                 SectionTitle(title: String(localized: "还没写的照片", bundle: .app, locale: .app))
             }
             .buttonStyle(SectionLinkStyle())
-            .padding(.horizontal, Metrics.text)
+            .padding(.leading, column ? Metrics.text - Metrics.page : Metrics.text)
+            .padding(.trailing, Metrics.text)
             if !photos.isEmpty {
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 12) {
-                        ForEach(photos, id: \.id) { photo in
-                            tile(photo)
+                    if column {
+                        // 两行：一列两张，从上到下、从左到右。最多十二张，不用懒加载。
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(Array(stride(from: 0, to: photos.count, by: 2)), id: \.self) { i in
+                                VStack(spacing: 12) {
+                                    tile(photos[i])
+                                    if i + 1 < photos.count { tile(photos[i + 1]) }
+                                }
+                            }
+                        }
+                    } else {
+                        LazyHStack(spacing: 12) {
+                            ForEach(photos, id: \.id) { photo in
+                                tile(photo)
+                            }
                         }
                     }
                 }
-                .contentMargins(.horizontal, Metrics.page, for: .scrollContent)
+                // 一栏里左边要裁：滑过去的不能盖到左边的明信片上。让出 8 pt 给投影。
+                .contentMargins(.leading, column ? 8 : Metrics.page, for: .scrollContent)
+                .contentMargins(.trailing, Metrics.page, for: .scrollContent)
+                .contentMargins(.vertical, column ? 8 : 0, for: .scrollContent)
+                .padding(.leading, column ? -8 : 0)
+                .padding(.vertical, column ? -8 : 0)
                 .scrollIndicators(.hidden)
                 // 明信片的投影不被滚动区域裁掉。
-                .scrollClipDisabled()
+                .scrollClipDisabled(!column)
                 .padding(.top, Metrics.reviewTitleGap)
             } else if allWritten {
                 EmptyStamp(glyph: "checkmark", title: "最近的照片都写过了", stamped: true)

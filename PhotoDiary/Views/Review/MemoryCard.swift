@@ -10,7 +10,9 @@ nonisolated struct MemoryCardLayout: Equatable {
 
     static let margin: CGFloat = 10
     static let corner: CGFloat = 3
-    var picture: CGRect { CGRect(x: Self.margin, y: Self.margin, width: max(width - Self.margin * 2, 1), height: (max(width - Self.margin * 2, 1) * 0.72).rounded()) }
+    /// 照片的高比宽。
+    static let pictureAspect: CGFloat = 0.72
+    var picture: CGRect { CGRect(x: Self.margin, y: Self.margin, width: max(width - Self.margin * 2, 1), height: (max(width - Self.margin * 2, 1) * Self.pictureAspect).rounded()) }
 
     /// 宽屏上票和戳跟着大一点。
     var scale: CGFloat { min(max(width / 350, 1), 1.4) }
@@ -57,7 +59,7 @@ struct MemoryCard<Photo: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             // 照片的高跟着宽走。
             Color.clear
-                .aspectRatio(1 / 0.72, contentMode: .fit)
+                .aspectRatio(1 / MemoryCardLayout.pictureAspect, contentMode: .fit)
                 .overlay { photo }
                 .clipped()
                 .overlay { Rectangle().strokeBorder(Color.photoRim, lineWidth: 0.5).allowsHitTesting(false) }
