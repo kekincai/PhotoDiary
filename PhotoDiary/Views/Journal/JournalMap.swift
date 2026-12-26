@@ -66,18 +66,30 @@ struct JournalMap<More: View>: View {
                 .animation(reduceMotion ? nil : .move, value: router.tabBarCollapsed)
             }
             .overlay(alignment: .top) {
+                let away = isAway(places, located)
                 HStack {
-                    ticket(places, located)
+                    // 和列表顶上的月份落在同一处：换视图时标题不跳。
+                    if !places.isEmpty { MapTitle(places: places.count, count: located.count).padding(.leading, 4).offset(y: 4) }
                     Color.clear
                         .frame(height: 30)
                         .accessibilityElement()
                         .accessibilityLabel(Text(verbatim: title))
                         .accessibilityAddTraits([.isHeader, .isStaticText])
                         .accessibilitySortPriority(1)
+                    // 有票跑出屏幕了才有：一枚纸钮，回到全部地点。
+                    if away {
+                        Button("显示全部地点", glyph: "map.all") {
+                            raised = nil
+                            eye.fly(to: home(located), by: travel)
+                        }
+                        .buttonStyle(.paperDisc)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                    }
                     more.buttonStyle(.paperDisc)
                 }
                 .frame(height: 44)
                 .padding(.horizontal, 16)
+                .animation(reduceMotion ? nil : .ticket, value: away)
             }
             .overlay { if places.isEmpty, store.hasLoaded { empty } }
             .onGeometryChange(for: MapRoom.self, of: { MapRoom(size: $0.size, insets: $0.safeAreaInsets) }) { room in
@@ -104,15 +116,9 @@ struct JournalMap<More: View>: View {
         EmptyStamp(glyph: "place", title: "写过说明的照片里，还没有带位置的").allowsHitTesting(false)
     }
 
-    @ViewBuilder private func ticket(_ places: [MapPlace], _ located: [DiaryEntry]) -> some View {
-        if !places.isEmpty {
-            let away = eye.settled.map { MapClustering.isAway(located, visible: $0.rect, viewSize: room.size) } ?? false
-            MapTitleTicket(places: places.count, count: located.count, away: away) {
-                raised = nil
-                eye.fly(to: home(located), by: travel)
-            }
-            .fixedSize()
-        }
+    /// 有票跑出屏幕了。
+    private func isAway(_ places: [MapPlace], _ located: [DiaryEntry]) -> Bool {
+        !places.isEmpty && (eye.settled.map { MapClustering.isAway(located, visible: $0.rect, viewSize: room.size) } ?? false)
     }
 
     // MARK: 版面
