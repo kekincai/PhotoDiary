@@ -27,8 +27,8 @@ struct ReviewView: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(spacing: 12) {
                     PageTitle(title: String(localized: "回顾", bundle: .app, locale: .app))
-                    // 一栏的 iPad 上画也铺满一行，和下面各节左右对齐；手机上本来就是。
-                    if spread { ReviewSpread() } else if roomy { SceneCard(fills: true).padding(.horizontal, Metrics.page) } else { SceneCard() }
+                    // 一栏时画不跟着屏幕放大：竖着的 iPad 上居中一块（铺满的话占大半屏高）。
+                    if spread { ReviewSpread() } else { SceneCard() }
                 }
                 .id("review-top")
                 // 照片库读完一遍才下结论：第一次读取还没读到时不说没有。
