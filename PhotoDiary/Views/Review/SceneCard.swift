@@ -12,6 +12,8 @@ struct SceneCard: View {
     @Environment(\.displayScale) private var displayScale
     @State private var rise: CGFloat = 0
     @State private var replay = Replay()
+    /// 横着的 iPad 上占满左栏：宽度由外面定，不居中、不自己留边。
+    var fills = false
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
@@ -29,9 +31,9 @@ struct SceneCard: View {
                 .overlay(alignment: .bottomLeading) { caption }
                 .clipShape(.rect(cornerRadius: Metrics.Radius.hero, style: .continuous))
         }
-        .frame(maxWidth: 520)
+        .frame(maxWidth: fills ? nil : 520)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, Metrics.page)
+        .padding(.horizontal, fills ? 0 : Metrics.page)
         .onAppear { rise = store.wroteToday ? 1 : 0 }
         .onChange(of: store.wroteToday) { _, wrote in
             // 写下今天的那一刻，太阳升起来。

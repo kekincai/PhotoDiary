@@ -9,6 +9,11 @@ import Photos
 struct ReviewView: View {
     @Environment(Router.self) private var router
     @Environment(DiaryStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat = 0
+
+    /// 横着的 iPad：顶上排成两栏，和日记列表的两栏同一个界限。辅助功能大字号时还是一栏。
+    private var spread: Bool { width >= SpreadLayout.spreadWidth && !typeSize.isAccessibilitySize }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -16,7 +21,7 @@ struct ReviewView: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(spacing: 12) {
                     PageTitle(title: String(localized: "回顾", bundle: .app, locale: .app))
-                    SceneCard()
+                    if spread { ReviewSpread() } else { SceneCard() }
                 }
                 .id("review-top")
                 // 照片库读完一遍才下结论：第一次读取还没读到时不说没有。
@@ -24,17 +29,28 @@ struct ReviewView: View {
                     EmptyStamp(glyph: "review", title: "写下第一篇，这里就有东西可看了")
                 }
                 OnThisDaySection()
-                WeekSection()
-                YearsSection()
+                if !spread {
+                    WeekSection()
+                    YearsSection()
+                }
                 UnwrittenSection()
                 SuggestionsSection()
-                TagsSection()
-                SettingsSlip()
+                if spread, !store.tagCounts.isEmpty {
+                    // 横着的 iPad：挂荷札的杆和挂暖帘的竹竿排在一条线上，一左一右，和顶上的两栏对着。
+                    HStack(alignment: .rod, spacing: 0) {
+                        TagsSection().frame(maxWidth: .infinity)
+                        SettingsSlip().frame(maxWidth: .infinity)
+                    }
+                } else {
+                    TagsSection()
+                    SettingsSlip()
+                }
             }
             .padding(.top, 8)
             .padding(.bottom, Metrics.bottomBarInset)
         }
         .collapsesTabBarOnScroll()
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         // 再点“回顾”标签时滚回顶部。
         .onChange(of: router.scrollToTopRequests[.review]) {
             withAnimation(.move) { proxy.scrollTo("review-top", anchor: .top) }
@@ -50,6 +66,38 @@ struct ReviewView: View {
 private extension Metrics {
     /// 节标题到内容，和搜索页一样。
     static let reviewTitleGap: CGFloat = 14
+}
+
+private extension VerticalAlignment {
+    /// 挂东西的那根杆的中线：横屏上标签的横杆和设置的竹竿对在这条线上。
+    private enum Rod: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.top] }
+    }
+    static let rod = VerticalAlignment(Rod.self)
+}
+
+// MARK: 横着的 iPad：那幅画在左栏，“这周”和“一年回顾”叠在右栏，加起来和画一样高
+
+private struct ReviewSpread: View {
+    @State private var scene: CGFloat = 0
+    @State private var week: CGFloat = 0
+
+    var body: some View {
+        // 两栏一样宽，都不写死宽度：屏幕转回竖着时跟着收窄。右栏里各节自己留边，所以它往两边各多出一个页边距。
+        HStack(alignment: .top, spacing: Metrics.page) {
+            SceneCard(fills: true)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { scene = $0 }
+            VStack(alignment: .leading, spacing: 32) {
+                WeekSection()
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { week = $0 }
+                // 画有多高，年票就长到多高：两栏的下沿是同一条。
+                YearsSection(height: scene > 0 && week > 0 ? scene - week - 32 : nil)
+            }
+            .padding(.horizontal, -Metrics.page)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, Metrics.page)
+    }
 }
 
 // MARK: 那年今日：从那一年寄来的明信片；多张时横向翻页，露出下一张的边缘
@@ -245,6 +293,16 @@ private struct YearsSection: View {
     @Environment(\.zoomNamespace) private var namespace
     @Environment(\.colorScheme) private var scheme
     @State private var open: YearInReview?
+    @State private var title: CGFloat = 0
+    /// 横着的 iPad 上排在右栏：整节这么高，票跟着长大；滑出栏的票不盖到左边那幅画上。
+    var height: CGFloat? = nil
+
+    /// 票的宽：平时是 166；给了高度就按高度算，不比平时小，也不大过一倍半。
+    private var stamp: CGFloat {
+        guard let height, title > 0 else { return YearStampLayout().width }
+        let k = (height - title - Metrics.reviewTitleGap) / YearStampLayout().size.height
+        return (YearStampLayout().width * min(max(k, 1), 1.5)).rounded(.down)
+    }
 
     var body: some View {
         let reviews = store.yearReviews()
@@ -252,6 +310,7 @@ private struct YearsSection: View {
             VStack(alignment: .leading, spacing: Metrics.reviewTitleGap) {
                 SectionTitle(title: String(localized: "一年回顾", bundle: .app, locale: .app))
                     .padding(.horizontal, Metrics.text)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { title = $0 }
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 12) {
                         ForEach(reviews) { review in
@@ -261,8 +320,9 @@ private struct YearsSection: View {
                 }
                 .contentMargins(.horizontal, Metrics.page, for: .scrollContent)
                 .scrollIndicators(.hidden)
-                // 票的投影不被滚动区域裁掉。
+                // 票的投影不被滚动区域裁掉；在栏里只放开上下，左右照栏的边裁。
                 .scrollClipDisabled()
+                .mask { Rectangle().padding(.vertical, height == nil ? -40 : -24).padding(.horizontal, height == nil ? -4000 : 0) }
             }
             .fullScreenCover(item: $open) { review in
                 YearReviewView(review: review)
@@ -277,7 +337,7 @@ private struct YearsSection: View {
 
     private func tile(_ review: YearInReview) -> some View {
         Button { open = review } label: {
-            YearStamp(review: review) { id, size in AssetImage(id: id, pointSize: size) }
+            YearStamp(review: review, width: stamp) { id, size in AssetImage(id: id, pointSize: size) }
                 .environment(\.stampScheme, scheme)
                 .zoomSource(Self.zoomID(review), in: namespace, cornerRadius: 0)
                 .cardShadow(dark: scheme == .dark)
@@ -408,6 +468,7 @@ private struct TagsSection: View {
                 .buttonStyle(SectionLinkStyle())
                 .padding(.horizontal, Metrics.text)
                 TagRail(tags: Array(tags.prefix(6)))
+                    .alignmentGuide(.rod) { $0[.top] + TagRailLayout.rodY }
             }
         }
     }
@@ -425,6 +486,7 @@ private struct SettingsSlip: View {
             .padding(.horizontal, Metrics.page + 6)
             .padding(.top, 14)
             .frame(maxWidth: .infinity)
+            .alignmentGuide(.rod) { $0[.top] + 14 + NorenFace.rodY }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
     }
@@ -435,13 +497,15 @@ private struct NorenFace: View {
     @Environment(\.colorScheme) private var scheme
 
     private static let height: CGFloat = 104
+    /// 竹竿的中线离帘子顶上多远。
+    static let rodY: CGFloat = 9
 
     var body: some View {
         let dark = scheme == .dark
         VStack(spacing: 12) {
             ZStack {
                 Canvas { context, size in
-                    let w = size.width, rodY: CGFloat = 9, top: CGFloat = 15, bottom = size.height - 8
+                    let w = size.width, rodY = Self.rodY, top: CGFloat = 15, bottom = size.height - 8
                     let navy = dark ? Color(red: 0.17, green: 0.29, blue: 0.47) : Color(red: 0.10, green: 0.19, blue: 0.33)
                     let fold = navy.mix(with: .white, by: dark ? 0.10 : 0.13), deep = navy.mix(with: .black, by: 0.28)
                     let inset: CGFloat = 14, cloth = w - inset * 2, panel = cloth / 3, slit = top + (bottom - top) * 0.34, sway: CGFloat = pressed ? 5 : 0
