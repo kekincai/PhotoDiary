@@ -164,6 +164,12 @@ final class SettingsTests: DiaryUITestCase {
         tap(time, "提醒时间那一行")
         XCTAssertTrue(hour.waitForExistence(timeout: 5), "点了提醒时间没有展开滚轮")
         for _ in 0..<3 where !hour.isHittable { app.swipeUp() }
+        // 滚轮在那一行下面展开，矮的屏幕上只露出上面一截（露一截也算点得到）：把整个滚轮滑进屏幕再拖。
+        let over = hour.frame.maxY - (app.windows.firstMatch.frame.maxY - 40)
+        let grip = app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        if over > 0 {
+            grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -over - 30)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         XCTAssertEqual("\(hour.value ?? ""):\(minute.value ?? "")", before, "滚轮没有停在现在的时间上")
         hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: hour.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
@@ -173,8 +179,15 @@ final class SettingsTests: DiaryUITestCase {
         tap(time, "提醒时间那一行")
         XCTAssertTrue(hour.waitForNonExistence(timeout: 5), "再点没有收起滚轮")
         assertAlive()
+        // 滑下去过就滑回顶上：测试机（折叠屏那种机型）上页面离了顶，系统把顶栏连“完成”一起收走，点不到。
+        if over > 0 {
+            grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: over + 30)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
 
         flip(toggle)
+        // 页面刚滑停时紧接着的点按也会被吞：开关没动就再点一次。
+        let off = NSPredicate(format: "value == '0'")
+        if XCTWaiter.wait(for: [expectation(for: off, evaluatedWith: toggle)], timeout: 3) != .completed { flip(toggle) }
         XCTAssertTrue(time.waitForNonExistence(timeout: 5), "关掉提醒后时间还在")
         XCTAssertEqual(toggle.value as? String, "0")
         closeSettings()
@@ -255,8 +268,9 @@ final class SettingsTests: DiaryUITestCase {
         XCTAssertTrue(rebuild.exists, "取消后设置被关掉了")
         tap(rebuild)
         tap(note.buttons["重新读取整个照片库"])
+        // 重建以后设置自己收起。机器忙的时候收得慢，正收着时标题还在、“完成”已经点不到了：等它走完，真没走才自己关。
+        if !app.navigationBars["设置"].waitForNonExistence(timeout: 10) { closeSettings() }
         // 设置是从回顾页进的：回到日记列表看。
-        if app.navigationBars["设置"].waitForExistence(timeout: 3) { closeSettings() }
         goToJournalRoot()
         XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 30), "重建索引后日记不见了")
         assertAlive()

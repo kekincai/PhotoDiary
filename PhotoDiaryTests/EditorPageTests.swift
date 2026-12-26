@@ -172,9 +172,14 @@ struct EditorPageTests {
         defer { host.close() }
         state.on = true
         try await Task.sleep(for: .milliseconds(900))
+        // 全量测试时机器忙，便笺上的按钮出来得慢：没读到就再等，最多三秒。
+        func discard() -> Element? {
+            host.window.rootViewController?.presentedViewController.flatMap { Element.all(in: $0.view).first { $0.label == "放弃" } }
+        }
+        for _ in 0..<60 where discard() == nil { try await Task.sleep(for: .milliseconds(50)) }
         let presented = try #require(host.window.rootViewController?.presentedViewController, "便笺没有弹出来")
         #expect(!(presented is UIAlertController))
-        let button = try #require(Element.all(in: presented.view).first { $0.label == "放弃" })
+        let button = try #require(discard())
         _ = button.object.accessibilityActivate()
         for _ in 0..<60 where state.discarded == 0 { try await Task.sleep(for: .milliseconds(50)) }
         #expect(state.discarded == 1 && !state.on)
