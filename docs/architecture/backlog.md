@@ -23,7 +23,6 @@
 ## 待做
 
 - ⏳ **全量 `Tools/test.sh`**（约 80 分钟）：用户 2026-12-26 说先等等，等他说可以再跑。上一次全量是在 `c30960f` 上；那之后改过画面的几处（找出来的日记列表、详情页背面）界面测试还没整套跑过，旧断言有没有要改的，跑了才知道。
-- ⏳ **README 的四张截图**（`docs/screenshots` 里的 journal、calendar、detail、review）：还是 10 月的。模拟器上现在只有渐变色的测试图，要好看得先用 `Tools/TestPhotos/fetch.sh` 下一组演示照片（联网下载，先问用户）；拍完提交前先给用户看（推送后在仓库首页公开）。文字已经改了（`6101c50`）。
 - ⏳ **推送**：本地 master 领先 `origin/master` 的提交里有改了画面的几处（下表标“改画面”的），用户还没说这一轮定稿；全量测试过了、用户说可以了再推。
 
 这一轮收尾里做了的（2026-12-26）：
@@ -35,6 +34,7 @@
 - ✅ `Tools/lint.sh` 加两条：App 里画邮戳，紧跟着上色的那一行只能是 `Postmark.Ink`；墨的定值只写在 `Postmark.Ink` 里。在旧写法上确认过会报。
 - ✅ Xcode 27.3 的“更新到推荐设置”写进 `project.yml`（`xcodeVersion`、`DEAD_CODE_STRIPPING`、`CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED`），重新生成工程不会丢。
 - ✅ 开场片子改成版本号一变就放一次（用户定的，`cea5db4`）。
+- ✅ README 的四张截图（`docs/screenshots` 里的 journal、calendar、detail、review）重拍成现在的画面：iPhone 17e 模拟器，`Tools/TestPhotos/fetch.sh` 的演示照片，整屏 676×1463 不裁；日记和日历滚到 10 月，详情是 10 月 18 日那篇。用户看过定的。
 
 小组件里还有一份写死的邮戳墨色（`WidgetShared/WidgetStamps.swift`），这一轮只做 iPhone，没动，约定检查也只查 App。
 
