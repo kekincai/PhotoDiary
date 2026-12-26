@@ -35,6 +35,8 @@ struct LoneMonth: View {
     let layout: SpreadLayout
     /// 并排的两张一样高。
     var least: CGFloat = 0
+    /// 这一篇是哪种卡：列表上是只有一篇的月份那种；找出来的日记在竖着的 iPad 上还是照片在左的那种，和同一页别的卡一样。
+    var slot = SpreadLayout.Slot.lead(alone: true)
     var onAppear: (DiaryEntry) -> Void = { _ in }
 
     var body: some View {
@@ -43,7 +45,7 @@ struct LoneMonth: View {
                 .padding(.horizontal, Metrics.text - SpreadLayout.cardInset)
                 .padding(.bottom, 16)
             if let entry = month.entries.first {
-                PostcardLink(entry: entry, layout: layout, slot: .lead(alone: true), least: least).onAppear { onAppear(entry) }
+                PostcardLink(entry: entry, layout: layout, slot: slot, least: least).onAppear { onAppear(entry) }
             }
         }
         .frame(width: layout.rowWidth, alignment: .leading)
@@ -128,14 +130,16 @@ struct PostcardList: View {
         let layout = viewportHeight.map { SpreadLayout(width: width, viewportHeight: $0, stacked: stacked) } ?? SpreadLayout(width: width, stacked: stacked)
         LazyVStack(alignment: .leading, spacing: 0) {
             if width > 0 {
-                if plates, spreads(layout) {
-                    // 版面上只有一篇的月份只占左半边：连着两个这样的月并排，右边不空着。
+                if plates, spreads(layout) || layout.pairsLoneMonths {
+                    // 只有一篇的月份只占左半边（横着的版面上，竖着的 iPad 的两列里）：连着两个这样的月并排，右边不空着。
                     let months = DiaryStore.MonthGroup.groups(of: entries)
                     ForEach(Array(SpreadLayout.monthRows(counts: months.map(\.entries.count)).enumerated()), id: \.offset) { index, row in
                         VStack(alignment: .leading, spacing: 0) {
                             if row.count == 2 {
                                 HStack(alignment: .top, spacing: MonthSpread.gap) {
-                                    ForEach(row, id: \.self) { LoneMonth(month: months[$0], layout: layout) { store.needsPostalCode($0) } }
+                                    ForEach(row, id: \.self) {
+                                        LoneMonth(month: months[$0], layout: layout, slot: spreads(layout) ? .lead(alone: true) : .row) { store.needsPostalCode($0) }
+                                    }
                                 }
                                 .padding(.horizontal, SpreadLayout.cardInset)
                             } else if let month = row.first.map({ months[$0] }) {
