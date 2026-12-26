@@ -136,6 +136,47 @@ struct JournalLayoutTests {
         #expect(lines[1].lead == when + "  " && lines[1].text == "又来了一次")
     }
 
+    /// 断行回头让一两个字下去，卡片多宽都一样：字一个不丢，开引号、开括号不留在行尾，段末不剩孤零零的一个字。
+    @Test func lineBreaksAreTidied() {
+        let font = CardWriting.font(13.5)
+        let text = "她在门口站了很久才说“今天的风真好”又说「明天还来」然后就走了再也没有回头看过一眼"
+        for width in stride(from: CGFloat(96), through: 260, by: 1) {
+            let lines = CardWriting.lines(entry(caption: text), limit: 30, font: font) { _ in width }
+            #expect(lines.map(\.text).joined() == text, "宽 \(width)：断行时丢了字")
+            for line in lines.dropLast() {
+                #expect(!"“‘「『（《〈【".contains(line.text.last ?? " "), "宽 \(width)：开引号留在了行尾「\(line.text)」")
+            }
+            if lines.count > 1 { #expect((lines.last?.text.count ?? 0) >= 2, "宽 \(width)：最后一行只剩一个字") }
+        }
+    }
+
+    /// 不把一个词拆在两行：两个字的词断在中间的，整个词一起下去。
+    @Test func wordsAreNotSplitAcrossLines() {
+        let font = CardWriting.font(13.5)
+        let text = "回去的路上买了关东煮一路走一路吃到家已经九点多了洗完澡又把今天拍的照片从头到尾看了一遍才睡觉"
+        for width in stride(from: CGFloat(96), through: 260, by: 1) {
+            let lines = CardWriting.lines(entry(caption: text), limit: 30, font: font) { _ in width }
+            #expect(lines.map(\.text).joined() == text, "宽 \(width)：断行时丢了字")
+            let broken = lines.map(\.text).joined(separator: "|")
+            for word in ["回去", "路上", "已经", "今天", "照片", "睡觉"] {
+                #expect(!broken.contains("\(word.prefix(1))|\(word.suffix(1))"), "宽 \(width)：“\(word)”拆在了两行 \(broken)")
+            }
+        }
+    }
+
+    /// 钢印压在邮票上：印心落在邮票的下沿、和邮票一样宽，上半压着票，下半落在卡纸上，不出卡片。头条、余篇、叠着排的都一样。
+    @Test(arguments: [(4032, 3024), (3024, 4032), (6000, 2000)]) func steelSealSitsOnTheStampsLowerEdge(width: Int, height: Int) {
+        let entry = entry(width: width, height: height, caption: long)
+        let stacked = SpreadLayout(width: 390, viewportHeight: 700, stacked: true)
+        for card in [spread.card(for: entry, isLead: true, type: 1), spread.card(for: entry, isLead: false, type: 1), stacked.card(for: entry, isLead: false, type: 1)] {
+            let seal = CGRect(x: card.sealCenter.x - card.sealSide / 2, y: card.sealCenter.y - card.sealSide / 2, width: card.sealSide, height: card.sealSide)
+            #expect(card.sealCenter.y == card.stamp.maxY && card.sealSide == card.stamp.width, "印心不在邮票的下沿，或和邮票不一样宽")
+            #expect(card.stamp.minX < card.sealCenter.x && card.sealCenter.x < card.stamp.maxX)
+            #expect(seal.minY >= card.stamp.minY && seal.maxY > card.stamp.maxY, "不是上半压票、下半压纸：\(seal) \(card.stamp)")
+            #expect(CGRect(origin: .zero, size: card.size).contains(seal), "钢印出了卡片：\(seal) \(card.size)")
+        }
+    }
+
     // MARK: 邮编格
 
     /// 日本的是邮便记号加 3 + 4 格；别处有几位排几格；没查到的照日本的样子空着七格、不画记号。

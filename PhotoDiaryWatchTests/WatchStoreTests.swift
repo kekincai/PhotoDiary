@@ -66,6 +66,6 @@ struct WatchStoreTests {
 
     /// 实况、视频各有角标，普通照片没有。
     @Test func kindBadges() {
-        #expect(KindBadge.glyph(.photo) == nil && KindBadge.glyph(.video) == "video" && KindBadge.glyph(.livePhoto) == "live")
+        #expect(KindBadge.glyph(.photo) == nil && KindBadge.glyph(.video) == "glyph.video" && KindBadge.glyph(.livePhoto) == "glyph.live")
     }
 }

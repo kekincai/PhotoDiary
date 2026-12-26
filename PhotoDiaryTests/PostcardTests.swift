@@ -54,6 +54,77 @@ struct PostcardTests {
         #expect(PostcardLayout(viewport: CGSize(width: 820, height: 1100), ratio: 0.6).scale == 1)
     }
 
+    // MARK: 钢印
+
+    /// 钢印压在邮票上：印心落在邮票的下沿，上半压着票，下半压进照片；纸卡放大时跟着大，不出纸卡。
+    @Test(arguments: [[390, 640, 1.5], [390, 640, 2.0 / 3], [744, 1000, 4.0 / 3], [1366, 1600, 1.6]] as [[CGFloat]])
+    func steelSealSitsOnTheStampsLowerEdge(room: [CGFloat]) {
+        let layout = PostcardLayout(viewport: CGSize(width: room[0], height: room[1]), ratio: room[2]), k = layout.scale, size = PostageStamp.size
+        let stamp = CGRect(x: layout.stampCenter.x - size.width / 2 * k, y: layout.stampCenter.y - size.height / 2 * k, width: size.width * k, height: size.height * k)
+        let seal = CGRect(x: layout.sealCenter.x - layout.sealSide / 2, y: layout.sealCenter.y - layout.sealSide / 2, width: layout.sealSide, height: layout.sealSide)
+        #expect(abs(layout.sealCenter.y - stamp.maxY) < 0.01, "印心不在邮票的下沿")
+        #expect(stamp.minX < layout.sealCenter.x && layout.sealCenter.x < stamp.maxX && abs(layout.sealSide - size.width * k) < 0.01)
+        #expect(seal.minY > stamp.minY && seal.maxY > stamp.maxY, "不是上半压票、下半压出去")
+        #expect(CGRect(origin: .zero, size: layout.card).contains(seal), "钢印出了纸卡")
+        #expect(CGRect(origin: layout.photoOrigin, size: layout.photo).contains(CGPoint(x: layout.sealCenter.x, y: seal.maxY - 4)), "下半没有压进照片")
+    }
+
+    /// 钢印不沾墨：压在一块平的灰上，印面那一块有了亮有了暗，还是灰的（不加颜色），印外面原样；抬起来就是平的。
+    /// 系统画的东西上只叠明暗的那一种（`SteelSealLight`）也一样。印面跟设置里选的走。
+    @Test func steelSealShadesWithoutInk() async throws {
+        let center = CGPoint(x: 60, y: 60), under = CGRect(x: 40, y: 40, width: 40, height: 40), far = CGRect(x: 2, y: 2, width: 16, height: 16)
+        func ground() -> some View { Color(white: 0.6).frame(width: 120, height: 120) }
+        let lifted = try await Shot(ground().steelSeal(at: center, side: 46, shown: false), size: 120)
+        let base = lifted.darkest(in: far).r
+        #expect(lifted.pixels(in: CGRect(x: 0, y: 0, width: 120, height: 120)) { r, _, _ in abs(r - base) > 2 }.isEmpty, "抬起来了还有印子")
+
+        let pressed = try await Shot(ground().steelSeal(at: center, side: 46), size: 120)
+        let light = try await Shot(ground().overlay { SteelSealLight(side: 46).position(center) }, size: 120)
+        var shapes: [Set<Int>] = []
+        for (name, shot) in [("压进去的", pressed), ("只叠明暗的", light)] {
+            let bright = shot.pixels(in: under) { r, _, _ in r > base + 6 }, dark = shot.pixels(in: under) { r, _, _ in r < base - 6 }
+            #expect(bright.count > 60 && dark.count > 60, "\(name)：印面上没有明暗（亮 \(bright.count) 暗 \(dark.count)）")
+            #expect(shot.pixels(in: CGRect(x: 0, y: 0, width: 120, height: 120)) { r, g, b in abs(r - g) > 3 || abs(g - b) > 3 }.isEmpty, "\(name)：加了颜色")
+            #expect(shot.pixels(in: far) { r, _, _ in abs(r - base) > 2 }.isEmpty, "\(name)：印外面也变了")
+            shapes.append(bright)
+        }
+        let other = try await Shot(ground().steelSeal(at: center, side: 46).environment(\.sealFace, SealFace.presets[3]), size: 120)
+        #expect(other.pixels(in: under) { r, _, _ in r > base + 6 } != shapes[0], "换了印面钢印没有跟着变")
+    }
+
+    /// 详情页的背面：一摞字每行占一格，字号不同的行、折成两行的段、套着的一摞，横格都正好隔一个线距；齿孔占一格、那一格不画线。
+    @Test func backOfTheCardKeepsEveryLineOnItsRule() async throws {
+        let page = RuledPage()
+        var frame = CGRect.zero
+        let stack = RuledStack(pitch: page.pitch) {
+            Text(verbatim: "2026年12月24日 星期四").font(.footnote).onRules(page)
+            Text(verbatim: "今天的风很舒服走了很远的路才回家").font(.diary(RuledPage.size)).onRules(page)
+            RuledStack(pitch: page.pitch) {
+                PerforationLines(columns: 1, rows: 2).frame(width: 64, height: 4).onRule(page)
+                Text(verbatim: "3 年后").font(.footnote).onRules(page)
+                Text(verbatim: "又来了一次").font(.diary(RuledPage.size)).onRules(page)
+            }
+        }
+        .frame(width: 220)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        let host = try await Host(ZStack { Color.white.ignoresSafeArea(); stack })
+        defer { host.close() }
+        try #require(frame.width == 220)
+        // 日期一格，正文折成两格，齿孔一格，隔了多久一格，后来写的一格。
+        #expect(abs(frame.height - page.pitch * 6) < 0.01, "不是整格：\(frame.height) / \(page.pitch)")
+        // 右边没有字的那一竖条里只有横格：五条，齿孔那一格空着。
+        let strip = CGRect(x: frame.maxX - 8, y: frame.minY - 2, width: 4, height: frame.height + page.pitch)
+        let rows = Set(host.shot().pixels(in: strip) { r, g, b in r + g + b < 750 }.map { $0 / Int(host.window.bounds.width * 3) }).sorted()
+        var lines: [CGFloat] = [], start = rows.first ?? 0, last = rows.first ?? 0
+        for row in rows.dropFirst() + [Int.max] {
+            if row - last > 2 { lines.append(CGFloat(start + last + 1) / 2 / 3); start = row }
+            last = row
+        }
+        try #require(lines.count == 5, "横格不是五条：\(lines)")
+        let gaps = zip(lines, lines.dropFirst()).map { $1 - $0 }
+        for (gap, rows) in zip(gaps, [1, 1, 2, 1] as [CGFloat]) { #expect(abs(gap - page.pitch * rows) < 0.5, "线距不对：\(gaps) / \(page.pitch)") }
+    }
+
     // MARK: 文字和天色
 
     /// 只有数字和点，月日的先后跟界面语言走。

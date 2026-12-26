@@ -145,6 +145,16 @@ struct ReviewCardsTests {
         #expect(spot.minX > 0.5 && spot.maxX <= 1 && spot.minY >= 0 && spot.maxY < 0.5)
     }
 
+    /// 钢印和详情页一样压在邮票上：印心在邮票的下沿，上半压着票，下半压进照片。
+    @Test(arguments: [CGFloat(288), 338, 358, 520]) func steelSealSitsOnTheStampsLowerEdge(width: CGFloat) {
+        let card = MemoryCardLayout(width: width), k = card.scale
+        let stamp = CGRect(x: card.stampCenter.x - 23 * k, y: card.stampCenter.y - 28 * k, width: 46 * k, height: 56 * k)
+        let seal = CGRect(x: card.sealCenter.x - card.sealSide / 2, y: card.sealCenter.y - card.sealSide / 2, width: card.sealSide, height: card.sealSide)
+        #expect(abs(card.sealCenter.y - stamp.maxY) < 0.01 && stamp.minX < card.sealCenter.x && card.sealCenter.x < stamp.maxX, "印心不在邮票的下沿")
+        #expect(abs(card.sealSide - stamp.width) < 0.01 && seal.minY > stamp.minY && seal.maxX <= width)
+        #expect(card.picture.contains(CGPoint(x: card.sealCenter.x, y: seal.maxY - 2)), "下半没有压进照片")
+    }
+
     /// 照片暗戳用白，照片亮用墨；左上角对称的地方没有戳。写一句和写很长的，卡片一样高。
     @Test func postmarkReadsOnAnyPhoto() throws {
         let card = MemoryCardLayout(width: 358), mark = card.mark.insetBy(dx: 6, dy: 6)

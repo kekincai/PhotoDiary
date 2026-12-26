@@ -102,9 +102,9 @@ struct SearchCardsTests {
             #expect(picture.share(corner, where: isMark) > 0.06, "照片角上没有戳")
             #expect(picture.share(mirrored, where: isMark) == 0)
         }
-        // 纸上的一半是浅墨：比字浅。
+        // 纸上的一半是纸上的墨（`Postmark.Ink.onPaper`，字色的 0.72）：比字浅一档，不是朱红也不是灰。
         let onPaper = CGRect(x: mark.x - r, y: mark.y - r + 1, width: r * 2, height: r * 0.7)
-        #expect(try draw(stamp()).share(onPaper) { r, _, _ in r > 90 && r < 180 } > 0.08)
+        #expect(try draw(stamp()).share(onPaper) { r, _, b in r > 60 && r < 180 && b > r } > 0.08)
     }
 
     /// 每个地名歪得不一样，同一个地名每次一样；戳里的日子始终接近水平。
