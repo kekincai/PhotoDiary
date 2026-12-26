@@ -104,7 +104,9 @@ struct SpreadLayout: Equatable {
     /// 够宽时（iPad 全屏、横屏）头条的照片也在左边，余篇两列；分屏变窄就退回一列。
     var wide: Bool { width >= 700 }
     /// 更宽（横着的 iPad）：一个月是一个版面，头条只占左半边，右半边叠后面几篇。
-    var spread: Bool { width >= 1000 && !stacked }
+    var spread: Bool { width >= Self.spreadWidth && !stacked }
+    /// 从多宽起算“横着的 iPad”：列表排版面，日历一行两个月。
+    static let spreadWidth: CGFloat = 1000
 
     /// 一篇在它那个月的版面上排在哪。
     enum Slot: Hashable {

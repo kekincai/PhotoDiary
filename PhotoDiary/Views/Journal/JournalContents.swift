@@ -214,6 +214,8 @@ struct WeekdayHeader: View {
 /// 只列出写过日记的月份（加上本月），写过的日子铺满照片。
 /// 点今天（没写）打开“从照片添加”；点过去的空日子，那天有没写的照片才打开，停在那天。
 struct CalendarContent: View {
+    /// 横着的 iPad 上一行两个月，两版的边和列表的两栏对齐。
+    var columns = 1
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     /// 点空日子打开了几次“从照片添加”，配触感用。
@@ -223,15 +225,28 @@ struct CalendarContent: View {
 
     var body: some View {
         let today = DayStamp.today
-        LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(store.calendarMonths.enumerated()), id: \.element) { index, first in
-                MonthGrid(firstDay: first, today: today) { write(on: $0, today: today) }
-                    .padding(.top, index == 0 ? 20 : 30)
+        Group {
+            if columns > 1 {
+                // 每一版自己带左右边距（`MonthFrame`），两版之间收回来，正好是列表两栏的间距。
+                let between = MonthSpread.gap - SpreadLayout.cardInset * 2
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: between, alignment: .top), count: columns), spacing: 30) {
+                    ForEach(store.calendarMonths, id: \.self) { first in
+                        MonthGrid(firstDay: first, today: today) { write(on: $0, today: today) }
+                    }
+                }
+                .padding(.top, 20)
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(store.calendarMonths.enumerated()), id: \.element) { index, first in
+                        MonthGrid(firstDay: first, today: today) { write(on: $0, today: today) }
+                            .padding(.top, index == 0 ? 20 : 30)
+                    }
+                }
+                // 竖着的 11 寸 iPad 正好铺满，版的边和上面的标题对齐；再宽（分屏的大 iPad）就不跟着长，格子太大反而难看。
+                .frame(maxWidth: 860)
+                .frame(maxWidth: .infinity)
             }
         }
-        // iPad 上日历不铺满整屏，格子太大反而难看。
-        .frame(maxWidth: 760)
-        .frame(maxWidth: .infinity)
         .sensoryFeedback(.selection, trigger: picks)
     }
 
