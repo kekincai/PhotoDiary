@@ -219,3 +219,19 @@ schemes:
       targets:
         - PhotoDiaryTests
         - PhotoDiaryUITests
+  # 调小组件用的方案：Xcode 的“更新到推荐设置”会把它自动建的那份存成共享方案，
+  # 这里照它的样子写一份，重新生成工程不会丢（不写的话每次生成都被删掉）。
+  PhotoDiaryWidgets:
+    build:
+      targets:
+        PhotoDiaryWidgets: all
+        PhotoDiary: all
+    run:
+      executable: PhotoDiaryWidgets
+      askForAppToLaunch: true
+      environmentVariables:
+        _XCWidgetKind: ""
+        _XCWidgetDefaultView: timeline
+        _XCWidgetFamily: systemMedium
+    profile:
+      askForAppToLaunch: true
