@@ -14,8 +14,12 @@ struct ReviewView: View {
 
     /// 横着的 iPad：顶上排成两栏，和日记列表的两栏同一个界限。辅助功能大字号时还是一栏。
     private var spread: Bool { width >= SpreadLayout.spreadWidth && !typeSize.isAccessibilitySize }
-    /// 横着时空白明信片和荷札放大一档：屏幕大了，手机上的大小显得小。
+    /// iPad 那么宽（竖着也算；分屏窄到手机那么宽不算）：一栏还是两栏，纸件都比手机上大一档。
+    private var roomy: Bool { width >= 700 && !typeSize.isAccessibilitySize }
+    /// 空白明信片、荷札、年票放大多少：屏幕大了，手机上的大小显得小。
     private static let growth: CGFloat = 1.25
+    /// 一栏时七联票放大到正好铺满一行，和手机上一样两头顶到页边。
+    private var weekGrowth: CGFloat { roomy ? min(max((width - Metrics.page * 2) / WeekTicketsLayout.widest, 1), 1.6) : 1 }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -23,7 +27,8 @@ struct ReviewView: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(spacing: 12) {
                     PageTitle(title: String(localized: "回顾", bundle: .app, locale: .app))
-                    if spread { ReviewSpread() } else { SceneCard() }
+                    // 一栏的 iPad 上画也铺满一行，和下面各节左右对齐；手机上本来就是。
+                    if spread { ReviewSpread() } else if roomy { SceneCard(fills: true).padding(.horizontal, Metrics.page) } else { SceneCard() }
                 }
                 .id("review-top")
                 // 照片库读完一遍才下结论：第一次读取还没读到时不说没有。
@@ -32,11 +37,11 @@ struct ReviewView: View {
                 }
                 OnThisDaySection()
                 if !spread {
-                    WeekSection()
-                    YearsSection()
+                    WeekSection().environment(\.reviewGrowth, weekGrowth)
+                    YearsSection().environment(\.reviewGrowth, roomy ? Self.growth : 1)
                 }
                 UnwrittenSection()
-                    .environment(\.reviewGrowth, spread ? Self.growth : 1)
+                    .environment(\.reviewGrowth, roomy ? Self.growth : 1)
                 SuggestionsSection()
                 if spread, !store.tagCounts.isEmpty {
                     // 横着的 iPad：挂荷札的杆和挂暖帘的竹竿排在一条线上，一左一右，和顶上的两栏对着。
@@ -45,7 +50,7 @@ struct ReviewView: View {
                         SettingsSlip().frame(maxWidth: .infinity)
                     }
                 } else {
-                    TagsSection()
+                    TagsSection().environment(\.reviewGrowth, roomy ? Self.growth : 1)
                     SettingsSlip()
                 }
             }
@@ -307,12 +312,13 @@ private struct YearsSection: View {
     @Environment(\.colorScheme) private var scheme
     @State private var open: YearInReview?
     @State private var title: CGFloat = 0
+    @Environment(\.reviewGrowth) private var growth
     /// 横着的 iPad 上排在右栏：整节这么高，票跟着长大；滑出栏的票不盖到左边那幅画上。
     var height: CGFloat? = nil
 
     /// 票的宽：平时是 166；给了高度就按高度算，不比平时小，也不大过一倍半。
     private var stamp: CGFloat {
-        guard let height, title > 0 else { return YearStampLayout().width }
+        guard let height, title > 0 else { return (YearStampLayout().width * growth).rounded() }
         let k = (height - title - Metrics.reviewTitleGap) / YearStampLayout().size.height
         return (YearStampLayout().width * min(max(k, 1), 1.5)).rounded(.down)
     }

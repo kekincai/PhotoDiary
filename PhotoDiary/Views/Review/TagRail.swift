@@ -11,6 +11,8 @@ nonisolated struct TagRailLayout: Equatable {
     /// 一屏多宽：放得下时签匀开，放不下就横着滑。
     var room: CGFloat = 0
     var type: CGFloat = 1
+    /// iPad 上杆长：签之间可以多匀开一些，不都挤在左边。
+    var loose = false
 
     static let rod: CGFloat = 4, rodY: CGFloat = 9
     /// 第一枚的左边和节标题对齐。
@@ -32,7 +34,7 @@ nonisolated struct TagRailLayout: Equatable {
     /// 签和签的间隔都一样：正好排满时最后一枚的右边对着“全部”，只有几枚时不硬拉开。
     var gap: CGFloat {
         guard counts.count > 1 else { return 0 }
-        return min(max((room - Self.margin * 2 - tagsWidth) / CGFloat(counts.count - 1), 15 * type), 26 * type)
+        return min(max((room - Self.margin * 2 - tagsWidth) / CGFloat(counts.count - 1), 15 * type), (loose ? 48 : 26) * type)
     }
     var size: CGSize {
         let width = Self.margin * 2 + tagsWidth + gap * CGFloat(max(counts.count - 1, 0))
@@ -191,7 +193,7 @@ struct HangingTags: View {
     private static func shade(dark: Bool) -> Color { dark ? Color(red: 0.38, green: 0.34, blue: 0.27) : Color(red: 0.55, green: 0.48, blue: 0.36) }
 
     var body: some View {
-        let layout = TagRailLayout(counts: tags.map(\.count), room: room, type: CardType.scale(type) * growth), dark = scheme == .dark
+        let layout = TagRailLayout(counts: tags.map(\.count), room: room, type: CardType.scale(type) * growth, loose: growth > 1), dark = scheme == .dark
         HStack(alignment: .top, spacing: layout.gap) {
             ForEach(tags, id: \.name) { tag in
                 NavigationLink(value: Route.tag(tag.name)) { HangingTag(tag: tag, layout: layout, swings: swings) }
