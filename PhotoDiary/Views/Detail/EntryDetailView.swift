@@ -43,6 +43,8 @@ struct EntryDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     /// 两面并排着（DetailSpread）：底栏的渐隐只盖正文那一栏。
     @State private var sideBySide = false
+    /// 已经在退回上一页了（删了照片，或者这一篇没了）：只退一次。
+    @State private var leaving = false
 
     var body: some View {
         Group {
@@ -55,6 +57,9 @@ struct EntryDetailView: View {
             }
         }
         .zoomDestination(id, in: namespace)
+        // 看着的时候这一篇没了（在编辑器里清空了正文，或者照片在别处删了）：退回上一页，不停在那枚空票上。
+        // 空票只留给打开时就已经不在的（旧的链接）。
+        .onChange(of: store.entry(id) == nil) { _, gone in if gone, !leaving { leaving = true; dismiss() } }
         // 编辑器的纸纹、保存后墨水洇出的着色器先编好。
         .task {
             await ShaderWarmup.paper()
@@ -72,7 +77,7 @@ struct EntryDetailView: View {
                         GlyphIcon("更多选项", "more")
                     }
                     // 确认挂在“更多”上：从按钮长出来，不在屏幕中间凭空弹出。
-                    .modifier(PhotoDeletion(id: id, kind: entry.mediaKind, ask: askDelete, onDeleted: { dismiss() }, onFailure: { errorMessage = $0 }))
+                    .modifier(PhotoDeletion(id: id, kind: entry.mediaKind, ask: askDelete, onDeleted: { leaving = true; dismiss() }, onFailure: { errorMessage = $0 }))
                 }
             }
         }
