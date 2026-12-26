@@ -103,6 +103,20 @@ for name in $(grep -rhoE '"-[A-Za-z]+"' PhotoDiaryUITests | tr -d '"' | sort -u)
     fi
 done
 
+# —— 邮戳的墨 ——
+# 邮戳只有墨，墨只取 Postmark.Ink（照片上、邮票上、纸上）：App 里画一枚邮戳，紧跟着上色的那一行不能是别的颜色。
+# 用别的层盖出两种墨的（.mask、.hidden 加 overlay），颜色在那几层上，同样走 Postmark.Ink。手表是黑底白字，不在这里查。
+hits=$(grep -rnE -A2 --include='*.swift' '(^|[^A-Za-z.])Postmark\(' $app \
+    | grep -E '\.(foregroundStyle|foregroundColor|tint)\(' | grep -v 'Postmark\.Ink' | grep -v 'lint:allow' || true)
+if [[ -n $hits ]]; then
+    print -r -- "✘ 邮戳的墨只取 Postmark.Ink"
+    print -r -- "$hits" | cut -c1-200 | sed 's/^/    /'
+    failed=1
+fi
+# 墨的定值（透明度 0.68 / 0.72 的藏青、月白）只写在 Postmark.Ink 里。只查 App：手表和小组件的票另有一套底色。
+check "邮戳的墨只取 Postmark.Ink，不另写一份定值" 'navy\.opacity\(0\.(68|72)\)|red: 0\.86, green: 0\.91, blue: 0\.95' $app Shared \
+    -- '^Shared/Design/Postage\.swift:'
+
 # —— 工程设置 ——
 # 开发语言必须是 zh-Hans：源语言的文字编译后不单独成表，改成 en 的话中文界面里 SwiftUI 的文字会变成英文。
 if grep -hE 'DEVELOPMENT_LANGUAGE' project.yml PhotoDiary.xcodeproj/project.pbxproj | grep -qv 'zh-Hans' \
