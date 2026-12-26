@@ -208,12 +208,15 @@ struct MonthColumns {
 
 /// 星期行：日记的日历里每个月自己带一行，没有底色和线。
 struct WeekdayHeader: View {
+    /// 格子大（竖着的 iPad）：字大一档。
+    var roomy = false
+
     var body: some View {
         let names = DiaryDates.weekdaySymbols
         HStack(spacing: MonthColumns.sheet.spacing) {
             ForEach(Array(names.enumerated()), id: \.offset) { i, name in
                 Text(name)
-                    .font(.caption.weight(.medium))
+                    .font((roomy ? Font.subheadline : .caption).weight(.medium))
                     .foregroundStyle(DiaryDates.isWeekend(column: i) ? Color(.tertiaryLabel) : Color.meta)
                     .frame(maxWidth: .infinity)
             }
@@ -241,6 +244,8 @@ nonisolated enum CalendarRun {
 struct CalendarContent: View {
     /// 横着的 iPad 上一行两个月，两版的边和列表的两栏对齐。
     var columns = 1
+    /// 竖着的 iPad：一行一个月，格子有手机上两个多那么大，日期的字跟着大一档。
+    var roomy = false
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
     /// 点空日子打开了几次“从照片添加”，配触感用。
@@ -263,7 +268,7 @@ struct CalendarContent: View {
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(months.enumerated()), id: \.element) { index, first in
-                        MonthGrid(firstDay: first, today: today) { write(on: $0, today: today) }
+                        MonthGrid(firstDay: first, today: today, roomy: roomy) { write(on: $0, today: today) }
                             .padding(.top, index == 0 ? 20 : 30)
                     }
                 }
@@ -298,6 +303,8 @@ struct CalendarContent: View {
 /// 是一整版邮票：纸上打着齿孔，写过的日子各是一枚票。
 struct MonthFrame<Cell: View>: View {
     let firstDay: Date
+    /// 格子大（竖着的 iPad）：星期那一行的字大一档。
+    var roomy = false
     @ViewBuilder let cell: (DayStamp) -> Cell
     @Environment(DiaryStore.self) private var store
 
@@ -312,7 +319,7 @@ struct MonthFrame<Cell: View>: View {
             // 月份标题跟刊头“日记”和它下面的细线同一条左右边（文字边距，不是卡片边距）。
             MonthHeading(date: firstDay, count: total == 0 ? nil : total)
                 .padding(.horizontal, Metrics.text)
-            WeekdayHeader()
+            WeekdayHeader(roomy: roomy)
                 .padding(.bottom, -6)
             LazyVGrid(columns: MonthColumns.sheet.grid, spacing: MonthColumns.sheet.spacing) {
                 ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
@@ -342,6 +349,8 @@ struct MonthFrame<Cell: View>: View {
 private struct MonthGrid: View {
     let firstDay: Date
     let today: DayStamp
+    /// 格子大（竖着的 iPad）：日期的字大一档。
+    var roomy = false
     /// 点了还没写过的日子。
     let write: (DayStamp) -> Void
     @Environment(DiaryStore.self) private var store
@@ -349,7 +358,7 @@ private struct MonthGrid: View {
     @Environment(\.zoomNamespace) private var namespace
 
     var body: some View {
-        MonthFrame(firstDay: firstDay) { day in
+        MonthFrame(firstDay: firstDay, roomy: roomy) { day in
             cell(day: day, entries: store.entries(on: day))
         }
     }
@@ -382,11 +391,11 @@ private struct MonthGrid: View {
                     .overlay { if entries.count > 1 { RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(Color.paperCard, lineWidth: 1).allowsHitTesting(false) } }
                     .overlay(alignment: .topLeading) {
                         Text("\(day.day)")
-                            .font(.caption.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
+                            .font((roomy ? Font.subheadline : .caption).weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.55), radius: 4)
-                            .padding(.leading, 4)
-                            .padding(.top, 4)
+                            .padding(.leading, roomy ? 7 : 4)
+                            .padding(.top, roomy ? 6 : 4)
                     }
                     // 一天不止一篇：票叠成一小摞，后面歪着露出另外一两张的角。不写篇数——格子里只有日期一个数。
                     .background {
@@ -419,9 +428,9 @@ private struct MonthGrid: View {
                     .aspectRatio(1, contentMode: .fit)
                     .overlay {
                         Text("\(day.day)")
-                            .font(.body.weight(.semibold).monospacedDigit()).fontDesign(.rounded)
+                            .font((roomy ? Font.title2 : .body).weight(.semibold).monospacedDigit()).fontDesign(.rounded)
                             .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
+                            .frame(width: roomy ? 46 : 34, height: roomy ? 46 : 34)
                             .background(brand, in: .circle)
                     }
             }
@@ -433,7 +442,7 @@ private struct MonthGrid: View {
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
                     Text("\(day.day)")
-                        .font(.body.monospacedDigit()).fontDesign(.rounded)
+                        .font((roomy ? Font.title2 : .body).monospacedDigit()).fontDesign(.rounded)
                         .foregroundStyle(day > today ? Color(.tertiaryLabel) : Color.inkSecondary)
                         .fixedSize()
                 }

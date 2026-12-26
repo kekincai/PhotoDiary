@@ -107,7 +107,7 @@ struct JournalView: View {
                     TitleBlock(subtitle: subtitle, wrote: store.writtenThisMonth > 0)
                         .id(Self.topID)
                     // 星期写在每个月自己的版上，不吸顶：吸着的话顶上又是一条。
-                    CalendarContent(columns: viewport.width >= SpreadLayout.spreadWidth ? 2 : 1)
+                    CalendarContent(columns: viewport.width >= SpreadLayout.spreadWidth ? 2 : 1, roomy: viewport.width >= 700)
                 } else {
                     // 列表没有刊头：回顶锚点是一条看不见的线，第一行就是月份。
                     Color.clear.frame(height: 0).id(Self.topID)
