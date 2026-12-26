@@ -37,8 +37,10 @@ nonisolated struct MapTicketLayout: Equatable {
     static let side: CGFloat = 2
 
     let type: CGFloat
-    /// 宽屏上是定宽的一张，靠左；手机上横贯一屏。
+    /// 宽屏上是定宽的一张；手机上横贯一屏。
     let wide: Bool
+    /// 横着的 iPad：票在左下一角，标签栏在它右边。竖着的 iPad 上票居中，立在标签栏上面，和手机一样。
+    let corner: Bool
     let width: CGFloat
     var height: CGFloat { 74 * type }
     /// 右端的票根，和定期券的一样宽；上沿的色带是它那条的一小截。
@@ -49,6 +51,7 @@ nonisolated struct MapTicketLayout: Equatable {
     init(type: CGFloat = 1, room: CGFloat) {
         self.type = min(max(type, 1), Self.largest)
         wide = room >= 700
+        corner = room >= SpreadLayout.spreadWidth
         width = wide ? 300 * self.type : max(room - Self.margin * 2, 120)
     }
 }

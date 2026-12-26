@@ -194,7 +194,7 @@ struct SpreadLayout: Equatable {
     /// 更宽（横着的 iPad）：一个月是一个版面，头条只占左半边，右半边叠后面几篇。
     var spread: Bool { width >= Self.spreadWidth && !stacked }
     /// 从多宽起算“横着的 iPad”：列表排版面，日历一行两个月。
-    static let spreadWidth: CGFloat = 1000
+    nonisolated static let spreadWidth: CGFloat = 1000
 
     /// 一篇在它那个月的版面上排在哪。
     enum Slot: Hashable {

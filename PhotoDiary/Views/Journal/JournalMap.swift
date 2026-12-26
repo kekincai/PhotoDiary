@@ -49,7 +49,7 @@ struct JournalMap<More: View>: View {
                     }
                     .ignoresSafeArea()
             }
-            .overlay(alignment: ticket.wide ? .bottomLeading : .bottom) {
+            .overlay(alignment: ticket.corner ? .bottomLeading : .bottom) {
                 ZStack {
                     if let chosen {
                         Button { open(chosen) } label: { MapTicket(place: chosen, layout: ticket) }
@@ -127,9 +127,9 @@ struct JournalMap<More: View>: View {
     private func stripBottom(collapsed: Bool) -> CGFloat { collapsed ? 68 : 84 }
 
     /// 上下的纸件让开以后，放票的那一块。上面多让一枚票的高：票立在它的位置上方。
-    /// 手机上底下那张票横贯一屏，先给它留出地方，选中的一处才不会被它盖住；宽屏上它只占左下一角，不用让。
+    /// 手机和竖着的 iPad 上底下那张票在正中，先给它留出地方，选中的一处才不会被它盖住；横着的 iPad 上它只占左下一角，不用让。
     private var room: CGRect {
-        let top = insets.top + 52 + MapPin.height, bottom = insets.bottom + stripBottom(collapsed: true) + (ticket.wide ? 24 : ticket.height + 40)
+        let top = insets.top + 52 + MapPin.height, bottom = insets.bottom + stripBottom(collapsed: true) + (ticket.corner ? 24 : ticket.height + 40)
         return CGRect(x: 0, y: top, width: size.width, height: max(120, size.height - top - bottom))
     }
 
