@@ -4,6 +4,7 @@ import SwiftUI
 /// 其余各篇照片在左。纸件的画法在 JournalPostcards。
 ///
 /// 横着的 iPad 上一个月是一个版面：头条占左半边，右半边竖着叠后面几篇，加起来和头条一样高；再往后的两栏排，一行一样高。
+/// 竖着的 iPad 上头条横贯一整行；只有一篇的月份是半张宽的一张（和 iPhone 的头条一样，照片在上），连着两个这样的月并排（`LoneMonth`）。
 ///
 /// 月份按照片拍摄的月份算（entry.day）：今天给三年前的照片追加，照片还在三年前那个月。
 struct MonthSpread: View {
@@ -28,16 +29,62 @@ struct MonthSpread: View {
     }
 }
 
+/// 并排的两个月里的一个：版铭在上，那一篇在下，占半边。
+struct LoneMonth: View {
+    let month: DiaryStore.MonthGroup
+    let layout: SpreadLayout
+    /// 并排的两张一样高。
+    var least: CGFloat = 0
+    var onAppear: (DiaryEntry) -> Void = { _ in }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            MonthPlate(date: month.start, count: month.entries.count)
+                .padding(.horizontal, Metrics.text - SpreadLayout.cardInset)
+                .padding(.bottom, 16)
+            if let entry = month.entries.first {
+                PostcardLink(entry: entry, layout: layout, slot: .lead(alone: true), least: least).onAppear { onAppear(entry) }
+            }
+        }
+        .frame(width: layout.rowWidth, alignment: .leading)
+    }
+}
+
+/// 连着两个只有一篇的月并排，两张卡一样高。
+struct LoneMonthPair: View {
+    let months: [DiaryStore.MonthGroup]
+    let layout: SpreadLayout
+    var onAppear: (DiaryEntry) -> Void = { _ in }
+    @ScaledMetric(relativeTo: .footnote) private var type: CGFloat = 1
+
+    var body: some View {
+        let least = layout.pairHeight(months.compactMap(\.entries.first), type: type)
+        HStack(alignment: .top, spacing: MonthSpread.gap) {
+            ForEach(months) { LoneMonth(month: $0, layout: layout, least: least, onAppear: onAppear) }
+        }
+        .padding(.horizontal, SpreadLayout.cardInset)
+    }
+}
+
 /// 一组日记排成一个版面：头一篇是头条，横着的 iPad 上右边叠后面几篇，再往后的排成行。
 struct SpreadCards: View {
     let entries: [DiaryEntry]
     let layout: SpreadLayout
     var onAppear: (DiaryEntry) -> Void = { _ in }
+    @ScaledMetric(relativeTo: .footnote) private var type: CGFloat = 1
 
     var body: some View {
-        let beside = layout.sideCount(of: entries.count)
+        let beside = layout.sideCount(of: entries.count), pair = layout.pairs(entries.count)
         VStack(alignment: .leading, spacing: MonthSpread.gap) {
-            if let lead = entries.first {
+            if pair {
+                // 竖着的 iPad 上两篇的月份：并排的两张，一样高。
+                let least = layout.pairHeight(entries, type: type)
+                HStack(alignment: .top, spacing: MonthSpread.gap) {
+                    ForEach(entries) { entry in
+                        PostcardLink(entry: entry, layout: layout, slot: .lead(alone: true), least: least).onAppear { onAppear(entry) }
+                    }
+                }
+            } else if let lead = entries.first {
                 if beside > 0 {
                     HStack(alignment: .top, spacing: MonthSpread.gap) {
                         card(lead, .lead(alone: false))
@@ -46,10 +93,10 @@ struct SpreadCards: View {
                         }
                     }
                 } else {
-                    card(lead, .lead(alone: true))
+                    card(lead, .lead(alone: entries.count == 1))
                 }
             }
-            if entries.count > beside + 1 {
+            if !pair, entries.count > beside + 1 {
                 LazyVGrid(columns: layout.rowColumns, alignment: .leading, spacing: MonthSpread.gap) {
                     ForEach(entries.dropFirst(beside + 1)) { card($0, .row) }
                 }
@@ -88,7 +135,7 @@ struct PostcardList: View {
                         VStack(alignment: .leading, spacing: 0) {
                             if row.count == 2 {
                                 HStack(alignment: .top, spacing: MonthSpread.gap) {
-                                    ForEach(row, id: \.self) { lone(months[$0], layout) }
+                                    ForEach(row, id: \.self) { LoneMonth(month: months[$0], layout: layout) { store.needsPostalCode($0) } }
                                 }
                                 .padding(.horizontal, SpreadLayout.cardInset)
                             } else if let month = row.first.map({ months[$0] }) {
@@ -118,17 +165,6 @@ struct PostcardList: View {
 
     private func plate(_ month: DiaryStore.MonthGroup) -> some View {
         MonthPlate(date: month.start, count: month.entries.count).padding(.bottom, 16)
-    }
-
-    /// 并排的两个月里的一个：版铭在上，那一篇在下，占半边。
-    private func lone(_ month: DiaryStore.MonthGroup, _ layout: SpreadLayout) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            plate(month).padding(.horizontal, Metrics.text - SpreadLayout.cardInset)
-            if let entry = month.entries.first {
-                PostcardLink(entry: entry, layout: layout, slot: .lead(alone: true)).onAppear { store.needsPostalCode(entry) }
-            }
-        }
-        .frame(width: layout.rowWidth, alignment: .leading)
     }
 
     @ViewBuilder private func stack(_ entries: [DiaryEntry], _ layout: SpreadLayout) -> some View {
@@ -171,6 +207,18 @@ struct SpreadLayout: Equatable {
 
     /// 版面右半边叠几行：屏幕矮的两行。
     private var sideRows: Int { viewportHeight >= 720 ? 3 : 2 }
+    /// 只有一篇的月份占半边、连着两个并排：竖着的 iPad。横着的日记列表还是一个月一行。
+    var pairsLoneMonths: Bool { wide && !spread && !stacked }
+    /// 竖着的 iPad 上只有一篇的月份，照片最高多高：和半张卡差不多宽，并排的一横一竖高矮差得不多。
+    private var lonePhotoHeight: CGFloat { min(leadMaxHeight, (rowWidth * 0.92).rounded()) }
+
+    /// 竖着的 iPad 上两篇的月份不分头条和余篇：并排的两张半宽的卡。
+    func pairs(_ count: Int) -> Bool { pairsLoneMonths && count == 2 }
+    /// 并排的两张半宽的卡多高：高的那张说了算。
+    func pairHeight(_ entries: [DiaryEntry], type: CGFloat) -> CGFloat {
+        entries.map { card(for: $0, slot: .lead(alone: true), type: type).size.height }.max() ?? 0
+    }
+
     /// 一个月 `count` 篇，头条右边叠几篇。不是版面就一篇也不叠。
     func sideCount(of count: Int) -> Int { spread ? max(0, min(sideRows, count - 1)) : 0 }
 
@@ -190,7 +238,7 @@ struct SpreadLayout: Equatable {
     }
 
     func slot(at index: Int, of count: Int) -> Slot {
-        if index == 0 { return .lead(alone: count == 1) }
+        if index == 0 || pairs(count) { return .lead(alone: count == 1 || pairs(count)) }
         let beside = sideCount(of: count)
         return index <= beside ? .side(of: beside) : .row
     }
@@ -250,7 +298,8 @@ struct SpreadLayout: Equatable {
         card(for: entry, slot: isLead ? .lead(alone: false) : .row, type: type)
     }
 
-    func card(for entry: DiaryEntry, slot: Slot, type: CGFloat) -> ReplyCardLayout {
+    /// `least`：并排的两张半宽的卡要一样高，至少这么高。
+    func card(for entry: DiaryEntry, slot: Slot, type: CGFloat, least: CGFloat = 0) -> ReplyCardLayout {
         let isLead = slot != .row
         if stacked { return .tall(entry: entry, width: isLead ? cardWidth : rowWidth, maxPhotoHeight: leadMaxHeight, type: type, stacked: true, limit: 5) }
         switch slot {
@@ -270,6 +319,8 @@ struct SpreadLayout: Equatable {
                 return .tall(entry: entry, width: rowWidth, maxPhotoHeight: leadMaxHeight, type: type, stacked: false, limit: 5)
             }
             if wide {
+                // 竖着的 iPad 上只有一篇的月份：半张宽，和 iPhone 的头条一样照片在上。横贯一整行的话右边十行空格。
+                if alone { return .tall(entry: entry, width: rowWidth, maxPhotoHeight: lonePhotoHeight, type: type, limit: 5, least: least) }
                 // 竖着的 iPad：头条横贯一整行，照片在左；横格画到底，右边不留一大片白。
                 let photo = photoSize(for: entry, slot: slot)
                 return .wide(entry: entry, width: cardWidth, photo: photo, k: 1.28, type: type, limit: 5, height: photo.height + ReplyCardLayout.margin * 2, text: 15)
@@ -297,7 +348,10 @@ struct SpreadLayout: Equatable {
                 if !alone { return big(full) }
                 if PhotoShape(entry) == .portrait { return big(sideHeight(of: 2, type: 1) + rowHeight(type: 1) / 2) }
                 return CGSize(width: inner, height: min(inner / PhotoShape.ratio(entry), leadMaxHeight).rounded())
-            case .lead: break
+            case .lead(let alone):
+                guard alone else { break }
+                let width = min(inner, lonePhotoHeight * PhotoShape.ratio(entry))
+                return CGSize(width: width.rounded(), height: min(width / PhotoShape.ratio(entry), lonePhotoHeight).rounded())
             }
         }
         guard slot != .row || stacked else { return PhotoShape.rowSize(entry) }
@@ -313,6 +367,8 @@ struct PostcardLink: View {
     let entry: DiaryEntry
     let layout: SpreadLayout
     var slot = SpreadLayout.Slot.row
+    /// 并排的两张半宽的卡一样高。
+    var least: CGFloat = 0
     @Environment(\.zoomNamespace) private var namespace
     @ScaledMetric(relativeTo: .footnote) private var type: CGFloat = 1
 
@@ -329,7 +385,7 @@ struct PostcardLink: View {
 
 extension PostcardLink {
     fileprivate func card(_ namespace: Namespace.ID?) -> some View {
-        ReplyCard(entry: entry, layout: layout.card(for: entry, slot: slot, type: type), namespace: namespace) {
+        ReplyCard(entry: entry, layout: layout.card(for: entry, slot: slot, type: type, least: least), namespace: namespace) {
             AssetImage(id: entry.id, allowNetwork: slot != .row, pointSize: layout.photoSize(for: entry, slot: slot))
         }
     }

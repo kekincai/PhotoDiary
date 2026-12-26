@@ -34,11 +34,24 @@ struct ListContent: View {
                 emptyState
             }
             if width > 0 {
-                ForEach(Array(store.months.enumerated()), id: \.element.id) { index, month in
-                    MonthSpread(month: month, layout: layout, isFirst: index == 0, onAppear: appeared)
+                ForEach(Array(rows.enumerated()), id: \.element.first?.id) { index, row in
+                    if row.count == 2 {
+                        // 竖着的 iPad：连着两个只有一篇的月并排。
+                        LoneMonthPair(months: row, layout: layout, onAppear: appeared)
+                            .padding(.top, index == 0 ? MonthSpread.firstTop : 36)
+                    } else if let month = row.first {
+                        MonthSpread(month: month, layout: layout, isFirst: index == 0, onAppear: appeared)
+                    }
                 }
             }
         }
+    }
+
+    /// 一行放哪几个月。
+    private var rows: [[DiaryStore.MonthGroup]] {
+        let months = store.months
+        guard layout.pairsLoneMonths else { return months.map { [$0] } }
+        return SpreadLayout.monthRows(counts: months.map(\.entries.count)).map { $0.map { months[$0] } }
     }
 
     /// 一篇出现时，让后面几篇的照片先解好。尺寸要和 AssetImage 请求的一模一样，否则命中不了缓存。

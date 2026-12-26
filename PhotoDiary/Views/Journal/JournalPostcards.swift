@@ -71,9 +71,24 @@ struct ReplyCardLayout {
         return tall(entry: entry, width: width, maxPhotoHeight: photo, type: type, stacked: false, limit: limit, crop: true, exact: true)
     }
 
+    /// 照片在上，通信栏在下，至少 `least` 高——并排的两张要一样高：矮的那张横格多画几行，不够一行的零头让给照片。
+    static func tall(entry: DiaryEntry, width: CGFloat, maxPhotoHeight: CGFloat, type: CGFloat, limit: Int, least: CGFloat) -> ReplyCardLayout {
+        func make(_ more: Int, photo: CGFloat? = nil) -> ReplyCardLayout {
+            tall(entry: entry, width: width, maxPhotoHeight: photo ?? maxPhotoHeight, type: type, stacked: false, limit: limit, exact: photo != nil, more: more)
+        }
+        var card = make(0), more = 0
+        while more < 12 {
+            let next = make(more + 1)
+            guard next.size.height <= least + 0.5 else { break }
+            (card, more) = (next, more + 1)
+        }
+        let slack = least - card.size.height
+        return slack > 0.5 ? make(more, photo: card.photo.height + slack) : card
+    }
+
     /// 照片在上，通信栏在下。竖的照片右边空出一条，邮票贴在那里；`stacked` 是辅助功能大字号：地名自己占一行。
-    /// `crop`：照片不论横竖都占满卡宽；`exact`：照片就是 `maxPhotoHeight` 这么高。
-    static func tall(entry: DiaryEntry, width: CGFloat, maxPhotoHeight: CGFloat, type: CGFloat, stacked: Bool, limit: Int = 3, crop: Bool = false, exact: Bool = false) -> ReplyCardLayout {
+    /// `crop`：照片不论横竖都占满卡宽；`exact`：照片就是 `maxPhotoHeight` 这么高；`more`：横格多画几行。
+    static func tall(entry: DiaryEntry, width: CGFloat, maxPhotoHeight: CGFloat, type: CGFloat, stacked: Bool, limit: Int = 3, crop: Bool = false, exact: Bool = false, more: Int = 0) -> ReplyCardLayout {
         let m = leadMargin, k: CGFloat = stacked ? 1.5 : 1.28, inner = width - m * 2
         let ratio = PhotoShape.ratio(entry), beside = PhotoShape(entry) == .portrait && !stacked && !crop
         let stampSize = CGSize(width: 36 * k, height: 43 * k)
@@ -100,7 +115,7 @@ struct ReplyCardLayout {
         // 戳还在旁边的那几行短一点，绕开它。
         func fits(_ i: Int) -> CGFloat { beside || top + pitch * CGFloat(i) + 4 > mark.y + radius ? room : mark.x - radius - 8 - (m + 2) }
         let lines = CardWriting.lines(entry, limit: limit, font: font, width: fits)
-        let ruled = lines.count + 1, end = top + pitch * CGFloat(ruled) + m + 1
+        let ruled = lines.count + 1 + more, end = top + pitch * CGFloat(ruled) + m + 1
         let size = CGSize(width: width, height: beside ? end : max(end, mark.y + radius + m))
         let x = beside ? m : m + (inner - photo.width) / 2
         return ReplyCardLayout(size: size, photo: CGRect(origin: CGPoint(x: x, y: m), size: photo), divider: (CGPoint(x: m, y: line), CGPoint(x: width - m, y: line)), k: k,
