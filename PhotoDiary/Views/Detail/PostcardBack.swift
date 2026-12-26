@@ -11,7 +11,8 @@ struct RuledStack: Layout {
     let pitch: CGFloat
 
     /// 基线在一格里离格顶多远。只决定整摞字离上边多远；线跟着基线走（`onRules`）。
-    private var base: CGFloat { (pitch * 0.76).rounded() }
+    private var base: CGFloat { Self.base(pitch) }
+    static func base(_ pitch: CGFloat) -> CGFloat { (pitch * 0.76).rounded() }
 
     private func width(_ proposal: ProposedViewSize) -> ProposedViewSize { ProposedViewSize(width: proposal.width, height: nil) }
 
@@ -104,6 +105,31 @@ extension View {
 
     /// 占一格、放在横格那条线的位置上的记号（不画线）。放在 `RuledStack` 里。
     func onRule(_ page: RuledPage) -> some View { modifier(OnRuleMark(page: page)) }
+}
+
+/// 把剩下的高度补满横格：接着上面那一摞的格子往下画，放不下一整格就不画。
+/// 详情页两面并排时用：背面和正面一样高，字写不满的地方也是横格纸。紧跟在 `RuledStack` 下面，中间不留缝。
+struct RuledFill: View {
+    let page: RuledPage
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let ink = Color.ink.opacity(RuledPage.ruleOpacity(dark: scheme == .dark, high: contrast == .increased))
+        Canvas { context, size in
+            let first = RuledStack.base(page.pitch) + page.rule - page.baseline
+            var path = Path(), row = 0
+            while CGFloat(row + 1) * page.pitch <= size.height {
+                let y = (first + CGFloat(row) * page.pitch).rounded() + 0.25
+                path.move(to: CGPoint(x: 0, y: y))
+                path.addLine(to: CGPoint(x: size.width, y: y))
+                row += 1
+            }
+            context.stroke(path, with: .color(ink), lineWidth: 0.5)
+        }
+        .frame(maxWidth: .infinity, idealHeight: 0, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
 }
 
 /// 一行空着的横格：正文后面多留一行，还能接着写。

@@ -41,6 +41,8 @@ struct EntryDetailView: View {
     /// 盖下去落定的次数：每次配一下中等触感。
     @State private var sealLanded = 0
     @Environment(\.colorScheme) private var colorScheme
+    /// 两面并排着（DetailSpread）：底栏的渐隐只盖正文那一栏。
+    @State private var sideBySide = false
 
     var body: some View {
         Group {
@@ -80,36 +82,45 @@ struct EntryDetailView: View {
 
     /// 照片的大小只看它自己的比例和窗口（PostcardLayout），正文短时下面留白。
     /// 明信片从导航栏下面开始，按钮不压在照片上。
+    /// iPad 上竖幅的照片：明信片的两面并排（DetailSpread），正面钉在左边，背面在右边自己滚。
     private func content(_ entry: DiaryEntry) -> some View {
         GeometryReader { viewport in
             let ratio = entry.pixelWidth > 0 && entry.pixelHeight > 0 ? entry.aspectRatio : 4 / 3
-            let layout = PostcardLayout(viewport: viewport.size, ratio: ratio)
+            let spread = DetailSpread(viewport: viewport.size, ratio: ratio)
+            let layout = spread?.layout ?? PostcardLayout(viewport: viewport.size, ratio: ratio)
             ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        Postcard(entry: entry, layout: layout,
-                                 carved: SealPlaces.todaySegment(in: entry.displaySegments, today: .today) == nil,
-                                 rise: sunWaiting || router.stampOnArrival == id ? 0 : 1, stamped: !videoStarted, flatPhoto: entry.mediaKind == .photo) {
-                            MediaHeader(entry: entry, size: layout.photo, started: $videoStarted)
-                                .onTapGesture { if entry.mediaKind != .video { showViewer = true } }
-                                // 点照片看大图：VoiceOver 读成按钮，双击就打开。
-                                .modifier(ViewerAction(enabled: entry.mediaKind != .video) { showViewer = true })
-                                .matchedTransitionSource(id: "viewer", in: viewerNamespace)
+                Group {
+                    if let spread {
+                        HStack(alignment: .top, spacing: DetailSpread.gap - DetailSpread.shade) {
+                            postcard(entry, layout: layout)
+                                .padding(.top, spread.top)
+                            watching(ScrollView {
+                                article(entry, spread: spread)
+                                    .padding(.top, spread.top)
+                                    .padding(.bottom, 28)
+                                    .coordinateSpace(.named(LandingGeometry.space))
+                            })
+                            .frame(width: spread.article + DetailSpread.shade * 2)
+                            // 底下的渐隐只盖正文这一栏，不盖钉着的照片。
+                            .overlay(alignment: .bottom) { BottomFade(height: 130).ignoresSafeArea(edges: .bottom) }
                         }
-                        .modifier(PostcardPull())
-                        .padding(.top, Self.cardTop)
-                        article(entry)
-                            .padding(.top, MonthSpread.gap + 4)
-                            .padding(.bottom, 28)
+                        .padding(.leading, DetailSpread.shade)
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        watching(ScrollView {
+                            VStack(spacing: 0) {
+                                postcard(entry, layout: layout)
+                                    .modifier(PostcardPull())
+                                    .padding(.top, Self.cardTop)
+                                article(entry)
+                                    .padding(.top, MonthSpread.gap + 4)
+                                    .padding(.bottom, 28)
+                            }
+                            .coordinateSpace(.named(LandingGeometry.space))
+                        })
                     }
-                    .coordinateSpace(.named(LandingGeometry.space))
                 }
-                .onScrollGeometryChange(for: LandingGeometry.Viewport.self) { geo in
-                    LandingGeometry.Viewport(top: geo.contentOffset.y + geo.contentInsets.top,
-                                             bottom: geo.contentOffset.y + geo.containerSize.height - geo.contentInsets.bottom)
-                } action: { _, viewport in
-                    landing.viewport = viewport
-                }
+                .onChange(of: spread != nil, initial: true) { _, side in sideBySide = side }
                 .onChange(of: router.appendLanding, initial: true) { _, signal in
                     guard let signal, signal.assetID == id else { return }
                     router.appendLanding = nil
@@ -128,10 +139,32 @@ struct EntryDetailView: View {
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: sealLanded)
         .background(Color.canvas)
-        .safeAreaInset(edge: .bottom) { bottomBar(entry) }
+        .safeAreaInset(edge: .bottom) { bottomBar(entry, fade: !sideBySide) }
         .fullScreenCover(isPresented: $showViewer) {
             PhotoViewer(id: entry.id)
                 .navigationTransition(.zoom(sourceID: "viewer", in: viewerNamespace))
+        }
+    }
+
+    private func postcard(_ entry: DiaryEntry, layout: PostcardLayout) -> some View {
+        Postcard(entry: entry, layout: layout,
+                 carved: SealPlaces.todaySegment(in: entry.displaySegments, today: .today) == nil,
+                 rise: sunWaiting || router.stampOnArrival == id ? 0 : 1, stamped: !videoStarted, flatPhoto: entry.mediaKind == .photo) {
+            MediaHeader(entry: entry, size: layout.photo, started: $videoStarted)
+                .onTapGesture { if entry.mediaKind != .video { showViewer = true } }
+                // 点照片看大图：VoiceOver 读成按钮，双击就打开。
+                .modifier(ViewerAction(enabled: entry.mediaKind != .video) { showViewer = true })
+                .matchedTransitionSource(id: "viewer", in: viewerNamespace)
+        }
+    }
+
+    /// 记着正文滚到了哪儿：追加感想保存回来时用（land）。
+    private func watching(_ scroll: some View) -> some View {
+        scroll.onScrollGeometryChange(for: LandingGeometry.Viewport.self) { geo in
+            LandingGeometry.Viewport(top: geo.contentOffset.y + geo.contentInsets.top,
+                                     bottom: geo.contentOffset.y + geo.containerSize.height - geo.contentInsets.bottom)
+        } action: { _, viewport in
+            landing.viewport = viewport
         }
     }
 
@@ -183,11 +216,11 @@ struct EntryDetailView: View {
     /// 正文最宽多少；宽屏上居中。
     private static let articleWidth: CGFloat = 720
     /// 明信片离导航栏多远。
-    private static let cardTop: CGFloat = 8
+    static let cardTop: CGFloat = 8
 
     private static func segmentID(_ index: Int) -> String { "segment-\(index)" }
 
-    private func article(_ entry: DiaryEntry) -> some View {
+    private func article(_ entry: DiaryEntry, spread: DetailSpread? = nil) -> some View {
         let segments = entry.displaySegments
         let sealed = SealPlaces.todaySegment(in: segments, today: .today)
         // 和编辑器同一张横格纸：一格多高跟着正文的字号走。
@@ -234,6 +267,8 @@ struct EntryDetailView: View {
                 // 横格比字多一行，和列表卡一样。
                 BlankRule(page: page)
             }
+            // 并排时背面和正面一样高：字写不满的地方接着是横格，标签挂在卡底。
+            if spread != nil { RuledFill(page: page) }
             tags(entry)
             suggestedTags(entry)
         }
@@ -241,10 +276,11 @@ struct EntryDetailView: View {
         .padding(.horizontal, RuledPage.side)
         .padding(.top, 16)
         .padding(.bottom, 20)
+        .frame(minHeight: spread?.layout.card.height, alignment: .top)
         .postcardPaper()
-        .frame(maxWidth: Self.articleWidth, alignment: .leading)
+        .frame(maxWidth: spread?.article ?? Self.articleWidth, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, SpreadLayout.cardInset)
+        .padding(.horizontal, spread == nil ? SpreadLayout.cardInset : DetailSpread.shade)
         .onAppear { store.needsPostalCode(entry) }
     }
 
@@ -368,7 +404,7 @@ struct EntryDetailView: View {
     }
 
     /// 左边一枚圆纸钮“分享”，右边一张主题色的单子“追加感想”。
-    private func bottomBar(_ entry: DiaryEntry) -> some View {
+    private func bottomBar(_ entry: DiaryEntry, fade: Bool = true) -> some View {
         HStack {
             // 分享一张图：照片和日记排在一起。
             let shared = SharedDiary(entry: entry, brand: brand, store: store)
@@ -414,8 +450,33 @@ struct EntryDetailView: View {
         // 浮在正文上，最多长到辅助功能第一档；再大的长按看大字。
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .background(alignment: .bottom) {
-            BottomFade(height: 130).ignoresSafeArea(edges: .bottom)
+            if fade { BottomFade(height: 130).ignoresSafeArea(edges: .bottom) }
         }
+    }
+}
+
+/// 横着的 iPad 上竖幅照片的详情：明信片的两面并排。照片立着时上下叠着只占中间窄窄一条、两边空着，正文在一屏以下；
+/// 并排以后正面占满一屏的高，背面在它右边，一样高。横幅的照片还是上下叠着（它本来就占满宽），竖着的 iPad 也是。
+struct DetailSpread {
+    /// 两面之间的缝。
+    static let gap: CGFloat = 20
+    /// 正文那一栏两边给投影留的地方。
+    static let shade: CGFloat = 10
+    let layout: PostcardLayout
+    /// 背面多宽。
+    let article: CGFloat
+    /// 两面离顶上多远：比一屏矮时往下放一些，不贴着顶。
+    let top: CGFloat
+
+    init?(viewport: CGSize, ratio: CGFloat) {
+        guard ratio < 1, viewport.width >= SpreadLayout.spreadWidth, viewport.width > viewport.height else { return nil }
+        let inset = SpreadLayout.cardInset, least: CGFloat = 440
+        let widest = viewport.width - inset * 2 - Self.gap - least
+        let tallest = viewport.height - EntryDetailView.cardTop - PostcardLayout.margin - PostcardLayout.foot - 12
+        guard widest > 240, tallest > 240 else { return nil }
+        layout = PostcardLayout(viewport: CGSize(width: widest + inset * 2, height: tallest), ratio: ratio, share: 1)
+        article = min(560, viewport.width - inset * 2 - Self.gap - layout.card.width)
+        top = max(EntryDetailView.cardTop, ((viewport.height - layout.card.height) * 0.35).rounded())
     }
 }
 

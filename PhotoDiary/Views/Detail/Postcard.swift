@@ -128,9 +128,10 @@ struct PostcardLayout {
     let photo: CGSize
     let card: CGSize
 
-    init(viewport: CGSize, ratio: CGFloat) {
+    /// `share`：照片最高占可用高度的几成。和正文并排时（`DetailSpread`）给的就是照片能用的高，占满。
+    init(viewport: CGSize, ratio: CGFloat, share: CGFloat = 0.66) {
         let widest = max(viewport.width - (Metrics.page - 4) * 2 - Self.margin * 2, 1)
-        let height = min(widest / ratio, max(viewport.height * 0.66, 1)).rounded()
+        let height = min(widest / ratio, max(viewport.height * share, 1)).rounded()
         photo = CGSize(width: min(widest, height * ratio).rounded(), height: height)
         // 很窄的长图、很扁的全景：纸卡留出贴票盖戳的地方。
         card = CGSize(width: max(photo.width, 118) + Self.margin * 2, height: max(photo.height, 72) + Self.margin + Self.foot)
