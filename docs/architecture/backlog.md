@@ -1,6 +1,6 @@
 # 降熵任务池和进度
 
-分支 `tidy/entropy`，从 `4bfabbc` 起。状态：✅ 做完并验证过 · ⏳ 待做 · ❓ 要用户定 · ✋ 不做。
+分支 `tidy/entropy`，从 `4bfabbc` 起；2026-12-26 合进 `master`，之后直接在 `master` 上做。状态：✅ 做完并验证过 · ⏳ 待做 · ❓ 要用户定 · ✋ 不做。
 
 “核对过”指我自己在代码里看过；标“审计所报”的是只读审计说的、还没逐条核对，动手前要先核对。
 
@@ -22,21 +22,41 @@
 
 ## 待做
 
-没有了。任务池里价值高、能安全做的都做完；别的要么要用户定，要么核对后不值得做（各在下面两节）。
+都卡在同一件事上：这一轮改了画面的几处（下表标“改画面”的）等用户说定稿。定稿之前不写不跑测试，提交留在本地不推送。
 
-## 要用户定
+- ⏳ **删换下来的旧部件**：`EntryCard.swift`、`ParagraphBadge`、`Chip`，连带只有它们在用的尺寸和文字；`PaperPiecesTests`、`TagLabelTests` 里测它们的用例跟着删或改。四处列表换成明信片（`aaf0c92`）定了才能删。
+- ⏳ **补测试**：列表卡的断行（不拆词、段末不剩孤字、开引号不留行尾）；钢印的位置（压在邮票上，四处）；找出来的日记列表、详情页背面的界面测试；查一遍界面测试里还认旧的行、胶囊、纸条的断言。
+- ⏳ **README 的四张截图**（日记、日历、回顾、写作）：还是 10 月的。用演示照片库在模拟器上重拍，提交前先给用户看（推送后在仓库首页公开）。文字已经改了（`6101c50`）。
+- ⏳ **文档跟上画面**：`docs/redesign-spec.md`、`docs/ui-redesign.md` 里列表、详情页、地图空状态、邮戳的几节。
+- ⏳ **邮戳的墨只能取 `Postmark.Ink`**：在 `Tools/lint.sh` 里加一条检查，并在旧写法上确认会报。
+- ⏳ **收尾**：全量 `Tools/test.sh` 一次，模拟器和带签名的真机都编过，再推送。
 
-- ❓ **`DiaryStore`（约 1030 行）里的地名和邮编要不要分成一个 `PlaceResolver`**：约 200 行、10 个状态变量。核对过：它直接读写 `entries`、`diaries`，和写库（`dirtyPlaces`、换语言时清库的标记）、“代”的计数缠在一起，分出去要在两个类型之间来回传回调，是一次有风险的结构改动，换来的只是文件变短。倾向不做；要做就单独一轮，先把这一段的测试补密。
-- ❓ **搜索按日期筛是按时刻还是按照片日期**：现在按系统时区的时刻筛，而照片日期按拍摄地算；在东京凌晨拍的照片按“那一天”筛可能漏掉。改了以后跨时区照片的结果会变。
-- ❓ **手记建议整组留不留**：`JOURNALING_SUGGESTIONS` 没打开，`SuggestionsSection` 的 body 是空的，连带 `SuggestionSlip`、`glyph.suggestion`、两条文案、`AssetImages.asset(takenAt:)`。等付费账号再开，还是整组删。
-- ❓ **只被测试引用的五个成员**：`WatchBridge.resetForTesting`、`WidgetBridge.updateNow`、`ReminderPicture.window`、`MediaMonth.visible`、`HomeScreenShortcut.init?(link:)`。删要连测试一起删。
-- ❓ **晚间提醒不走 `Router.open`**：编辑器里有没保存的字时，别的链接会等编辑器关掉再打开，提醒被直接丢掉。统一要改界面流程。
-- ❓ **邮戳的墨三份，不透明度不同**（`Postcard` 0.72/0.9/0.68，`MemoryCard` 0.78/0.94/0.62，`PlaceStamp` 第三种）：是有意的还是漂移。
-- ❓ **地图的空状态是自画的**，没用 `EmptyStamp`（`JournalMap.swift`）：换了会改画面。
-- ❓ **历史文档**：`docs/audit-2026-11-10.md`、`cache-and-testing-plan.md`、`ui-redesign-todo.md`（文首自述已作废）、两份 study 样张、`docs/design/` 下零引用的 7 个文件（548K）。删不删。
-- ❓ **README**：工程结构缺 `PhotoDiaryWatchTests/`、`docs/`、`Tools/Glyphs`、`Tools/MapData`；“每次打开都一样”和开场片矛盾；四张截图是 10 月的。
-- ❓ **三个目标各带全套 55 个图标**，Watch 只用 13 个、小组件只用 4 个：要改就改 `Tools/Glyphs/generate.sh`。改了的话 `Tools/lint.sh` 里“三份图标资源逐字节相同”那条要跟着改成“各自是 App 那份的子集”。
-- ❓ **`ShortcutSeal` 图片集没人用**，但 `Tools/AppIcon/make-icon.swift` 还在生成它。
+## 用户定了的（2026-12-26，都做了）
+
+| 事 | 定的 | 提交 |
+|---|---|---|
+| `DiaryStore` 里的地名和邮编 | 拆成 `PlaceResolver`，先补测试再拆 | `3edab00`、`0cdb0c6` |
+| 搜索按日期筛 | 按显示的那一天 | `aa078d8` |
+| 手记建议整组 | 留着：等付费开发者账号的预留代码 | 不改 |
+| 只被测试引用的五个成员 | 逐个核对：删 `MediaMonth.visible`、`HomeScreenShortcut.init?(link:)`；`WatchBridge.resetForTesting`、`WidgetBridge.updateNow`、`ReminderPicture.window` 留着，标明只给测试用 | `84ae926` |
+| 晚间提醒 | 和别的入口走同一个 `Router.open` | `ba129c1` |
+| 邮戳的墨 | 统一成明信片那一组（`Postmark.Ink`）。改画面 | `8dfee5b` |
+| 地图的空状态 | 换成统一的小票（`EmptyStamp`）。改画面 | `8dfee5b` |
+| 历史文档 | 全部删掉 | `f8eedb7` |
+| README | 文字和截图都更新 | 文字 `6101c50`；截图见“待做” |
+| 三个目标各带全套图标 | 手表和小组件只带自己用到的 | `3c88142` |
+| `ShortcutSeal` 图片集 | 删掉，脚本不再生成 | `98fdc1c` |
+| CLAUDE.md 的测试约定 | 改成现在的做法 | `ede772c` |
+
+之后用户另外提的：
+
+| 事 | 做法 | 提交 |
+|---|---|---|
+| Xcode 里的编译警告 | 清掉 | `8167eec` |
+| 找出来的日记（搜索、某一天、标签、地图）和日记列表风格不统一 | 都用列表那种明信片。改画面 | `aaf0c92` |
+| 详情页下半 | 改成明信片的背面（横格卡）。改画面 | `92d00af` |
+| 邮戳“不光是油墨，还有钢印” | 不沾墨的钢印，压在邮票上（`SteelSeal`，见 `docs/seal-design.md`）；先做的墨线压痕（`7aeb00e`）撤了。改画面，位置用户看过说可以 | `8568d1d`、`45ab9cb` |
+| 字体排版那篇文章 | 列表卡的断行按它改了（随 `7aeb00e`）；详情页和编辑器的行距、字号档位表没动 | `7aeb00e` |
 
 ## 小问题（核对过，没改）
 
