@@ -21,6 +21,9 @@ nonisolated struct MemoryCardLayout: Equatable {
     var markScale: CGFloat { 1.3 * scale }
     static let markRadius: CGFloat = 27
     var markCenter: CGPoint { CGPoint(x: stampCenter.x - 48 * scale, y: stampCenter.y + 17 * scale) }
+    /// 钢印和详情页一样压在邮票上：印心落在邮票的下沿，上半压着票，下半压进照片。
+    var sealSide: CGFloat { 46 * scale }
+    var sealCenter: CGPoint { CGPoint(x: stampCenter.x + 2 * scale, y: stampCenter.y + Self.stamp.height / 2 * scale) }
     var mark: CGRect {
         let r = Self.markRadius * markScale
         return CGRect(x: markCenter.x - r, y: markCenter.y - r, width: r * 2, height: r * 2)
@@ -46,8 +49,11 @@ struct MemoryCard<Photo: View>: View {
     @Environment(\.cardPressed) private var pressed
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var type: CGFloat = 1
+    /// 卡片有多宽：钢印压着照片和卡纸，位置要按宽度算。
+    @State private var width: CGFloat = 0
 
     var body: some View {
+        let seal = MemoryCardLayout(width: width)
         VStack(alignment: .leading, spacing: 0) {
             // 照片的高跟着宽走。
             Color.clear
@@ -55,13 +61,19 @@ struct MemoryCard<Photo: View>: View {
                 .overlay { photo }
                 .clipped()
                 .overlay { Rectangle().strokeBorder(Color.photoRim, lineWidth: 0.5).allowsHitTesting(false) }
+                // 钢印只压它碰到的三层：照片、卡纸（一色的，只有明暗）、邮票和戳。
+                .steelSeal(at: CGPoint(x: seal.sealCenter.x - MemoryCardLayout.margin, y: seal.sealCenter.y - MemoryCardLayout.margin), side: seal.sealSide, shown: width > 0)
                 .padding([.horizontal, .top], MemoryCardLayout.margin)
             message
         }
-        .background { sheet }
+        .background { sheet.overlay(alignment: .topLeading) { if width > 0 { SteelSealLight(side: seal.sealSide).position(seal.sealCenter) } } }
         .overlay(alignment: .topLeading) {
-            GeometryReader { proxy in postage(MemoryCardLayout(width: proxy.size.width)) }
+            GeometryReader { proxy in
+                let layout = MemoryCardLayout(width: proxy.size.width)
+                postage(layout).steelSeal(at: layout.sealCenter, side: layout.sealSide)
+            }
                 .allowsHitTesting(false)
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
                 .accessibilityHidden(true)
         }
     }
@@ -145,7 +157,6 @@ struct MemoryCard<Photo: View>: View {
         .compositingGroup()
         .frame(width: side, height: side)
         .mask { Postmark(place: DiaryDates.postmark(entry.displayDate), date: DiaryDates.year(entry.displayDate), scale: layout.markScale) }
-        .background { Postmark(place: DiaryDates.postmark(entry.displayDate), date: DiaryDates.year(entry.displayDate), scale: layout.markScale).postmarkDent(scale: layout.markScale) }
     }
 }
 

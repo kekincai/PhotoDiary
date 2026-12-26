@@ -13,6 +13,8 @@ struct Postcard<Photo: View>: View {
     var rise: CGFloat = 1
     /// 邮票和邮戳露不露出来：视频放着的时候让开，不挡播放器右上角的按钮。
     var stamped = true
+    /// 照片是不是 SwiftUI 自己画的。实况照片和视频是系统画的，钢印压不动它，只能在上面叠一层明暗。
+    var flatPhoto = true
     @ViewBuilder var photo: Photo
     @Environment(\.colorScheme) private var colorScheme
     @Paper private var stock
@@ -38,7 +40,9 @@ struct Postcard<Photo: View>: View {
             }
             .padding(.top, layout.photoOrigin.y)
             .frame(width: layout.card.width, height: layout.card.height, alignment: .top)
-            .background { Mounting(layout: layout, dark: dark, date: DiaryDates.full(entry.day)).accessibilityHidden(true) }
+            // 钢印跨着照片、裱纸、邮票三层：每层各压一遍，位置是同一个。
+            .modifier(SealedPhoto(layout: layout, flat: flatPhoto, shown: stamped))
+            .background { Mounting(layout: layout, dark: dark, date: DiaryDates.full(entry.day)).steelSeal(at: layout.sealCenter, side: layout.sealSide, shown: stamped).accessibilityHidden(true) }
             .background {
                 ZStack {
                     // 卡纸有厚度：下沿露出一线侧面。
@@ -49,6 +53,7 @@ struct Postcard<Photo: View>: View {
                     RoundedRectangle(cornerRadius: 3).strokeBorder(Color.rim, lineWidth: 0.5)
                 }
                 .compositingGroup()
+                .steelSeal(at: layout.sealCenter, side: layout.sealSide, shown: stamped)
                 // 两层影：贴着纸边的一道实的，外面一圈虚的。
                 .shadow(color: dark ? .black.opacity(0.45) : Color.ink.opacity(0.16), radius: 1.2, y: 1)
                 .shadow(color: dark ? .black.opacity(0.35) : Color.ink.opacity(0.10), radius: 12, y: 7)
@@ -83,10 +88,33 @@ struct Postcard<Photo: View>: View {
                 .position(layout.markCenter)
         }
         .frame(width: layout.card.width, height: layout.card.height)
+        .steelSeal(at: layout.sealCenter, side: layout.sealSide)
         .opacity(stamped ? 1 : 0)
         .animation(.easeOut(duration: 0.2), value: stamped)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// 钢印落在照片上的那一块。照片是 SwiftUI 画的就压它本身；是系统画的（实况照片、视频）只叠明暗，裁在照片的范围里。
+private struct SealedPhoto: ViewModifier {
+    let layout: PostcardLayout
+    let flat: Bool
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        if flat {
+            content.steelSeal(at: layout.sealCenter, side: layout.sealSide, shown: shown)
+        } else {
+            content.overlay {
+                SteelSealLight(side: layout.sealSide).position(layout.sealCenter)
+                    .frame(width: layout.card.width, height: layout.card.height)
+                    .mask(alignment: .topLeading) {
+                        Rectangle().frame(width: layout.photo.width, height: layout.photo.height).offset(x: layout.photoOrigin.x, y: layout.photoOrigin.y)
+                    }
+                    .opacity(shown ? 1 : 0)
+            }
+        }
     }
 }
 
@@ -116,6 +144,9 @@ struct PostcardLayout {
     var stampCenter: CGPoint { CGPoint(x: card.width - (6 + PostageStamp.size.width / 2) * scale, y: (6 + PostageStamp.size.height / 2) * scale) }
     /// 邮戳压着邮票的左下角。正中的日期刚好让开票边，整个落在照片上，读得出来。
     var markCenter: CGPoint { CGPoint(x: stampCenter.x - 42 * scale, y: stampCenter.y + 20 * scale) }
+    /// 钢印压在邮票上：印心落在邮票的下沿，上半压着票，下半压进照片。
+    var sealSide: CGFloat { 46 * scale }
+    var sealCenter: CGPoint { CGPoint(x: stampCenter.x + 2 * scale, y: stampCenter.y + PostageStamp.size.height / 2 * scale) }
 
     /// 邮戳压着照片的那一块，照片里的比例坐标。
     var markOnPhoto: CGRect {
@@ -250,7 +281,6 @@ private struct PostmarkInk: ViewModifier {
         .compositingGroup()
         .frame(width: side, height: side)
         .mask { content }
-        .background { content.postmarkDent(scale: layout.scale) }
     }
 }
 

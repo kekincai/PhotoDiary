@@ -148,7 +148,9 @@
 		82F10C26EB685316777710AC /* PlaceStamp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAC6367CDE1F56C98B469A86 /* PlaceStamp.swift */; };
 		8321FAE367DBF03B9E521331 /* SealViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7955CFB8D13622333867081C /* SealViews.swift */; };
 		83A5661A512B01ED0772B819 /* WritingViewsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09E5290D592C62F1A9D53560 /* WritingViewsTests.swift */; };
+		84FBB1834C509E84E3B14CF8 /* Emboss.metal in Sources */ = {isa = PBXBuildFile; fileRef = 3D97004711D388A9FEFBE548 /* Emboss.metal */; };
 		876BCB2201C8449A414E6E4E /* PullToClear.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB03B0F95B002091ADFD8F41 /* PullToClear.swift */; };
+		88A0237D0F38399A48F40FC7 /* SteelSeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480210C4383B9814A49E8F34 /* SteelSeal.swift */; };
 		893AAC3A7F7E878B0CA05B37 /* StampEdge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2E5315439F694BFE896F0C /* StampEdge.swift */; };
 		8990C627F87000215F12CA1A /* MarkPalette+Color.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5EBA2F7E2553D840E26CF43 /* MarkPalette+Color.swift */; };
 		8C0D8134BACE81F7BEB99176 /* TagLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B7CD0BB6D210E6DEFE6A36D /* TagLabel.swift */; };
@@ -457,6 +459,7 @@
 		3C04BF2518F7F6AA3CD7E109 /* Opening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Opening.swift; sourceTree = "<group>"; };
 		3C82A819F0EBB04104F9EA2C /* WidgetStampTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStampTests.swift; sourceTree = "<group>"; };
 		3CBE79165A413AD0C6D6E9F9 /* ReminderPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderPicture.swift; sourceTree = "<group>"; };
+		3D97004711D388A9FEFBE548 /* Emboss.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Emboss.metal; sourceTree = "<group>"; };
 		3EE1AD8FABD8169F825DEB5A /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
 		3F5E4F85765B748ADDEFB14E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		402F693C2297E02B450E13A0 /* JournalLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalLayoutTests.swift; sourceTree = "<group>"; };
@@ -472,6 +475,7 @@
 		45C5BCD937079F5C44128A67 /* PaperPiecesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperPiecesTests.swift; sourceTree = "<group>"; };
 		465DF80D0D6128A83B89B879 /* WatchBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridgeTests.swift; sourceTree = "<group>"; };
 		4681745521BEBD7BBD625B2B /* Router.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Router.swift; sourceTree = "<group>"; };
+		480210C4383B9814A49E8F34 /* SteelSeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteelSeal.swift; sourceTree = "<group>"; };
 		49E9A3B48C2333F491CCA000 /* EntryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryCard.swift; sourceTree = "<group>"; };
 		4A2E5315439F694BFE896F0C /* StampEdge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampEdge.swift; sourceTree = "<group>"; };
 		4ADCF85B2AFF9049355BEE4F /* StampScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampScene.swift; sourceTree = "<group>"; };
@@ -990,6 +994,7 @@
 				F07FFD6F132533654C8526B8 /* DevelopingPhoto.swift */,
 				F0BAEC84F2F8C644F017F1E5 /* DiaryMap.swift */,
 				27159AEC97DEC9667C365D6D /* Effects.swift */,
+				3D97004711D388A9FEFBE548 /* Emboss.metal */,
 				D5100308CA6CA11215D7C254 /* EmptyStamp.swift */,
 				F0ED8C447775391AA1E6815A /* EntryActions.swift */,
 				49E9A3B48C2333F491CCA000 /* EntryCard.swift */,
@@ -1008,6 +1013,7 @@
 				9EE6C47A710552C97190CB26 /* PhotoDeletion.swift */,
 				542B685350C5BD129715D053 /* SealFaceSetting.swift */,
 				99894C7489F9ADDB80585096 /* ShaderWarmup.swift */,
+				480210C4383B9814A49E8F34 /* SteelSeal.swift */,
 				5B7CD0BB6D210E6DEFE6A36D /* TagLabel.swift */,
 				0AB7D65CBC23248CF143DC18 /* TicketPiece.swift */,
 				A917B7CD6CCCC644DB261930 /* TicketSegmented.swift */,
@@ -1603,6 +1609,7 @@
 				07C547001549E436F4985817 /* EditorStamp.swift in Sources */,
 				AB4027446D0AD16E590ABF44 /* EditorView.swift in Sources */,
 				8F19DB415B242DA724C8DBD9 /* Effects.swift in Sources */,
+				84FBB1834C509E84E3B14CF8 /* Emboss.metal in Sources */,
 				702F44ADD563435FA0071EC3 /* EmptyStamp.swift in Sources */,
 				23A15291EB5BC210D490C50F /* EntryActions.swift in Sources */,
 				A62694CB8B58EE6289927356 /* EntryCard.swift in Sources */,
@@ -1688,6 +1695,7 @@
 				2CE0553A78E169537CC63D19 /* ShareCard.swift in Sources */,
 				B067C4965DF5279827177DA4 /* StampColors.swift in Sources */,
 				740DB7806141AE1666BE88AB /* StampEdge.swift in Sources */,
+				88A0237D0F38399A48F40FC7 /* SteelSeal.swift in Sources */,
 				8C0D8134BACE81F7BEB99176 /* TagLabel.swift in Sources */,
 				D2375DEEC20BDC37B89E5B09 /* TagRail.swift in Sources */,
 				9D6E1F443DEE57BE13A79854 /* TagSuggestions.swift in Sources */,

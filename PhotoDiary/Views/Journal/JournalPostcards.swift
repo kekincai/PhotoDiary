@@ -33,6 +33,10 @@ struct ReplyCardLayout {
 
     static let margin: CGFloat = 10, leadMargin: CGFloat = 12
 
+    /// 钢印压在邮票上：印心落在邮票的下沿，上半压着票，下半压在卡纸上。
+    var sealSide: CGFloat { stamp.width }
+    var sealCenter: CGPoint { CGPoint(x: stamp.midX + stamp.width * 0.04, y: stamp.maxY) }
+
     /// 戳的圆心在票的左下角外面一点：只压着票的一角，票面和齿孔都看得见。
     private static func mark(on stamp: CGRect, k: CGFloat) -> CGPoint { CGPoint(x: stamp.minX - 8 * k, y: stamp.maxY + 5 * k) }
 
@@ -338,6 +342,8 @@ struct ReplyCard<Photo: View>: View {
     var body: some View {
         let inks = stock(), dark = scheme == .dark, sealed = SealPlaces.sealsDate(of: entry, today: today)
         ZStack(alignment: .topLeading) {
+            // 钢印只压它碰到的两样：卡纸（一色的，只有明暗）和邮票。字和格子不进着色器。
+            SteelSealLight(side: layout.sealSide).position(layout.sealCenter)
             photo
                 .frame(width: layout.photo.width, height: layout.photo.height)
                 .clipped()
@@ -355,7 +361,9 @@ struct ReplyCard<Photo: View>: View {
                     .frame(width: max(0, layout.place.width), height: layout.place.height, alignment: .leading)
                     .offset(x: layout.place.minX, y: layout.place.minY)
             }
-            DayStampMark(day: sealed ? nil : entry.day.day, width: layout.stamp.width).offset(x: layout.stamp.minX, y: layout.stamp.minY)
+            DayStampMark(day: sealed ? nil : entry.day.day, width: layout.stamp.width)
+                .steelSeal(at: CGPoint(x: layout.sealCenter.x - layout.stamp.minX, y: layout.sealCenter.y - layout.stamp.minY), side: layout.sealSide)
+                .offset(x: layout.stamp.minX, y: layout.stamp.minY)
             if sealed {
                 DateSeal(String(entry.day.day), width: 48 * layout.markScale, style: SealInk.Style(tone: dark ? .dark : .light)).position(layout.mark)
             } else {
@@ -385,11 +393,6 @@ struct ReplyCard<Photo: View>: View {
         .compositingGroup()
         .mask {
             Postmark(place: Postmark.legend(for: entry), date: DiaryDates.postmark(entry.displayDate), year: DiaryDates.year(entry.displayDate), scale: layout.markScale)
-                .position(layout.mark)
-        }
-        .background {
-            Postmark(place: Postmark.legend(for: entry), date: DiaryDates.postmark(entry.displayDate), year: DiaryDates.year(entry.displayDate), scale: layout.markScale)
-                .postmarkDent(scale: layout.markScale)
                 .position(layout.mark)
         }
         .allowsHitTesting(false)

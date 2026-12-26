@@ -162,22 +162,3 @@ struct Postmark: View {
         return total / Double(side * side) / 255 > 0.55
     }
 }
-
-extension View {
-    /// 钢戳砸下去留的压痕，垫在墨的下面。用在一枚单色的戳上：线是凹下去的，背光的一侧（左上）暗一线，迎光的一侧（右下）亮一线。
-    /// 只是两道错开的影子，边是干净的，不加纹理、不做旧。
-    func postmarkDent(scale: CGFloat) -> some View {
-        let d = 0.9 * max(scale, 0.8)
-        return ZStack {
-            foregroundStyle(Color.black.opacity(0.34)).offset(x: -d, y: -d)
-            foregroundStyle(Color.white.opacity(0.85)).offset(x: d, y: d)
-        }
-    }
-}
-
-extension Postmark {
-    /// 用一种墨盖下去的戳：墨，和它下面的压痕。一枚戳压着两种底（照片和邮票）的地方自己分墨，压痕同样垫 `postmarkDent`。
-    func struck(_ ink: Color) -> some View {
-        foregroundStyle(ink).background { postmarkDent(scale: scale) }
-    }
-}

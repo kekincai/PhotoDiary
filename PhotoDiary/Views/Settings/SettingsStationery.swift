@@ -40,6 +40,8 @@ struct SamplePostcard: View {
         let scale = min(max(width / 366, 0.8), 1.5)
         let margin = (PostcardLayout.margin * min(scale, 1)).rounded()
         let photo = CGSize(width: max(width - margin * 2, 1), height: (max(width - margin * 2, 1) / Self.ratio).rounded())
+        // 钢印和 `PostcardLayout` 一样压在邮票上：印心落在邮票的下沿。只压它碰到的邮票、照片和卡纸。
+        let seal = CGPoint(x: photo.width + margin * 2 - (6 + PostageStamp.size.width / 2 - 2) * scale, y: (6 + PostageStamp.size.height) * scale), sealSide = 46 * scale
         VStack(spacing: 0) {
             Image("CaptionSample")
                 .resizable()
@@ -47,6 +49,7 @@ struct SamplePostcard: View {
                 .frame(width: photo.width, height: photo.height)
                 .clipShape(.rect(cornerRadius: 2))
                 .overlay { RoundedRectangle(cornerRadius: 2).strokeBorder(Color.photoRim, lineWidth: 0.5) }
+                .steelSeal(at: CGPoint(x: seal.x - margin, y: seal.y - margin), side: sealSide)
                 .padding(.top, margin)
             if tag {
                 // 画的一部分，不跟着动态字体变。
@@ -67,6 +70,7 @@ struct SamplePostcard: View {
                 .fill(Color.paperCard)
                 .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.rim, lineWidth: 0.5) }
                 .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.12), radius: 5, y: 3)
+                .overlay(alignment: .topLeading) { SteelSealLight(side: sealSide).position(seal) }
         }
         .overlay(alignment: .topTrailing) { postage(sample.firstDay, scale: scale) }
     }
@@ -78,10 +82,12 @@ struct SamplePostcard: View {
         return PostageStamp(moment: SceneCard.Moment(sunset), scale: scale)
             .overlay {
                 Postmark(place: DiaryDates.year(day.date), date: DiaryDates.postmark(day.date), scale: scale)
-                    .struck(Postmark.Ink.onPhoto(bright: true))
+                    .foregroundStyle(Postmark.Ink.onPhoto(bright: true))
                     .fixedSize()
                     .offset(x: -42 * scale, y: 14 * scale)
             }
+            // 钢印压着邮票的下半（印心在票自己的坐标里）。
+            .steelSeal(at: CGPoint(x: (PostageStamp.size.width / 2 + 2) * scale, y: PostageStamp.size.height * scale), side: 46 * scale)
             .offset(x: -6 * scale, y: 6 * scale)
     }
 }
@@ -218,7 +224,7 @@ struct VersionPostmark: View {
     var body: some View {
         let name = String(localized: "照片日记", bundle: .app, locale: .app)
         Postmark(place: name, date: Self.version, scale: Self.diameter / Postmark.diameter)
-            .struck(Postmark.Ink.onPaper(.ink))
+            .foregroundStyle(Postmark.Ink.onPaper(.ink))
             // 邮戳自己斜 12°，这里只要斜 8°。
             .rotationEffect(.degrees(-8) - Postmark.tilt)
             .frame(maxWidth: .infinity)

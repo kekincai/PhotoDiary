@@ -89,7 +89,7 @@ struct EntryDetailView: View {
                     VStack(spacing: 0) {
                         Postcard(entry: entry, layout: layout,
                                  carved: SealPlaces.todaySegment(in: entry.displaySegments, today: .today) == nil,
-                                 rise: sunWaiting || router.stampOnArrival == id ? 0 : 1, stamped: !videoStarted) {
+                                 rise: sunWaiting || router.stampOnArrival == id ? 0 : 1, stamped: !videoStarted, flatPhoto: entry.mediaKind == .photo) {
                             MediaHeader(entry: entry, size: layout.photo, started: $videoStarted)
                                 .onTapGesture { if entry.mediaKind != .video { showViewer = true } }
                                 // 点照片看大图：VoiceOver 读成按钮，双击就打开。

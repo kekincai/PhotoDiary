@@ -199,12 +199,6 @@ struct PlaceStamp: View {
                 .rotationEffect(PlaceStampLayout.lean(name))
                 .position(layout.markCenter)
         }
-        .background {
-            Postmark(place: PlaceStampLayout.legend(name, year: year), date: date, scale: layout.markScale)
-                .rotationEffect(PlaceStampLayout.lean(name))
-                .postmarkDent(scale: layout.markScale)
-                .position(layout.markCenter)
-        }
         .allowsHitTesting(false)
     }
 }

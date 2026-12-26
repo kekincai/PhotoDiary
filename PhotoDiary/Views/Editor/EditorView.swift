@@ -236,7 +236,7 @@ struct EditorView: View {
             .accessibilityIdentifier("editor.reference")
             .offset(x: EditorStamp.center.x + EditorStamp.size.width / 2, y: EditorStamp.center.y - EditorStamp.size.height / 2)
             Postmark(place: entry?.placeName ?? DiaryDates.year(photoDate), date: DiaryDates.postmark(photoDate), year: DiaryDates.year(photoDate))
-                .struck(Postmark.Ink.onPaper(.ink))
+                .foregroundStyle(Postmark.Ink.onPaper(.ink))
                 .offset(x: EditorStamp.mark.x + Postmark.diameter / 2, y: EditorStamp.mark.y - Postmark.diameter / 2)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
