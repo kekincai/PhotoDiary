@@ -41,18 +41,20 @@ struct ReplyCardLayout {
     private static func mark(on stamp: CGRect, k: CGFloat) -> CGPoint { CGPoint(x: stamp.minX - 8 * k, y: stamp.maxY + 5 * k) }
 
     /// 照片在左，通信栏在右。`photo` 是照片在纸上多大；字多时卡片会比它高，横的照片跟着长高，竖的保持比例。
-    static func wide(entry: DiaryEntry, width: CGFloat, photo base: CGSize, k: CGFloat = 1, type: CGFloat, limit: Int = 3) -> ReplyCardLayout {
+    /// `height`：宽屏上并排的卡要一样高——卡就是这么高，横格一直画到底，字最多写到倒数第二格。`text`：大卡上字大一号。
+    static func wide(entry: DiaryEntry, width: CGFloat, photo base: CGSize, k: CGFloat = 1, type: CGFloat, limit: Int = 3, height fixed: CGFloat? = nil, text: CGFloat = 13.5) -> ReplyCardLayout {
         let m = margin, portrait = PhotoShape(entry) == .portrait
         let left = m + base.width + 17, room = width - left - 13
         let stamp = CGRect(x: width - m - 36 * k, y: m, width: 36 * k, height: 43 * k)
         let mark = mark(on: stamp, k: k), radius = Postmark.diameter / 2 * k
         let cell = PostalBoxes.cell(fitting: stamp.minX - left - 6, tallest: 17 * k)
         let placeHeight = 17 * type, place = CGRect(x: left, y: m + 3 + cell.height + 6, width: mark.x - radius - 6 - left, height: placeHeight)
-        let top = max(mark.y + radius - 2, place.maxY + 2), font = CardWriting.font(13.5), pitch = max(21, font.lineHeight * 1.3)
-        let lines = CardWriting.lines(entry, limit: limit + (portrait ? 1 : 0), font: font) { _ in room }
+        let top = max(mark.y + radius - 2, place.maxY + 2), font = CardWriting.font(text), pitch = max(text > 14 ? 25 : 21, font.lineHeight * 1.3)
+        let fill = fixed.map { max(2, Int(($0 - m - 1 - top) / pitch)) }
+        let lines = CardWriting.lines(entry, limit: fill.map { min($0 - 1, limit + 4) } ?? limit + (portrait ? 1 : 0), font: font) { _ in room }
         // 横格比字多一行；最多的那种卡不再多画，横的卡片高矮都一样。
-        let ruled = min(lines.count + 1, limit + 1 + (portrait ? 1 : 0))
-        let height = max(base.height + m * 2, top + pitch * CGFloat(ruled) + m + 1)
+        let ruled = fill ?? min(lines.count + 1, limit + 1 + (portrait ? 1 : 0))
+        let height = max(fixed ?? 0, base.height + m * 2, top + pitch * CGFloat(ruled) + m + 1)
         let size = CGSize(width: width, height: height)
         let photo = CGRect(x: m, y: m, width: base.width, height: portrait ? base.height : height - m * 2)
             .offsetBy(dx: 0, dy: portrait ? (height - m * 2 - base.height) / 2 : 0)
@@ -62,13 +64,23 @@ struct ReplyCardLayout {
                                writing: CGPoint(x: left, y: top), lines: CardWriting.ruled(lines, count: ruled) { _ in room }, pitch: pitch, font: font, tagsWidth: room)
     }
 
+    /// 照片在上，通信栏在下，整张卡正好 `height` 高：照片让出字要的地方，剩下的都是它的（裁着贴）。
+    static func tall(entry: DiaryEntry, width: CGFloat, height: CGFloat, type: CGFloat, limit: Int = 5) -> ReplyCardLayout {
+        let natural = tall(entry: entry, width: width, maxPhotoHeight: height, type: type, stacked: false, limit: limit, crop: true)
+        let photo = max(120, natural.photo.height + height - natural.size.height)
+        return tall(entry: entry, width: width, maxPhotoHeight: photo, type: type, stacked: false, limit: limit, crop: true, exact: true)
+    }
+
     /// 照片在上，通信栏在下。竖的照片右边空出一条，邮票贴在那里；`stacked` 是辅助功能大字号：地名自己占一行。
-    static func tall(entry: DiaryEntry, width: CGFloat, maxPhotoHeight: CGFloat, type: CGFloat, stacked: Bool, limit: Int = 3) -> ReplyCardLayout {
+    /// `crop`：照片不论横竖都占满卡宽；`exact`：照片就是 `maxPhotoHeight` 这么高。
+    static func tall(entry: DiaryEntry, width: CGFloat, maxPhotoHeight: CGFloat, type: CGFloat, stacked: Bool, limit: Int = 3, crop: Bool = false, exact: Bool = false) -> ReplyCardLayout {
         let m = leadMargin, k: CGFloat = stacked ? 1.5 : 1.28, inner = width - m * 2
-        let ratio = PhotoShape.ratio(entry), beside = PhotoShape(entry) == .portrait && !stacked
+        let ratio = PhotoShape.ratio(entry), beside = PhotoShape(entry) == .portrait && !stacked && !crop
         let stampSize = CGSize(width: 36 * k, height: 43 * k)
-        var photo = CGSize(width: inner, height: min(inner / ratio, maxPhotoHeight))
-        if beside {
+        var photo = CGSize(width: inner, height: exact ? maxPhotoHeight : min(inner / ratio, maxPhotoHeight))
+        if crop {
+            // 占满卡宽。
+        } else if beside {
             let most = inner - stampSize.width - 30 * k
             photo.width = min(most, maxPhotoHeight * ratio)
             photo.height = photo.width / ratio

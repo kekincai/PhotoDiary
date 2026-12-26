@@ -3,6 +3,8 @@ import SwiftUI
 /// 日记列表里的一个月：版铭（年月和篇数），下面一篇一张明信片的收信面。第一篇照片在上、通信栏在下，
 /// 其余各篇照片在左。纸件的画法在 JournalPostcards。
 ///
+/// 横着的 iPad 上一个月是一个版面：头条占左半边，右半边竖着叠后面几篇，加起来和头条一样高；再往后的两栏排，一行一样高。
+///
 /// 月份按照片拍摄的月份算（entry.day）：今天给三年前的照片追加，照片还在三年前那个月。
 struct MonthSpread: View {
     let month: DiaryStore.MonthGroup
@@ -21,18 +23,32 @@ struct MonthSpread: View {
                 .padding(.horizontal, Metrics.text)
                 .padding(.top, isFirst ? Self.firstTop : 36)
                 .padding(.bottom, 16)
-            VStack(spacing: Self.gap) {
-                if let lead = month.entries.first { card(lead, isLead: true) }
-                LazyVGrid(columns: layout.rowColumns, alignment: .leading, spacing: Self.gap) {
-                    ForEach(month.entries.dropFirst()) { card($0, isLead: false) }
+            let entries = month.entries, beside = layout.sideCount(of: entries.count)
+            VStack(alignment: .leading, spacing: Self.gap) {
+                if let lead = entries.first {
+                    if beside > 0 {
+                        HStack(alignment: .top, spacing: Self.gap) {
+                            card(lead, .lead(alone: false))
+                            VStack(spacing: Self.gap) {
+                                ForEach(entries[1...beside]) { card($0, .side(of: beside)) }
+                            }
+                        }
+                    } else {
+                        card(lead, .lead(alone: true))
+                    }
+                }
+                if entries.count > beside + 1 {
+                    LazyVGrid(columns: layout.rowColumns, alignment: .leading, spacing: Self.gap) {
+                        ForEach(entries.dropFirst(beside + 1)) { card($0, .row) }
+                    }
                 }
             }
             .padding(.horizontal, SpreadLayout.cardInset)
         }
     }
 
-    private func card(_ entry: DiaryEntry, isLead: Bool) -> some View {
-        PostcardLink(entry: entry, layout: layout, isLead: isLead).onAppear { onAppear(entry) }
+    private func card(_ entry: DiaryEntry, _ slot: SpreadLayout.Slot) -> some View {
+        PostcardLink(entry: entry, layout: layout, slot: slot).onAppear { onAppear(entry) }
     }
 }
 
@@ -87,6 +103,55 @@ struct SpreadLayout: Equatable {
 
     /// 够宽时（iPad 全屏、横屏）头条的照片也在左边，余篇两列；分屏变窄就退回一列。
     var wide: Bool { width >= 700 }
+    /// 更宽（横着的 iPad）：一个月是一个版面，头条只占左半边，右半边叠后面几篇。
+    var spread: Bool { width >= 1000 && !stacked }
+
+    /// 一篇在它那个月的版面上排在哪。
+    enum Slot: Hashable {
+        /// 每月第一篇；`alone`：这个月只有它一篇。
+        case lead(alone: Bool)
+        /// 版面上头条右边那一叠里的一篇，这一叠一共几篇。
+        case side(of: Int)
+        case row
+    }
+
+    /// 版面右半边叠几行：屏幕矮的两行。
+    private var sideRows: Int { viewportHeight >= 720 ? 3 : 2 }
+    /// 一个月 `count` 篇，头条右边叠几篇。不是版面就一篇也不叠。
+    func sideCount(of count: Int) -> Int { spread ? max(0, min(sideRows, count - 1)) : 0 }
+
+    func slot(at index: Int, of count: Int) -> Slot {
+        if index == 0 { return .lead(alone: count == 1) }
+        let beside = sideCount(of: count)
+        return index <= beside ? .side(of: beside) : .row
+    }
+
+    /// 两栏排的卡一样高：照片 180 高，横格四五行。字号大了跟着长。
+    func rowHeight(type: CGFloat) -> CGFloat { (200 * max(1, type)).rounded() }
+    /// 版面多高：右边叠满时每张正好是一张两栏卡那么高。
+    func spreadHeight(type: CGFloat) -> CGFloat { rowHeight(type: type) * CGFloat(sideRows) + MonthSpread.gap * CGFloat(sideRows - 1) }
+    private func sideHeight(of count: Int, type: CGFloat) -> CGFloat { (spreadHeight(type: type) - MonthSpread.gap * CGFloat(count - 1)) / CGFloat(count) }
+
+    /// 高度定了的横卡上照片多大：竖的按比例，横的最多占半张卡宽。
+    private func rowPhoto(_ entry: DiaryEntry, height: CGFloat) -> CGSize {
+        let tall = height - ReplyCardLayout.margin * 2
+        switch PhotoShape(entry) {
+        case .portrait: return CGSize(width: (tall * max(PhotoShape.ratio(entry), 0.56)).rounded(), height: tall)
+        case .landscape: return CGSize(width: min(tall * 1.25, rowWidth * 0.5).rounded(), height: tall)
+        }
+    }
+
+    /// 版面上的头条（和右边只有一篇时的那一篇）：横的照片在上，竖的照片在左、最多占六成宽。
+    private func spreadPhoto(_ entry: DiaryEntry, height: CGFloat) -> CGSize {
+        let tall = height - ReplyCardLayout.margin * 2
+        return CGSize(width: min(tall * PhotoShape.ratio(entry), rowWidth * 0.6).rounded(), height: tall)
+    }
+
+    private func spreadCard(_ entry: DiaryEntry, height: CGFloat, type: CGFloat) -> ReplyCardLayout {
+        PhotoShape(entry) == .portrait
+            ? .wide(entry: entry, width: rowWidth, photo: spreadPhoto(entry, height: height), k: 1.28, type: type, limit: 5, height: height, text: 15)
+            : .tall(entry: entry, width: rowWidth, height: height, type: type)
+    }
 
     init(width: CGFloat, viewportHeight: CGFloat, stacked: Bool = false) {
         self.width = width
@@ -113,18 +178,64 @@ struct SpreadLayout: Equatable {
     }
 
     func card(for entry: DiaryEntry, isLead: Bool, type: CGFloat) -> ReplyCardLayout {
+        card(for: entry, slot: isLead ? .lead(alone: false) : .row, type: type)
+    }
+
+    func card(for entry: DiaryEntry, slot: Slot, type: CGFloat) -> ReplyCardLayout {
+        let isLead = slot != .row
         if stacked { return .tall(entry: entry, width: isLead ? cardWidth : rowWidth, maxPhotoHeight: leadMaxHeight, type: type, stacked: true, limit: 5) }
-        if !isLead { return .wide(entry: entry, width: rowWidth, photo: PhotoShape.rowSize(entry), type: type) }
-        if wide { return .wide(entry: entry, width: cardWidth, photo: photoSize(for: entry, isLead: true), k: 1.28, type: type, limit: 5) }
-        return .tall(entry: entry, width: cardWidth, maxPhotoHeight: leadMaxHeight, type: type, stacked: false)
+        switch slot {
+        case .row:
+            guard wide else { return .wide(entry: entry, width: rowWidth, photo: PhotoShape.rowSize(entry), type: type) }
+            let height = rowHeight(type: type)
+            return .wide(entry: entry, width: rowWidth, photo: rowPhoto(entry, height: height), type: type, height: height)
+        case .side(let count):
+            let height = sideHeight(of: count, type: type)
+            if count == 1 { return spreadCard(entry, height: height, type: type) }
+            return .wide(entry: entry, width: rowWidth, photo: rowPhoto(entry, height: height), k: count == 2 ? 1.14 : 1, type: type, limit: count == 2 ? 5 : 3, height: height)
+        case .lead(let alone):
+            if spread {
+                // 只有一篇的月份没有东西要对齐：横的照片按原来的比例贴，竖的矮一档。
+                if !alone { return spreadCard(entry, height: spreadHeight(type: type), type: type) }
+                if PhotoShape(entry) == .portrait { return spreadCard(entry, height: sideHeight(of: 2, type: type) + rowHeight(type: type) / 2, type: type) }
+                return .tall(entry: entry, width: rowWidth, maxPhotoHeight: leadMaxHeight, type: type, stacked: false, limit: 5)
+            }
+            if wide {
+                // 竖着的 iPad：头条横贯一整行，照片在左；横格画到底，右边不留一大片白。
+                let photo = photoSize(for: entry, slot: slot)
+                return .wide(entry: entry, width: cardWidth, photo: photo, k: 1.28, type: type, limit: 5, height: photo.height + ReplyCardLayout.margin * 2, text: 15)
+            }
+            return .tall(entry: entry, width: cardWidth, maxPhotoHeight: leadMaxHeight, type: type, stacked: false)
+        }
     }
 
     /// 照片按多大去取：字号变了卡片会长高一点，取图的尺寸不跟着变，列表提前解的图才用得上。
     func photoSize(for entry: DiaryEntry, isLead: Bool) -> CGSize {
-        guard isLead || stacked else { return PhotoShape.rowSize(entry) }
+        photoSize(for: entry, slot: isLead ? .lead(alone: false) : .row)
+    }
+
+    func photoSize(for entry: DiaryEntry, slot: Slot) -> CGSize {
+        if !stacked, wide {
+            // 取图只看大概多大，不用和贴上去的分毫不差。
+            let inner = rowWidth - ReplyCardLayout.leadMargin * 2, full = spreadHeight(type: 1)
+            func big(_ height: CGFloat) -> CGSize {
+                PhotoShape(entry) == .portrait ? spreadPhoto(entry, height: height) : CGSize(width: inner, height: (height * 0.7).rounded())
+            }
+            switch slot {
+            case .row: return rowPhoto(entry, height: rowHeight(type: 1))
+            case .side(let count): return count == 1 ? big(full) : rowPhoto(entry, height: sideHeight(of: count, type: 1))
+            case .lead(let alone) where spread:
+                if !alone { return big(full) }
+                if PhotoShape(entry) == .portrait { return big(sideHeight(of: 2, type: 1) + rowHeight(type: 1) / 2) }
+                return CGSize(width: inner, height: min(inner / PhotoShape.ratio(entry), leadMaxHeight).rounded())
+            case .lead: break
+            }
+        }
+        guard slot != .row || stacked else { return PhotoShape.rowSize(entry) }
         let ratio = PhotoShape.ratio(entry), most = wide ? cardWidth * 0.55 : cardWidth - ReplyCardLayout.leadMargin * 2
-        let width = min(most, leadMaxHeight * ratio)
-        return CGSize(width: width, height: width / ratio)
+        // 竖着的 iPad 上头条矮一些：一屏里除了它还看得到下面两行。
+        let width = min(most, (wide && !stacked ? min(leadMaxHeight, cardWidth * 0.45) : leadMaxHeight) * ratio)
+        return CGSize(width: width.rounded(), height: (width / ratio).rounded())
     }
 }
 
@@ -132,14 +243,14 @@ struct SpreadLayout: Equatable {
 struct PostcardLink: View {
     let entry: DiaryEntry
     let layout: SpreadLayout
-    var isLead = false
+    var slot = SpreadLayout.Slot.row
     @Environment(\.zoomNamespace) private var namespace
     @ScaledMetric(relativeTo: .footnote) private var type: CGFloat = 1
 
     var body: some View {
         NavigationLink(value: Route.entry(entry.id)) {
-            ReplyCard(entry: entry, layout: layout.card(for: entry, isLead: isLead, type: type), namespace: namespace) {
-                AssetImage(id: entry.id, allowNetwork: isLead, pointSize: layout.photoSize(for: entry, isLead: isLead))
+            ReplyCard(entry: entry, layout: layout.card(for: entry, slot: slot, type: type), namespace: namespace) {
+                AssetImage(id: entry.id, allowNetwork: slot != .row, pointSize: layout.photoSize(for: entry, slot: slot))
             }
             .contentShape(.rect)
         }

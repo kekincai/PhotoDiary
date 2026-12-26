@@ -48,8 +48,15 @@ struct ListContent: View {
         guard width > 0 else { return }
         let next = store.entries(after: entry.id, count: 6)
         guard !next.isEmpty else { return }
-        let leads = Set(store.months.compactMap { $0.entries.first?.id })
-        for (size, entries) in Dictionary(grouping: next, by: { layout.photoSize(for: $0, isLead: leads.contains($0.id)) }) {
+        // 每一篇在它那个月的版面上排在哪：位置不同，照片大小也不同。
+        var slots: [String: SpreadLayout.Slot] = [:]
+        let wanted = Set(next.map(\.id))
+        for month in store.months where slots.count < wanted.count {
+            for (index, entry) in month.entries.enumerated() where wanted.contains(entry.id) {
+                slots[entry.id] = layout.slot(at: index, of: month.entries.count)
+            }
+        }
+        for (size, entries) in Dictionary(grouping: next, by: { layout.photoSize(for: $0, slot: slots[$0.id] ?? .row) }) {
             AssetImages.shared.startCaching(ids: entries.map(\.id), pixelSize: AssetImages.pixelSize(points: size, scale: scale))
         }
     }
