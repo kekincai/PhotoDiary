@@ -71,7 +71,6 @@ extension EnvironmentValues {
 /// iPad（宽屏）也是这一条，不用系统的侧栏和顶部标签栏：收窄了居中；地方够，日记页上视图切换一直并排摆着，不用等收起。
 private struct MainTabs: View {
     @Environment(Router.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @SceneStorage(JournalMode.storageKey) private var mode: JournalMode = .list
     @Namespace private var zoom
@@ -79,8 +78,6 @@ private struct MainTabs: View {
     @State private var statusBar: CGFloat = 0
 
     private var wide: Bool { sizeClass == .regular }
-    private var showsTabBar: Bool { router.isAtRoot && !(router.tab == .search && router.isTypingSearch) }
-    private var showsFade: Bool { showsTabBar && !(router.tab == .journal && mode == .map) }
 
     var body: some View {
         @Bindable var router = router
@@ -110,27 +107,15 @@ private struct MainTabs: View {
         .environment(\.isWide, wide)
         .environment(\.statusBarInset, statusBar)
         .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { statusBar = $0 }
-        .overlay(alignment: .bottom) {
-            if showsFade {
-                BottomFade(height: router.tabBarCollapsed ? 110 : 140)
-                    .ignoresSafeArea(edges: .bottom)
-                    .transition(.opacity)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if showsTabBar {
-                FloatingTabBar(mode: $mode, current: router.tab, collapsed: router.tabBarCollapsed, wide: wide)
-                    // 键盘升起时不跟着往上走，直接让开。
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-            }
-        }
+        // 标签栏收起没收起，只有底下这两层自己读：在这里读的话，每收起、展开一次，三个标签页连同系统那条藏着的标签栏都跟着重算一遍，
+        // 正赶上手指在滑，那一帧就掉了。
+        .overlay(alignment: .bottom) { BottomFadeLayer(mode: mode) }
+        .overlay(alignment: .bottom) { TabBarLayer(mode: $mode, wide: wide) }
         // 长按“日记”或“+”：盖在标签栏上面。
         .overlay { QuickMenuOverlay(mode: $mode) }
         .animation(.move, value: router.isAtRoot)
         .animation(.move, value: router.isTypingSearch)
         .animation(.snappy, value: router.tab == .journal)
-        .animation(.move, value: router.tabBarCollapsed)
         .sensoryFeedback(.warning, trigger: router.warnings)
         // 长按菜单的“在地图上看”：换到地图视图，地图自己接着居中。
         .onChange(of: router.mapFocus) { _, id in if id != nil { mode = .map } }
@@ -169,11 +154,53 @@ private struct Routes: ViewModifier {
     }
 }
 
+extension Router {
+    /// 底部的标签栏在不在：只在各标签的根页面上，搜索框拿着键盘时让开。
+    fileprivate var showsTabBar: Bool { isAtRoot && !(tab == .search && isTypingSearch) }
+}
+
+/// 标签栏底下那一层渐隐。一直挂着，在不在由里面定。
+private struct BottomFadeLayer: View {
+    let mode: JournalMode
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        Group {
+            if router.showsTabBar, !(router.tab == .journal && mode == .map) {
+                BottomFade(height: router.tabBarCollapsed ? 110 : 140)
+                    .ignoresSafeArea(edges: .bottom)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.move, value: router.tabBarCollapsed)
+    }
+}
+
+/// 标签栏那一层。一直挂着，标签栏在不在由里面定：当前标签和收起状态从这里传给 `FloatingTabBar`（它自己不读，见那边的说明）。
+private struct TabBarLayer: View {
+    @Binding var mode: JournalMode
+    let wide: Bool
+    @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if router.showsTabBar {
+                FloatingTabBar(mode: $mode, current: router.tab, collapsed: router.tabBarCollapsed, wide: wide)
+                    // 键盘升起时不跟着往上走，直接让开。
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.move, value: router.tabBarCollapsed)
+    }
+}
+
 /// 玻璃胶囊［日记 · 回顾 · 搜索］+ 主题色“+”。收起时只剩当前标签的小胶囊，两个玻璃体之间会融合过渡；
 /// 日记收起时小胶囊只留图标，中间空出来的地方是视图切换［列表 · 日历 · 照片 · 地图］。
 private struct FloatingTabBar: View {
     @Binding var mode: JournalMode
-    /// 当前标签和收起状态由 RootView 传进来，不在这里读 Router：标签栏刚收起（例如搜索框拿到键盘）又马上换出来时，
+    /// 当前标签和收起状态由 `TabBarLayer` 传进来，不在这里读 Router：标签栏刚收起（例如搜索框拿到键盘）又马上换出来时，
     /// SwiftUI 会把还在退场动画里的这一份直接拿回来用，它对 Router 的观察已经断了，之后切标签不再重画，
     /// 内容到了日记、标签栏还亮着“搜索”。作为参数传进来，父视图一重画它就跟着更新。
     let current: AppTab
@@ -184,7 +211,6 @@ private struct FloatingTabBar: View {
     @Environment(\.brand) private var brand
     @Namespace private var selection
     @Namespace private var glass
-    @Namespace private var modePill
     /// 点了几次“+”，配触感用（从别处打开“从照片添加”的，触感在那边）。
     @State private var plusTaps = 0
 
@@ -220,7 +246,9 @@ private struct FloatingTabBar: View {
 
                 // 收起时小胶囊留在左边，“+”留在右边，和系统标签栏收起后的布局一样；日记的中间是视图切换。
                 if showsModes {
-                    modeBar
+                    ModeBar(mode: $mode, wide: wide)
+                        // 高度定在这一排外面：收起、展开时只有这一个数在变，里面四项不用重建也不用重量。
+                        .frame(height: modeHeight)
                         .frame(maxWidth: wide ? Self.wideModes : .infinity)
                         .glassEffect(.regular.interactive(), in: .capsule)
                         .glassEffectID("modes", in: glass)
@@ -273,53 +301,6 @@ private struct FloatingTabBar: View {
     private var gap: CGFloat { wide && !collapsed ? 16 : 10 }
     /// 视图切换那一段多高：收起时和小胶囊一样（46），宽屏上展开时和三个标签那一段一样（60）。
     private var modeHeight: CGFloat { collapsed ? 46 : Metrics.control + Metrics.Spacing.xs * 2 }
-
-    /// 视图切换：和小胶囊一样高；再点当前视图回到顶部（标签栏随之展开）。
-    /// 只写名字，不带图标：四个图标加字挤不下，光图标又认不出。放不下就小一号。
-    private var modeBar: some View {
-        ViewThatFits(in: .horizontal) {
-            modeRow(titleFont: .subheadline)
-            modeRow(titleFont: .footnote)
-            modeRow(titleFont: .caption)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(Metrics.Spacing.xs)
-        .animation(.snappy, value: mode)
-        .sensoryFeedback(.selection, trigger: mode)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("视图")
-        .accessibilityIdentifier("journal-modes")
-    }
-
-    private func modeRow(titleFont: Font) -> some View {
-        FittedRow {
-            ForEach(JournalMode.allCases) { option in
-                let selected = option == mode
-                Button {
-                    if selected { router.scrollToTop(.journal) } else { mode = option }
-                } label: {
-                    SegmentLabel(title: option.title, titleFont: titleFont, selected: selected)
-                        .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
-                        .padding(.horizontal, 6)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: modeHeight - Metrics.Spacing.xs * 2)
-                        .background {
-                            if selected {
-                                Capsule()
-                                    .fill(Color.primary.opacity(0.065))
-                                    .overlay { Capsule().strokeBorder(Color.rim, lineWidth: 0.5) }
-                                    .matchedGeometryEffect(id: titleFont, in: modePill)
-                            }
-                        }
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.press)
-                .accessibilityLabel(Text(option.title))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .largeContent(option.title, image: option.symbol)
-            }
-        }
-    }
 
     /// 展开时 62（比 60 高的玻璃胶囊略大一点，照片 App 的比例），中心在同一条水平线上；收起时和小胶囊一样高（46）。
     private var plusSize: CGFloat { collapsed ? 46 : Metrics.primaryAction }
@@ -377,6 +358,72 @@ private struct FloatingTabBar: View {
         .padding(.horizontal, iconOnly ? 0 : Metrics.Spacing.l)
         .frame(minWidth: 46, minHeight: 46)
         .contentShape(.capsule)
+    }
+}
+
+/// 视图切换［列表 · 日历 · 照片 · 地图］：再点当前视图回到顶部（标签栏随之展开）。多高由外面给。
+/// 只写名字，不带图标：四个图标加字挤不下，光图标又认不出。放不下就小一号。
+/// 单独成一个视图，不读收起状态：标签栏收起、展开时它只是被摆得矮一点或高一点。
+private struct ModeBar: View {
+    @Binding var mode: JournalMode
+    /// 宽屏：这一排一直摆着，宽度是定的（`FloatingTabBar.wideModes`），高度跟着标签栏的收起、展开做动画。
+    let wide: Bool
+    @Environment(Router.self) private var router
+    @Namespace private var modePill
+
+    /// 宽屏上字最多缩到几成：15 号的字缩到这里，是三档字号里最小那档（12 号）再缩到七成那么大。
+    private static let smallest: CGFloat = 0.56
+
+    var body: some View {
+        Group {
+            if wide {
+                // 宽屏上不用 `ViewThatFits` 挑字号：高度在动画里每一帧都在变，它每被重新量一次就把三种字号的四项全部重排一遍，
+                // 是滑动中途标签栏一收起就掉帧的一大块。这里地方够，放不下（特别大的字）时四项一起收窄，字跟着缩。
+                row(titleFont: .subheadline, minimumScale: Self.smallest)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    row(titleFont: .subheadline)
+                    row(titleFont: .footnote)
+                    row(titleFont: .caption)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(Metrics.Spacing.xs)
+        .animation(.snappy, value: mode)
+        .sensoryFeedback(.selection, trigger: mode)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("视图")
+        .accessibilityIdentifier("journal-modes")
+    }
+
+    private func row(titleFont: Font, minimumScale: CGFloat = 0.7) -> some View {
+        FittedRow(tall: true) {
+            ForEach(JournalMode.allCases) { option in
+                let selected = option == mode
+                Button {
+                    if selected { router.scrollToTop(.journal) } else { mode = option }
+                } label: {
+                    SegmentLabel(title: option.title, titleFont: titleFont, minimumScale: minimumScale, selected: selected)
+                        .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background {
+                            if selected {
+                                Capsule()
+                                    .fill(Color.primary.opacity(0.065))
+                                    .overlay { Capsule().strokeBorder(Color.rim, lineWidth: 0.5) }
+                                    .matchedGeometryEffect(id: titleFont, in: modePill)
+                            }
+                        }
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(Text(option.title))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .largeContent(option.title, image: option.symbol)
+            }
+        }
     }
 }
 

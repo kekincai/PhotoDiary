@@ -32,16 +32,33 @@ struct TicketSegmented<Value: Hashable>: View {
 /// 平分的话，“Calendar”“カレンダー”这样长的名字会被单独缩小，挤在一格里。标签栏旁的视图切换、分段都用。
 struct FittedRow: Layout {
     var fills = true
+    /// 行高由外面给：给了高度就占满，各项不用自己带着高度。
+    /// 标签栏收起、展开时这一排的高度在做动画，各项自己要多大并没有变，这样就不用每一帧把四项重量一遍。
+    var tall = false
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
-        let total = ideal.reduce(0) { $0 + $1.width.rounded(.up) }
-        let width = fills ? proposal.width.map { $0.isFinite ? $0 : total } ?? total : total
-        return CGSize(width: width, height: ideal.map(\.height).max() ?? 0)
+    /// 各项自己要多大：量一遍，算尺寸和摆放共用。哪一项变了，系统会换一份新的（`updateCache` 默认重建）。
+    struct Sizes { var ideal: [CGSize]? }
+
+    func makeCache(subviews: Subviews) -> Sizes { Sizes() }
+
+    private func ideal(_ subviews: Subviews, _ cache: inout Sizes) -> [CGSize] {
+        if let sizes = cache.ideal, sizes.count == subviews.count { return sizes }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        cache.ideal = sizes
+        return sizes
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width.rounded(.up) }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Sizes) -> CGSize {
+        let ideal = ideal(subviews, &cache)
+        let total = ideal.reduce(0) { $0 + $1.width.rounded(.up) }
+        let width = fills ? proposal.width.map { $0.isFinite ? $0 : total } ?? total : total
+        let natural = ideal.map(\.height).max() ?? 0
+        let height = tall ? proposal.height.map { $0.isFinite ? $0 : natural } ?? natural : natural
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Sizes) {
+        let ideal = ideal(subviews, &cache).map { $0.width.rounded(.up) }
         let total = ideal.reduce(0, +)
         guard !subviews.isEmpty, total > 0 else { return }
         let spare = (bounds.width - total) / CGFloat(subviews.count)

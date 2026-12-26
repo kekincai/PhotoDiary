@@ -59,6 +59,8 @@ struct SegmentLabel: View {
     var glyph: String? = nil
     /// 名字的字号；空的就只留图标。
     var titleFont: Font? = .subheadline
+    /// 放不下时字最多缩到几成。
+    var minimumScale: CGFloat = 0.7
     let selected: Bool
 
     var body: some View {
@@ -71,7 +73,7 @@ struct SegmentLabel: View {
                     .overlay {
                         Text(title)
                             .fontWeight(selected ? .semibold : .medium)
-                            .minimumScaleFactor(0.7)
+                            .minimumScaleFactor(minimumScale)
                     }
                     .font(titleFont)
             }

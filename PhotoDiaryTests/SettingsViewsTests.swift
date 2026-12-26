@@ -103,6 +103,17 @@ struct SettingsViewsTests {
         #expect(width(true) > 60)
     }
 
+    /// 分段那一排（`FittedRow`）平时多高由各项自己定；`tall` 时外面给多高就占多高——标签栏的视图切换用它，
+    /// 高度在收起、展开的动画里变，各项不用跟着重量。
+    @Test func fittedRowFillsTheGivenHeightOnlyWhenTall() {
+        func height(tall: Bool) -> CGFloat {
+            UIHostingController(rootView: FittedRow(tall: tall) { Text(verbatim: "A"); Text(verbatim: "B") })
+                .sizeThatFits(in: CGSize(width: 300, height: 60)).height
+        }
+        #expect(height(tall: true) == 60)
+        #expect(height(tall: false) < 40)
+    }
+
     /// 深浅色三段：选中的那张平涂淡淡的水色，另外两张是纸色。
     @Test func appearanceSegmentsMarkTheSelectedOne() async throws {
         let picked = UIColor(PaperInks(brand: Self.brand, dark: false, high: false).picked)
