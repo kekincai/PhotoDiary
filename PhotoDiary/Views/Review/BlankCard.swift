@@ -79,9 +79,10 @@ struct BlankCard<Photo: View>: View {
     @Paper private var stock
     @Environment(\.colorScheme) private var scheme
     @Environment(\.cardPressed) private var pressed
+    @Environment(\.reviewGrowth) private var growth
 
     var body: some View {
-        let k = CardType.scale(type), layout = BlankCardLayout(type: k), inks = stock(), dark = scheme == .dark
+        let k = CardType.scale(type) * growth, layout = BlankCardLayout(type: k), inks = stock(), dark = scheme == .dark
         let paper = inks.ticket(dark: dark)
         func sheet(_ layer: BlankCardDrawing.Layer) -> some View {
             PaperCanvas(drawing: BlankCardDrawing(layer: layer, layout: layout, paper: paper, inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()

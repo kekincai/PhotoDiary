@@ -16,8 +16,8 @@ struct YearReviewView: View {
     @State private var index = 0
     @State private var hold = HoldStill()
     @State private var pull = PullDown()
-    /// 一页的宽度：点左边三分之一上一张，其余下一张。
-    @State private var pageWidth: CGFloat = 390
+    /// 一页多大：点左边三分之一上一张，其余下一张；卡片上的东西也按它定大小。
+    @State private var pageSize = YearPage().size
 
     private var cards: [YearCard] { YearCard.cards(for: review) }
     private var current: Int {
@@ -104,16 +104,16 @@ struct YearReviewView: View {
     }
 
     private func page(_ card: YearCard, active: Bool) -> some View {
-        YearCardView(card: card, review: review, active: active)
+        YearCardView(card: card, review: review, active: active, page: YearPage(size: pageSize))
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { pageSize = $0 }
             .padding(.top, 64)
             .padding(.bottom, 32)
             .contentShape(.rect)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
             // 点右边三分之二下一张，左边三分之一上一张（和“快拍”一样）。卡片里的按钮先拿到点按。
             .onTapGesture(coordinateSpace: .local) { location in
                 // 按住看了一会儿再松手，不算点。
                 guard !hold.swallowsTap(at: .now) else { return }
-                go(by: location.x < pageWidth / 3 ? -1 : 1)
+                go(by: location.x < pageSize.width / 3 ? -1 : 1)
             }
             .accessibilityElement(children: .contain)
     }
@@ -217,36 +217,81 @@ enum YearCard: Hashable {
 
 // MARK: 卡片
 
+/// 一页上的东西多大、怎么排：手机上是原样；屏幕大了跟着大，横着的大屏上照片在左、字在右。
+nonisolated struct YearPage: Equatable {
+    /// 一页里能排东西的地方（已经去掉上面的页点和下面的留白）。
+    var size = CGSize(width: 390, height: 700)
+
+    /// 横着的大屏。
+    var wide: Bool { size.width > size.height && size.width >= 900 }
+    /// 手机上是 1。竖着按宽和高里紧的那边放大，到一倍半为止；横着的大屏高度有限，照片和字并排，可以再大一些。
+    var k: CGFloat {
+        wide ? min(max(size.height / 420, 1), 1.8) : min(max(min(size.width / 390, size.height / 720), 1), 1.5)
+    }
+    /// 字跟着大一档。
+    var large: Bool { k >= 1.3 }
+    /// 封面那枚票、拍立得多宽。
+    var stamp: CGFloat { (260 * min(k, 1.6)).rounded() }
+    var polaroid: CGFloat { (200 * k).rounded() }
+    /// 字那一栏最宽多少；并排时照片和字隔多远。
+    var column: CGFloat { (360 * min(k, 1.25)).rounded() }
+    var gutter: CGFloat { (40 * k).rounded() }
+
+    var title: Font { large ? .largeTitle.weight(.semibold) : .title2.weight(.semibold) }
+    var row: Font { large ? .title3.weight(.semibold) : .headline }
+    var count: Font { large ? .body.monospacedDigit() : .subheadline.monospacedDigit() }
+}
+
 private struct YearCardView: View {
     let card: YearCard
     let review: YearInReview
     let active: Bool
+    let page: YearPage
 
     var body: some View {
         switch card {
         case .cover:
             // 和回顾页那枚是同一枚票：年份、篇数都印在它自己的纸边上。
-            YearStamp(review: review, width: 260) { id, size in DevelopingPhoto(id: id, active: active, pointSize: size) }
+            YearStamp(review: review, width: page.stamp) { id, size in DevelopingPhoto(id: id, active: active, pointSize: size) }
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
                 .rotationEffect(.degrees(-4))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("yearReviewCover")
         case .months:
-            MonthsCard(review: review, active: active)
+            MonthsCard(review: review, active: active, page: page)
         case .tags:
             RankedCard(title: String(localized: "标签", bundle: .app, locale: .app), items: review.tags,
-                       isTag: true, active: active)
+                       isTag: true, active: active, page: page)
         case .places:
             RankedCard(title: String(localized: "地点", bundle: .app, locale: .app), items: review.places,
-                       isTag: false, active: active)
+                       isTag: false, active: active, page: page)
         case .entry(let id):
             if let entry = review.highlights.first(where: { $0.id == id }) {
                 EntryCardPage(entry: entry, active: active)
             }
         case .share:
-            ShareCardPage(review: review)
+            ShareCardPage(review: review, page: page)
         }
+    }
+}
+
+/// 照片和字：平时上下叠着，横着的大屏上左右并排，都在页面正中。
+private struct YearSpread<Photo: View, Words: View>: View {
+    let page: YearPage
+    var spacing: CGFloat = 32
+    @ViewBuilder let photo: Photo
+    @ViewBuilder let words: Words
+
+    var body: some View {
+        Group {
+            if page.wide {
+                HStack(spacing: page.gutter * 2) { photo; words }
+            } else {
+                VStack(spacing: spacing) { photo; words }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -277,32 +322,35 @@ private struct Polaroid: View {
 private struct MonthsCard: View {
     let review: YearInReview
     let active: Bool
+    let page: YearPage
 
     var body: some View {
         let month = Calendar.diary.date(from: DateComponents(year: review.year, month: review.busiestMonth, day: 1)) ?? .now
         let monthName = DiaryDates.monthName(month)
-        VStack(spacing: 32) {
-            Spacer(minLength: 0)
+        YearSpread(page: page) {
             if let id = YearCard.months.photo(in: review) {
-                Polaroid(id: id, active: active, width: 200, tilt: 3)
+                Polaroid(id: id, active: active, width: page.polaroid, tilt: 3)
             }
-            Text("\(monthName)写得最多")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-            circles
-                .padding(.horizontal, 32)
-            Spacer(minLength: 0)
+        } words: {
+            VStack(spacing: 32) {
+                Text("\(monthName)写得最多")
+                    .font(page.title)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                circles
+                    .padding(.horizontal, page.wide ? 0 : 32)
+            }
         }
-        .frame(maxWidth: .infinity)
     }
 
-    private static let largest: CGFloat = 40
+    /// 最大的那个圆：屏幕大了跟着大。
+    private var largest: CGFloat { (40 * min(page.k, 1.4)).rounded() }
 
     private var circles: some View {
-        let sizes = MonthCircles.diameters(review.monthCounts, largest: Self.largest)
+        let largest = largest
+        let sizes = MonthCircles.diameters(review.monthCounts, largest: largest)
         let symbols = Self.monthSymbols
-        return Grid(horizontalSpacing: 6, verticalSpacing: 12) {
+        return Grid(horizontalSpacing: 6, verticalSpacing: page.large ? 18 : 12) {
             ForEach(0..<2, id: \.self) { row in
                 GridRow {
                     ForEach(row * 6..<(row + 1) * 6, id: \.self) { i in
@@ -311,9 +359,9 @@ private struct MonthsCard: View {
                                 // 一个月一篇都没写：只留一点淡淡的水色。
                                 .fill(i + 1 == review.busiestMonth ? Color.sun : Color.glyphTone.opacity(review.monthCounts[i] > 0 ? 1 : 0.45))
                                 .frame(width: sizes[i], height: sizes[i])
-                                .frame(height: Self.largest)
+                                .frame(height: largest)
                             Text(verbatim: symbols[i])
-                                .font(.caption2.weight(.medium).monospacedDigit()).fontDesign(.rounded)
+                                .font((page.large ? Font.footnote : .caption2).weight(.medium).monospacedDigit()).fontDesign(.rounded)
                                 .foregroundStyle(.white.opacity(0.6))
                                 .lineLimit(1)
                                 .fixedSize()
@@ -323,7 +371,7 @@ private struct MonthsCard: View {
                 }
             }
         }
-        .frame(maxWidth: 360)
+        .frame(maxWidth: (360 * min(page.k, 1.4)).rounded())
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.spokenCounts(review))
@@ -365,42 +413,41 @@ private struct RankedCard: View {
     let items: [YearInReview.Ranked]
     let isTag: Bool
     let active: Bool
+    let page: YearPage
 
     var body: some View {
-        VStack(spacing: 28) {
-            Spacer(minLength: 0)
+        YearSpread(page: page, spacing: 28) {
             if let cover = items.first?.cover {
-                Polaroid(id: cover, active: active, width: 200, tilt: isTag ? -3 : 2)
+                Polaroid(id: cover, active: active, width: page.polaroid, tilt: isTag ? -3 : 2)
             }
-            VStack(alignment: .leading, spacing: 14) {
+        } words: {
+            VStack(alignment: .leading, spacing: page.large ? 18 : 14) {
                 Text(title)
-                    .font(.title2.weight(.semibold))
+                    .font(page.title)
                     .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(items, id: \.name) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(isTag ? "glyph.tag" : "glyph.place")
-                            .font(.headline)
+                            .font(page.row)
                             .foregroundStyle(.white)
                             .accessibilityHidden(true)
                         Text(verbatim: item.name)
-                            .font(.headline)
+                            .font(page.row)
                             // 底色跟着照片走，主题色压在上面常常看不清（湖蓝压在紫上）：这里的字一律白，标签靠前面的荷札认。
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Spacer(minLength: 12)
                         Text("\(item.count) 篇")
-                            .font(.subheadline.monospacedDigit()).fontDesign(.rounded)
+                            .font(page.count).fontDesign(.rounded)
                             .foregroundStyle(.white.opacity(0.7))
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
-            .frame(maxWidth: 360)
-            .padding(.horizontal, 40)
-            Spacer(minLength: 0)
+            .frame(maxWidth: page.column)
+            .padding(.horizontal, page.wide ? 0 : 40)
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -442,9 +489,12 @@ private struct EntryCardPage: View {
 /// 最后一张：分享图的预览和分享按钮。
 private struct ShareCardPage: View {
     let review: YearInReview
+    let page: YearPage
     @Environment(\.brand) private var brand
 
     var body: some View {
+        // 屏幕大了相纸跟着大，到原大为止：再大就比导出的那张还大了。
+        let grow = min(page.k, 1.25)
         VStack(spacing: 28) {
             Spacer(minLength: 0)
             // 按自己的高度排（和导出的那张一样）：跟着下面 470 的框压矮的话，照片墙会缩成一小块、右边空一条。
@@ -453,8 +503,8 @@ private struct ShareCardPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .clipShape(.rect(cornerRadius: 6, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-                .scaleEffect(0.78)
-                .frame(height: 470)
+                .scaleEffect(0.78 * grow)
+                .frame(height: 470 * grow)
                 .accessibilityHidden(true)
             let shared = SharedYear(review: review, brand: brand)
             ShareLink(item: shared, preview: SharePreview(String(review.year), image: shared)) {

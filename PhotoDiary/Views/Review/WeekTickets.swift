@@ -142,10 +142,11 @@ struct WeekTickets: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.brand) private var brand
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.reviewGrowth) private var growth
     @Paper private var stock
 
     var body: some View {
-        let folded = typeSize.isAccessibilitySize, k = CardType.scale(type)
+        let folded = typeSize.isAccessibilitySize, k = CardType.scale(type) * growth
         GeometryReader { proxy in
             let layout = WeekTicketsLayout(width: proxy.size.width, type: k, folded: folded, pixel: stock.pixel)
             let names = DiaryDates.weekdaySymbols
@@ -162,7 +163,7 @@ struct WeekTickets: View {
             }
         }
         .frame(height: WeekTicketsLayout(width: 0, type: k, folded: folded, pixel: stock.pixel).size.height)
-        .frame(maxWidth: WeekTicketsLayout.widest, alignment: .leading)
+        .frame(maxWidth: WeekTicketsLayout.widest * growth, alignment: .leading)
     }
 
     private func drawing(_ layout: WeekTicketsLayout) -> WeekTicketsDrawing {

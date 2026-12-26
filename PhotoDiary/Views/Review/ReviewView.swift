@@ -14,6 +14,8 @@ struct ReviewView: View {
 
     /// 横着的 iPad：顶上排成两栏，和日记列表的两栏同一个界限。辅助功能大字号时还是一栏。
     private var spread: Bool { width >= SpreadLayout.spreadWidth && !typeSize.isAccessibilitySize }
+    /// 横着时空白明信片和荷札放大一档：屏幕大了，手机上的大小显得小。
+    private static let growth: CGFloat = 1.25
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -34,11 +36,12 @@ struct ReviewView: View {
                     YearsSection()
                 }
                 UnwrittenSection()
+                    .environment(\.reviewGrowth, spread ? Self.growth : 1)
                 SuggestionsSection()
                 if spread, !store.tagCounts.isEmpty {
                     // 横着的 iPad：挂荷札的杆和挂暖帘的竹竿排在一条线上，一左一右，和顶上的两栏对着。
                     HStack(alignment: .rod, spacing: 0) {
-                        TagsSection().frame(maxWidth: .infinity)
+                        TagsSection().frame(maxWidth: .infinity).environment(\.reviewGrowth, Self.growth)
                         SettingsSlip().frame(maxWidth: .infinity)
                     }
                 } else {
@@ -68,6 +71,11 @@ private extension Metrics {
     static let reviewTitleGap: CGFloat = 14
 }
 
+extension EnvironmentValues {
+    /// 横着的 iPad 上回顾页的纸件（七联票、空白明信片、荷札）放大多少；别处是 1。
+    @Entry var reviewGrowth: CGFloat = 1
+}
+
 private extension VerticalAlignment {
     /// 挂东西的那根杆的中线：横屏上标签的横杆和设置的竹竿对在这条线上。
     private enum Rod: AlignmentID {
@@ -81,6 +89,8 @@ private extension VerticalAlignment {
 private struct ReviewSpread: View {
     @State private var scene: CGFloat = 0
     @State private var week: CGFloat = 0
+    /// 右栏里能排多宽。
+    @State private var column: CGFloat = 0
 
     var body: some View {
         // 两栏一样宽，都不写死宽度：屏幕转回竖着时跟着收窄。右栏里各节自己留边，所以它往两边各多出一个页边距。
@@ -88,13 +98,16 @@ private struct ReviewSpread: View {
             SceneCard(fills: true)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { scene = $0 }
             VStack(alignment: .leading, spacing: 32) {
+                // 七联票放大到正好排满这一栏，到一倍三为止。
                 WeekSection()
+                    .environment(\.reviewGrowth, column > 0 ? min(max(column / WeekTicketsLayout.widest, 1), 1.3) : 1)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { week = $0 }
                 // 画有多高，年票就长到多高：两栏的下沿是同一条。
                 YearsSection(height: scene > 0 && week > 0 ? scene - week - 32 : nil)
             }
             .padding(.horizontal, -Metrics.page)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { column = $0 }
         }
         .padding(.horizontal, Metrics.page)
     }

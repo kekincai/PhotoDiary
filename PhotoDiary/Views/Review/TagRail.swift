@@ -155,6 +155,7 @@ private struct HangingTagPaper: View, Equatable {
 struct TagRail: View {
     let tags: [DiaryStore.TagCount]
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
+    @Environment(\.reviewGrowth) private var growth
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 每次滚到眼前轻轻晃一次：数第几次。
     @State private var swings = 0
@@ -170,7 +171,7 @@ struct TagRail: View {
             // 签的投影不被滚动区域裁掉。
             .scrollClipDisabled()
         }
-        .frame(height: TagRailLayout(counts: tags.map(\.count), type: CardType.scale(type)).size.height)
+        .frame(height: TagRailLayout(counts: tags.map(\.count), type: CardType.scale(type) * growth).size.height)
         .onScrollVisibilityChange(threshold: 0.6) { if $0, !reduceMotion { swings += 1 } }
     }
 }
@@ -181,6 +182,7 @@ struct HangingTags: View {
     let room: CGFloat
     var swings = 0
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
+    @Environment(\.reviewGrowth) private var growth
     @Paper private var stock
     @Environment(\.colorScheme) private var scheme
 
@@ -189,7 +191,7 @@ struct HangingTags: View {
     private static func shade(dark: Bool) -> Color { dark ? Color(red: 0.38, green: 0.34, blue: 0.27) : Color(red: 0.55, green: 0.48, blue: 0.36) }
 
     var body: some View {
-        let layout = TagRailLayout(counts: tags.map(\.count), room: room, type: CardType.scale(type)), dark = scheme == .dark
+        let layout = TagRailLayout(counts: tags.map(\.count), room: room, type: CardType.scale(type) * growth), dark = scheme == .dark
         HStack(alignment: .top, spacing: layout.gap) {
             ForEach(tags, id: \.name) { tag in
                 NavigationLink(value: Route.tag(tag.name)) { HangingTag(tag: tag, layout: layout, swings: swings) }
