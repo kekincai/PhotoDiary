@@ -211,7 +211,19 @@ struct WeekdayHeader: View {
     }
 }
 
-/// 只列出写过日记的月份（加上本月），写过的日子铺满照片。
+/// 日历上排哪些月：从本月一直排到最早写过的那个月，中间没写的月也排上，是一版空的。
+/// 只排写过的月份的话，12 月后面会直接跟着 10 月，看着像挨着的两个月；横着的 iPad 上一行两个月，并排的也就总是挨着的两个月。
+nonisolated enum CalendarRun {
+    /// `listed`：写过的月份（每月第一天）。回来的也是每月第一天，新的在前，一个月不漏。
+    static func months(through listed: [Date], today: Date = .now, calendar: Calendar = .diary) -> [Date] {
+        guard let current = calendar.dateInterval(of: .month, for: today)?.start else { return listed }
+        let newest = max(current, listed.max() ?? current), oldest = min(current, listed.min() ?? current)
+        let count = (calendar.dateComponents([.month], from: oldest, to: newest).month ?? 0) + 1
+        return (0..<count).compactMap { calendar.date(byAdding: .month, value: -$0, to: newest) }
+    }
+}
+
+/// 从本月到最早写过的那个月，一个月不漏（`CalendarRun`），写过的日子铺满照片。
 /// 点今天（没写）打开“从照片添加”；点过去的空日子，那天有没写的照片才打开，停在那天。
 struct CalendarContent: View {
     /// 横着的 iPad 上一行两个月，两版的边和列表的两栏对齐。
@@ -224,20 +236,20 @@ struct CalendarContent: View {
     @State private var looking: DayStamp?
 
     var body: some View {
-        let today = DayStamp.today
+        let today = DayStamp.today, months = CalendarRun.months(through: store.calendarMonths)
         Group {
             if columns > 1 {
                 // 每一版自己带左右边距（`MonthFrame`），两版之间收回来，正好是列表两栏的间距。
                 let between = MonthSpread.gap - SpreadLayout.cardInset * 2
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: between, alignment: .top), count: columns), spacing: 30) {
-                    ForEach(store.calendarMonths, id: \.self) { first in
+                    ForEach(months, id: \.self) { first in
                         MonthGrid(firstDay: first, today: today) { write(on: $0, today: today) }
                     }
                 }
                 .padding(.top, 20)
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(store.calendarMonths.enumerated()), id: \.element) { index, first in
+                    ForEach(Array(months.enumerated()), id: \.element) { index, first in
                         MonthGrid(firstDay: first, today: today) { write(on: $0, today: today) }
                             .padding(.top, index == 0 ? 20 : 30)
                     }
