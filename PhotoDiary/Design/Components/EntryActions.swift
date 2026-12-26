@@ -7,6 +7,8 @@ import UIKit
 /// 列表卡片、日历格子、照片网格都挂这一个。
 struct EntryContextMenu: ViewModifier {
     let entry: DiaryEntry
+    /// 被按的那张卡再画一遍（列表里的明信片才给）：横着的 iPad 上抬起来的是它自己。
+    var lift: (() -> AnyView)? = nil
     @Environment(Router.self) private var router
     @Environment(DiaryStore.self) private var store
     @Environment(\.brand) private var brand
@@ -29,7 +31,7 @@ struct EntryContextMenu: ViewModifier {
                 if entry.coordinate != nil { Button("在地图上看") { router.showOnMap(entry.id) } }
                 Button(entry.words.delete) { askDelete += 1 }
             }
-            .paperContextMenu(items: { items }) { _ in EntryPreview(entry: entry) }
+            .paperContextMenu(items: { items }, lift: lift) { _ in EntryPreview(entry: entry) }
     }
 
     private var items: [PaperMenuItem] {
@@ -120,7 +122,7 @@ struct EntryPreview: View {
 }
 
 extension View {
-    func entryContextMenu(_ entry: DiaryEntry) -> some View {
-        modifier(EntryContextMenu(entry: entry))
+    func entryContextMenu(_ entry: DiaryEntry, lift: (() -> AnyView)? = nil) -> some View {
+        modifier(EntryContextMenu(entry: entry, lift: lift))
     }
 }

@@ -85,13 +85,16 @@ struct PaperMenuButton<Label: View>: View {
 
 extension View {
     /// 长按（iPad、Mac 上也可以用右键）出菜单，上面浮起 `preview`。`preview` 收到被按的这一格有多大。
-    func paperContextMenu(items: @escaping () -> [PaperMenuItem], @ViewBuilder preview: @escaping (CGSize) -> some View) -> some View {
-        modifier(PaperContextMenu(items: items, preview: preview))
+    /// 被按的本身就是一张看得清的大卡时给 `lift`（这张卡再画一遍）：横着的 iPad 上不另浮预览，抬起来的就是它自己。
+    func paperContextMenu(items: @escaping () -> [PaperMenuItem], lift: (() -> AnyView)? = nil,
+                          @ViewBuilder preview: @escaping (CGSize) -> some View) -> some View {
+        modifier(PaperContextMenu(items: items, lift: lift, preview: preview))
     }
 }
 
 private struct PaperContextMenu<Preview: View>: ViewModifier {
     let items: () -> [PaperMenuItem]
+    let lift: (() -> AnyView)?
     let preview: (CGSize) -> Preview
     @Environment(\.brand) private var brand
     @State private var size: CGSize = .zero
@@ -106,7 +109,8 @@ private struct PaperContextMenu<Preview: View>: ViewModifier {
     }
 
     private func open(at origin: CGPoint) {
-        PaperMenus.shared.open(items(), from: CGRect(origin: origin, size: size), brand: brand, preview: AnyView(preview(size))) { isOpen = $0 }
+        PaperMenus.shared.open(items(), from: CGRect(origin: origin, size: size), brand: brand, preview: AnyView(preview(size)),
+                               lift: lift.map { AnyView($0().frame(width: size.width, height: size.height)) }) { isOpen = $0 }
     }
 }
 
@@ -171,6 +175,8 @@ struct PaperMenuPlacement: Equatable {
     var preview: CGRect? = nil
     /// 从卡的哪个位置长出来。
     var origin: UnitPoint
+    /// 长按时票条的哪一边别在卡上：歪的时候绕着这一边。
+    var pinned = HorizontalEdge.leading
 
     static let gap: CGFloat = 6
     /// 长按时票条别在明信片上：压住它的边。
@@ -189,19 +195,36 @@ struct PaperMenuPlacement: Equatable {
         return Self(menu: menu, origin: UnitPoint(x: unit(anchor.midX - menu.minX, menu.width), y: down ? 0 : 1))
     }
 
+    /// 横着的 iPad 上长按一张大卡：抬起来的就是这张卡自己，还在原地（露在屏幕外的挪进来），票条别在它的侧边、靠上。
+    /// 右边放得下就在右边，不行在左边；两边都不行（卡差不多一屏宽）压在卡的右上角里面。
+    static func lifted(_ anchor: CGRect, menu size: CGSize, in area: CGRect) -> Self {
+        let card = clamp(anchor, to: area), height = min(size.height, area.height)
+        let right = area.maxX - card.maxX + overlap >= size.width, left = card.minX - area.minX + overlap >= size.width
+        let x = right ? card.maxX - overlap : left ? card.minX + overlap - size.width : card.maxX - size.width - inset
+        let menu = clamp(CGRect(x: x, y: card.minY + inset, width: size.width, height: height), to: area)
+        return Self(menu: menu, preview: card, origin: UnitPoint(x: right ? 0 : 1, y: 0), pinned: right ? .leading : .trailing)
+    }
+
+    /// 票条别在大卡侧边时，离卡的上沿多远。
+    static let inset: CGFloat = 12
+
     /// 长按：预览浮在被按的那一格上，票条左边对齐别在它的下沿；下面放不下、上面放得下就别在上沿。
-    /// 上下排不开就把预览缩小；缩到一半还不够（横屏），左右并排。
-    static func context(_ anchor: CGRect, preview natural: CGSize, menu size: CGSize, in area: CGRect) -> Self {
+    /// 上下排不开就把预览缩小；缩到一半还不够（横屏），左右并排。`wide`（横着的 iPad）一律左右并排，预览不缩小：
+    /// 上下叠着会从屏幕顶顶到底，两边空着。
+    static func context(_ anchor: CGRect, preview natural: CGSize, menu size: CGSize, in area: CGRect, wide: Bool = false) -> Self {
         let height = min(size.height, area.height)
         let width = min(1, area.width / max(natural.width, 1))
         let stacked = min(width, (area.height - height + overlap) / max(natural.height, 1))
         let beside = min((area.width - size.width + overlap) / max(natural.width, 1), area.height / max(natural.height, 1), 1)
-        if stacked < 0.5, beside > stacked {
+        if wide || (stacked < 0.5 && beside > stacked) {
             let card = CGSize(width: natural.width * beside, height: natural.height * beside)
-            let x = min(max(anchor.midX - card.width / 2, area.minX), area.maxX - card.width + overlap - size.width)
+            // 宽屏上被按的那一格在右半边，票条就别在预览的左边：预览不用为了让出票条的地方离开那一格。
+            let right = !wide || anchor.midX <= area.midX, room = size.width - overlap
+            let x = right ? min(max(anchor.midX - card.width / 2, area.minX), area.maxX - card.width - room)
+                : max(min(anchor.midX - card.width / 2, area.maxX - card.width), area.minX + room)
             let preview = clamp(CGRect(x: x, y: anchor.midY - card.height / 2, width: card.width, height: card.height), to: area)
-            let menu = clamp(CGRect(x: preview.maxX - overlap, y: preview.minY, width: size.width, height: height), to: area)
-            return Self(menu: menu, preview: preview, origin: UnitPoint(x: 0, y: 0))
+            let menu = clamp(CGRect(x: right ? preview.maxX - overlap : preview.minX - room, y: preview.minY, width: size.width, height: height), to: area)
+            return Self(menu: menu, preview: preview, origin: UnitPoint(x: right ? 0 : 1, y: 0), pinned: right ? .leading : .trailing)
         }
         let scale = max(stacked, 0.2)
         let card = CGSize(width: natural.width * scale, height: natural.height * scale)
@@ -526,6 +549,8 @@ struct PaperMenuStage: View {
     let items: [PaperMenuItem]
     let anchor: CGRect
     var preview: AnyView? = nil
+    /// 被按的那张卡自己：够宽（横着的 iPad）时抬起来的是它，不另浮预览。
+    var lift: AnyView? = nil
     var keyboardTop: CGFloat = .infinity
     /// 从外面收起（链接来了、转屏）。
     var dismissals = PaperMenuDismissals()
@@ -550,11 +575,14 @@ struct PaperMenuStage: View {
             let safe = geo.frame(in: .global)
             let area = CGRect(x: safe.minX, y: safe.minY, width: safe.width, height: max(min(safe.maxY, keyboardTop) - safe.minY, 100))
                 .insetBy(dx: Self.margin, dy: Self.margin)
+            let wide = safe.width >= SpreadLayout.spreadWidth
+            let card = wide ? lift : nil
             let place = preview == nil ? PaperMenuPlacement.button(anchor, menu: menuSize, in: area)
-                : .context(anchor, preview: previewSize, menu: menuSize, in: area)
+                : card != nil ? .lifted(anchor, menu: menuSize, in: area)
+                : .context(anchor, preview: previewSize, menu: menuSize, in: area, wide: wide)
             ZStack(alignment: .topLeading) {
                 backdrop
-                if let preview, let frame = place.preview { lifted(preview, at: frame, area: area, safe: safe) }
+                if let shown = card ?? preview, let frame = place.preview { lifted(shown, at: frame, area: area, safe: safe) }
                 menu(place, area: area)
                     .offset(x: place.menu.minX - safe.minX, y: place.menu.minY - safe.minY)
             }
@@ -628,7 +656,8 @@ struct PaperMenuStage: View {
         }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { menuSize = $0 }
         // 别在明信片上的那条歪一点；从按钮出来的是正的。
-        .rotationEffect(preview == nil ? .zero : PaperMenuPlacement.tilt, anchor: .init(x: 0, y: place.origin.y))
+        .rotationEffect(preview == nil ? .zero : place.pinned == .leading ? PaperMenuPlacement.tilt : -PaperMenuPlacement.tilt,
+                        anchor: .init(x: place.pinned == .leading ? 0 : 1, y: place.origin.y))
         .allowsHitTesting(!leaving)
     }
 
@@ -718,14 +747,15 @@ final class PaperMenus {
         return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
     }
 
-    func open(_ items: [PaperMenuItem], from anchor: CGRect, brand: Color, preview: AnyView? = nil, onChange: @escaping (Bool) -> Void = { _ in }) {
+    func open(_ items: [PaperMenuItem], from anchor: CGRect, brand: Color, preview: AnyView? = nil, lift: AnyView? = nil,
+              onChange: @escaping (Bool) -> Void = { _ in }) {
         guard window == nil, !items.isEmpty, let scene = Self.scene else { return }
         let source = scene.keyWindow ?? scene.windows.first
         // iPad 上窗口不一定贴着屏幕边：换成窗口自己的坐标。
         let keyboardTop = keyboard.height > 0 ? (source?.convert(keyboard, from: scene.screen.coordinateSpace) ?? keyboard).minY : .infinity
         let dismissals = PaperMenuDismissals()
         let window = PaperMenuWindow(windowScene: scene)
-        let stage = PaperMenuStage(items: items, anchor: anchor, preview: preview, keyboardTop: keyboardTop, dismissals: dismissals) { [weak self] item in
+        let stage = PaperMenuStage(items: items, anchor: anchor, preview: preview, lift: lift, keyboardTop: keyboardTop, dismissals: dismissals) { [weak self] item in
             onChange(false)
             self?.chose(item)
         } onGone: { [weak self, weak window] in

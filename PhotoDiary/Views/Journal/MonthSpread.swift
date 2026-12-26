@@ -317,17 +317,21 @@ struct PostcardLink: View {
     @ScaledMetric(relativeTo: .footnote) private var type: CGFloat = 1
 
     var body: some View {
-        NavigationLink(value: Route.entry(entry.id)) {
-            ReplyCard(entry: entry, layout: layout.card(for: entry, slot: slot, type: type), namespace: namespace) {
-                AssetImage(id: entry.id, allowNetwork: slot != .row, pointSize: layout.photoSize(for: entry, slot: slot))
-            }
-            .contentShape(.rect)
-        }
+        NavigationLink(value: Route.entry(entry.id)) { card(namespace).contentShape(.rect) }
         .buttonStyle(.card)
-        .entryContextMenu(entry)
+        // 横着的 iPad 上长按，抬起来的就是这张卡自己：它比另浮的预览还大。
+        .entryContextMenu(entry) { AnyView(card(nil)) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entry.spokenSummary)
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+extension PostcardLink {
+    fileprivate func card(_ namespace: Namespace.ID?) -> some View {
+        ReplyCard(entry: entry, layout: layout.card(for: entry, slot: slot, type: type), namespace: namespace) {
+            AssetImage(id: entry.id, allowNetwork: slot != .row, pointSize: layout.photoSize(for: entry, slot: slot))
+        }
     }
 }
 
