@@ -5,7 +5,7 @@ struct RootView: View {
     @Environment(DiaryStore.self) private var store
     /// 只在冷启动时出现一次；切换语言重建界面时不再出现。
     @State private var splash = !LaunchSplash.finished && !Opening.finished
-    /// 首次安装、大版本变了之后的第一次启动：开屏换成开场片子；放不了再换回来。
+    /// 首次安装、版本号变了之后的第一次启动：开屏换成开场片子；放不了再换回来。
     @State private var opening = Opening.isDueNow
     /// 开屏整屏盖着的时候底下不挂界面，印按下去那一拍才挂。
     @State private var covered = !LaunchSplash.finished && !Opening.finished

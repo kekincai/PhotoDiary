@@ -1,6 +1,6 @@
 import XCTest
 
-/// 开场全片（`-playOpening` 强制放）：点一下就走，不点自己走；同一个大版本的下一次启动不放。
+/// 开场全片（`-playOpening` 强制放）：点一下就走，不点自己走；同一个版本的下一次启动不放。
 final class OpeningFilmTests: XCTestCase {
     private let language = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
 
@@ -56,21 +56,21 @@ final class OpeningFilmTests: XCTestCase {
         settings.terminate()
     }
 
-    /// 真实启动：大版本变了放（上次的记录用启动参数给），放过就记下，再启动是原来的开屏。
-    @MainActor func testPlaysOnlyWhenTheMajorVersionChanged() {
+    /// 真实启动：版本号变了放（上次的记录用启动参数给），放过就记下，再启动是原来的开屏。
+    @MainActor func testPlaysOnlyWhenTheVersionChanged() {
         // 片子只有三秒多，机器慢的时候可能等到能查界面时已经放完了：再来一次。
-        var app = launch(["-openingMajorVersion", "0"])
+        var app = launch(["-openingVersion", "0"])
         for _ in 0..<2 where !film(in: app).exists {
             app.terminate()
-            app = launch(["-openingMajorVersion", "0"])
+            app = launch(["-openingVersion", "0"])
         }
-        XCTAssertTrue(film(in: app).waitForExistence(timeout: 2), "大版本变了没有放片子")
+        XCTAssertTrue(film(in: app).waitForExistence(timeout: 2), "版本号变了没有放片子")
         app.terminate()
 
         app = launch([])
         let deadline = Date.now.addingTimeInterval(12)
         while Date.now < deadline, !destination(in: app).exists {
-            XCTAssertFalse(film(in: app).exists, "同一个大版本又放了一次片子")
+            XCTAssertFalse(film(in: app).exists, "同一个版本又放了一次片子")
         }
         XCTAssertTrue(destination(in: app).exists, "原来的开屏没有离开")
     }
