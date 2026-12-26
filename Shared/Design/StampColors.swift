@@ -49,8 +49,8 @@ extension Color {
                  lightHigh: light.withAlphaComponent(high), darkHigh: UIColor(white: 1, alpha: darkHigh))
     }
 
-    /// 页面底色：浅色是邮票的纸色，深色是夜空。
-    static let canvas = dynamic(light: 0xFBF9F4, dark: 0x0B121C, darkHigh: 0x000000)
+    /// 页面底色：浅色是白，深色是夜空。不用纸色（原来的 #FBF9F4 铺满一屏显黄，用户 2026-12-26 否掉的）；纸色只留给票、荷札这些纸做的东西。
+    static let canvas = dynamic(light: 0xFFFFFF, dark: 0x0B121C, darkHigh: 0x000000)
     /// 卡片纸面：比画布亮一层（深色模式下浮起一层）。
     static let paperCard = dynamic(light: 0xFFFFFE, dark: 0x131C29, darkHigh: 0x1A2330)
     /// 色块：那年今日横幅、本周写作、胶囊、照片加载前的底。

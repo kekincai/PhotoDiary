@@ -75,7 +75,7 @@
 
 ## 启动屏和开屏
 
-- **系统启动屏**（`Info.plist` 的 `UILaunchScreen`）：纸色底 `LaunchBackground`，正中一枚印 `LaunchMark`（96 pt，`DiarySeal.launchSize`）。
+- **系统启动屏**（`Info.plist` 的 `UILaunchScreen`）：白底 `LaunchBackground`（2026-12-26 起，和页面的底一样），正中一枚印 `LaunchMark`（96 pt，`DiarySeal.launchSize`）。
   系统会把启动屏的截图缓存下来，更新 App 也不一定重画：启动屏的图改了样子，就给图片集换个名字（上一版叫 `LaunchSeal`）。
 - **开屏**（`LaunchSplash`）：第一帧和启动屏一模一样。日记读好了（至少停 280 ms），印往下按一下（缩到 0.9 再弹回，一次轻的触感），整屏淡出。
   从出现到离开半秒左右。没有故事，不用人按，每次打开都一样。1.5 秒还没读好才显示转圈。
