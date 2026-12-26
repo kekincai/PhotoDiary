@@ -19,7 +19,7 @@ struct JournalMap<More: View>: View {
     @State private var raised: String?
     /// 手指正按着哪一枚票。
     @State private var pressed: String?
-    /// 选过地方、从“在地图上看”来的：镜头归用户，日记再读进来也不自己框。
+    /// 选过地方、从“在地图上看”来的：镜头归用户，日记再读进来也不自己框。手拖过、缩放过的也一样，那个记在 `eye.isHandled`。
     @State private var framed = false
     /// 上次开场时的镜头：日记还没读进来时先照着它画海陆。
     @AppStorage(JournalMode.mapHomeKey) private var lastHome = ""
@@ -150,7 +150,7 @@ struct JournalMap<More: View>: View {
 
     /// 开场范围：全部的票；跨了几个大洲、一屏放不下时先看最新那篇一带。
     private func frame(_ located: [DiaryEntry]) {
-        guard size.width > 0, !framed, raised == nil else { return }
+        guard size.width > 0, !framed, !eye.isHandled, raised == nil else { return }
         guard !located.isEmpty else {
             // 第一帧就要有海陆：上次停在哪里就先画哪里，头一回是富士山一带。
             guard eye.settled == nil else { return }
@@ -166,14 +166,14 @@ struct JournalMap<More: View>: View {
 
     // MARK: 去一处
 
-    /// 飞到这一处：近到看得清它和最近的邻居，但还留在自己画的地图上。
+    /// 飞到这一处：近到看得清它和最近的邻居，但还留在自己画的地图上。已经比这更近了就不往回拉，只把它挪到中间。
     private func visit(_ place: MapPlace, _ places: [MapPlace]) {
         framed = true
         raised = place.id
         let nearest = places.filter { $0.id != place.id }.map { max(abs(MapFrame.wrap($0.point.x - place.point.x)), abs($0.point.y - place.point.y)) }.min() ?? .infinity
         let meter = MKMapPointsPerMeterAtLatitude(place.point.coordinate.latitude)
         let scale = min(max(nearest / 112, MapEye.coast * 1.1 * meter), 1000 * meter)
-        eye.fly(to: look(at: place.point, scale: scale), by: travel)
+        eye.fly(to: look(at: place.point, scale: min(scale, eye.frame?.scale ?? scale)), by: travel)
     }
 
     private func open(_ place: MapPlace) {

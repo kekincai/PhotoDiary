@@ -20,6 +20,9 @@ import UIKit
     /// 390 点宽的手机上是一屏 100 公里和 117 公里。
     nonisolated static let street: Double = 256, coast: Double = 300
 
+    /// 手拖过、缩放过：镜头从此归用户，版面变了、日记再读进来都不替他重新框。
+    @ObservationIgnored fileprivate(set) var isHandled = false
+
     /// 直接换镜头时盖着淡过去的那一下：票先让开，再淡回来。
     private(set) var isVeiled = false
 
@@ -254,6 +257,8 @@ final class DiaryMapHost: UIView, MKMapViewDelegate, UIGestureRecognizerDelegate
     private var pressed: (id: String, at: CGPoint)?
     /// 点在空地上：把选中的那一处放下。
     private var blankTap: UITapGestureRecognizer?
+    /// 只看不拦的几个手势：拖、捏、双击、两指点。认出一个就是用户自己动了地图。
+    private var watchers: [UIGestureRecognizer] = []
 
     init(eye: MapEye) {
         self.eye = eye
@@ -271,6 +276,19 @@ final class DiaryMapHost: UIView, MKMapViewDelegate, UIGestureRecognizerDelegate
         tap.delegate = self
         addGestureRecognizer(tap)
         blankTap = tap
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handled)), pinch = UIPinchGestureRecognizer(target: self, action: #selector(handled))
+        // 触控板上两指滑也是拖地图。
+        pan.allowedScrollTypesMask = .all
+        let twice = UITapGestureRecognizer(target: self, action: #selector(handled)), both = UITapGestureRecognizer(target: self, action: #selector(handled))
+        twice.numberOfTapsRequired = 2
+        both.numberOfTouchesRequired = 2
+        watchers = [pan, pinch, twice, both]
+        for watcher in watchers {
+            watcher.cancelsTouchesInView = false
+            watcher.delaysTouchesEnded = false
+            watcher.delegate = self
+            addGestureRecognizer(watcher)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -326,6 +344,7 @@ final class DiaryMapHost: UIView, MKMapViewDelegate, UIGestureRecognizerDelegate
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         eye.land()
+        if watchers.contains(where: { $0 === g }) { return true }
         let onStamp = touches?.hit(touch.location(in: self)) != nil
         return g === blankTap ? !onStamp : onStamp
     }
@@ -336,6 +355,16 @@ final class DiaryMapHost: UIView, MKMapViewDelegate, UIGestureRecognizerDelegate
     }
 
     @objc private func tappedBlank() { touches?.blank() }
+
+    @objc private func handled(_ g: UIGestureRecognizer) {
+        guard g.state == .began || g.state == .ended else { return }
+        eye.isHandled = true
+        // 从一枚票上开始的拖、捏不算点了它：捏的时候一根手指按着票不动，松手也不飞过去。
+        if pressed != nil {
+            pressed = nil
+            touches?.press(nil)
+        }
+    }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
