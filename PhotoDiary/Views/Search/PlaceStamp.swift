@@ -142,9 +142,10 @@ struct PlaceStamp: View {
     @Paper private var stock
     @Environment(\.colorScheme) private var scheme
     @Environment(\.cardPressed) private var pressed
+    @Environment(\.paperGrowth) private var growth
 
     var body: some View {
-        let layout = PlaceStampLayout(type: CardType.scale(type)), inks = stock(), k = layout.type
+        let layout = PlaceStampLayout(type: CardType.scale(type) * growth), inks = stock(), k = layout.type
         let paper = inks.ticket(dark: scheme == .dark)
         ZStack(alignment: .topLeading) {
             PaperCanvas(drawing: PlaceStampDrawing(layout: layout, paper: paper, inks: inks, pixel: stock.pixel, pressed: pressed)).equatable()

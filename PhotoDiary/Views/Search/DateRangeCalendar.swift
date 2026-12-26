@@ -6,6 +6,10 @@ import SwiftUI
 struct DateRangeCalendar: View {
     /// 交回起止（哪一头都可以没有）；`search` 是按了票根的检索键，否则只是填好了先放着。
     var onDone: (_ from: DayStamp?, _ to: DayStamp?, _ search: Bool) -> Void
+    /// 横着的 iPad：屏幕矮，票和挂历上下叠着放不下（六行的月份要 840 多高），改成票在左、挂历在右；票是竖着的一张，上沿和挂条对齐。
+    var side = false
+    /// iPad 那么宽：弹层照挂历的高度开（系统给的那张只有 660 高，上下叠着时最后一行日子和页脚要滚才看得到），挂历一律六行，翻到哪个月都一样高。
+    var roomy = false
 
     @Environment(DiaryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -19,8 +23,10 @@ struct DateRangeCalendar: View {
     /// 翻月的方向：往后是 1。
     @State private var turn = 1
 
-    init(from: DayStamp?, to: DayStamp?, active: DateEnd, onDone: @escaping (DayStamp?, DayStamp?, Bool) -> Void) {
+    init(from: DayStamp?, to: DayStamp?, active: DateEnd, side: Bool = false, roomy: Bool = false, onDone: @escaping (DayStamp?, DayStamp?, Bool) -> Void) {
         self.onDone = onDone
+        self.side = side
+        self.roomy = roomy || side
         _from = State(initialValue: from)
         _to = State(initialValue: to)
         _active = State(initialValue: active)
@@ -33,18 +39,32 @@ struct DateRangeCalendar: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 0) {
-                    DateForm(title: String(localized: "选择日期", bundle: .app, locale: .app), from: from, to: to, active: active,
-                             pick: { end in withAnimation(.snappy) { active = end; show(end == .start ? from : to) } },
-                             search: { finish(search: true) })
-                        .padding(.horizontal, Metrics.page)
-                        .padding(.top, 16)
-                    wallCalendar
-                        .padding(.horizontal, Metrics.page)
-                        .padding(.top, 26)
-                    footRow.padding(.top, 10)
+                Group {
+                    if side {
+                        HStack(alignment: .top, spacing: Self.sideGap) {
+                            // 票的上沿和挂条对齐（挂耳在挂条上面，高 26）；清除、今天跟在票下面。
+                            VStack(spacing: 6) {
+                                form(upright: true)
+                                footRow.padding(.horizontal, -8)
+                            }
+                            .frame(width: Self.sideForm)
+                            .padding(.top, 26)
+                            wallCalendar.frame(width: Self.sideCalendar)
+                        }
+                        .padding(.top, 14)
+                    } else {
+                        VStack(spacing: 0) {
+                            form()
+                                .padding(.horizontal, Metrics.page)
+                                .padding(.top, 16)
+                            wallCalendar
+                                .padding(.horizontal, Metrics.page)
+                                .padding(.top, 26)
+                            footRow.padding(.horizontal, Metrics.page - 4).padding(.top, 10)
+                        }
+                        .frame(maxWidth: 560)
+                    }
                 }
-                .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 20)
             }
@@ -63,8 +83,19 @@ struct DateRangeCalendar: View {
             .sensoryFeedback(.selection, trigger: [from, to])
             .sensoryFeedback(.selection, trigger: month)
         }
+        // 并排时弹层照这两栏的大小开；上下叠着时只照高度开。都正好放下六行的月份。
+        .frame(idealWidth: side ? Self.sideForm + Self.sideGap + Self.sideCalendar + 48 : nil, idealHeight: side ? 680 : roomy ? 850 : nil)
         .presentationDetents([.large])
+        .presentationSizing(.form.fitted(horizontal: side, vertical: roomy))
         .presentationDragIndicator(.hidden)
+    }
+
+    private static let sideForm = TimePassLayout.uprightSize.width, sideGap: CGFloat = 28, sideCalendar: CGFloat = 528
+
+    private func form(upright: Bool = false) -> some View {
+        DateForm(title: String(localized: "选择日期", bundle: .app, locale: .app), from: from, to: to, active: active, upright: upright,
+                 pick: { end in withAnimation(.snappy) { active = end; show(end == .start ? from : to) } },
+                 search: { finish(search: true) })
     }
 
     private func finish(search: Bool) {
@@ -300,7 +331,6 @@ struct DateRangeCalendar: View {
                 .buttonStyle(.press)
             }
         }
-        .padding(.horizontal, Metrics.page - 4)
         .frame(minHeight: 44)
     }
 
@@ -321,7 +351,8 @@ struct DateRangeCalendar: View {
         let cal = Calendar.diary, today = DayStamp.today
         let leading = cal.leadingBlanks(before: month), count = cal.range(of: .day, in: .month, for: month)?.count ?? 30
         let list = (0..<count).map { DayStamp(cal.date(byAdding: .day, value: $0, to: month)!) }
-        // 这个月有几行就排几行，最后一行补满：罫线画到头。
+        // 这个月有几行就排几行，最后一行补满：罫线画到头。iPad 上一律六行：弹层照六行开，翻到哪个月都一样高。
+        let cells = roomy ? 42 : (leading + count + 6) / 7 * 7
         return LazyVGrid(columns: MonthColumns.plain.grid, spacing: MonthColumns.plain.spacing) {
             ForEach(Array(0..<leading), id: \.self) { _ in Color.clear.frame(height: Self.row).background(alignment: .top) { Self.rule }.accessibilityHidden(true) }
             ForEach(list, id: \.self) { day in
@@ -332,7 +363,7 @@ struct DateRangeCalendar: View {
                     .accessibilityValue(value(day))
                     .accessibilityAddTraits(day == from || day == to ? .isSelected : [])
             }
-            ForEach(Array((leading + count)..<((leading + count + 6) / 7 * 7)), id: \.self) { _ in Color.clear.frame(height: Self.row).background(alignment: .top) { Self.rule }.accessibilityHidden(true) }
+            ForEach(Array((leading + count)..<cells), id: \.self) { _ in Color.clear.frame(height: Self.row).background(alignment: .top) { Self.rule }.accessibilityHidden(true) }
         }
         .padding(.horizontal, 8)
         .background { Rectangle().fill(Color.paperCard).colorEffect(ShaderLibrary.paperGrain(.float(0.05))) }

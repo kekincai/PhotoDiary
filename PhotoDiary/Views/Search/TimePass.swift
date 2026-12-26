@@ -13,15 +13,22 @@ nonisolated struct TimePassLayout: Equatable {
     var low = false
     /// 能填的那张：两个格子高一些放得下年份，票根宽一些是个按得到的键。
     var form = false
+    /// 竖着的一张（横着的 iPad 上日历弹层里，和挂历并排）：两格上下叠着，票根在最下面。
+    var upright = false
 
     static func height(low: Bool, type: CGFloat) -> CGFloat { (low ? 58 : 82) * type }
+    /// 竖着的那张：带子、两格、箭头的空、票根。瘦长的一张，宽比高大约一比二，像一张车票竖过来；不撑到和挂历一样高（用户 2026-12-26 定）。
+    static let uprightSize = CGSize(width: 172, height: 22 + 12 * 2 + 96 * 2 + 32 + 72)
     /// 字比这个还大，一行就放不下两张。
     static let pairLimit: CGFloat = 1.2
 
     /// 能填的那张字放大以后票根和空隙不跟着一直宽下去：地方留给两个格子。
-    var stub: CGFloat { form ? min(58 * type, 74) : (low ? 46 : 36) * type }
-    var band: CGFloat { 21 * type }
-    var face: CGRect { CGRect(x: 0, y: band, width: size.width - stub, height: size.height - band) }
+    var stub: CGFloat { upright ? 72 * type : form ? min(58 * type, 74) : (low ? 46 : 36) * type }
+    var band: CGFloat { (upright ? 22 : 21) * type }
+    var face: CGRect {
+        upright ? CGRect(x: 0, y: band, width: size.width, height: max(size.height - band - stub, 0))
+            : CGRect(x: 0, y: band, width: size.width - stub, height: size.height - band)
+    }
 
     /// 起讫两个日子加箭头，字号是 1 时最宽占多少；票窄的时候照着收小。
     private static let datesWidth: CGFloat = 122
@@ -39,6 +46,10 @@ nonisolated struct TimePassLayout: Equatable {
 
     /// 空白票上两个等着填的框，中间隔着箭头。
     var boxes: [CGRect] {
+        if upright {
+            let side = 12 * type, gap = 32 * type, w = max(face.width - side * 2, 1), h = max((face.height - side * 2 - gap) / 2, 1)
+            return [CGRect(x: side, y: face.minY + side, width: w, height: h), CGRect(x: side, y: face.minY + side + h + gap, width: w, height: h)]
+        }
         let gap = form ? min(26 * type, 32) : 34 * type, side = form ? min(10 * type, 12) : 12 * type, w = max((face.width - side * 2 - gap) / 2, 1), h = (form ? 42 : 24) * type, y = face.midY - h / 2
         return [CGRect(x: side, y: y, width: w, height: h), CGRect(x: side + w + gap, y: y, width: w, height: h)]
     }
@@ -56,12 +67,26 @@ struct TimePassDrawing: PaperDrawing, Equatable {
 
     func marks(in size: CGSize) -> [TagDrawing.Mark] {
         // 右边、下边让出侧面；撕线落在整像素上。
-        let cut = (layout.face.width / pixel).rounded() * pixel, width = size.width - pixel, height = size.height - pixel * 2
-        func piece(_ w: CGFloat, first: Bool) -> Path {
-            TicketPiece.cell(CGSize(width: w, height: height), radius: 6 * layout.type, first: first, last: !first).outline()
+        let width = size.width - pixel, height = size.height - pixel * 2, radius = 6 * layout.type, clear = TicketTear.notch + 1
+        let body: Path, stub: Path, seam: CGRect, tear: Path
+        if layout.upright {
+            // 竖着的：撕线是横的，票根在下面。
+            let cut = (layout.face.maxY / pixel).rounded() * pixel, ends = TicketTear.notch + TicketTear.clearance
+            body = TicketPiece(size: CGSize(width: width, height: cut), tears: .bottom, radius: radius, hasSide: false).outline()
+            stub = TicketPiece(size: CGSize(width: width, height: height - cut), tears: .top, radius: radius, hasSide: false).outline()
+                .applying(CGAffineTransform(translationX: 0, y: cut))
+            seam = CGRect(x: clear, y: cut - 1, width: width - clear * 2, height: 2)
+            tear = TicketTear.line(from: CGPoint(x: ends, y: cut), to: CGPoint(x: width - ends, y: cut))
+        } else {
+            let cut = (layout.face.width / pixel).rounded() * pixel
+            func piece(_ w: CGFloat, first: Bool) -> Path {
+                TicketPiece.cell(CGSize(width: w, height: height), radius: radius, first: first, last: !first).outline()
+            }
+            body = piece(cut, first: true).subtracting(layout.blank ? Path() : layout.punch)
+            stub = piece(width - cut, first: false).applying(CGAffineTransform(translationX: cut, y: 0))
+            seam = CGRect(x: cut - 1, y: clear, width: 2, height: height - clear * 2)
+            tear = TicketTear.column(x: cut, height: height)
         }
-        let punch = layout.blank ? Path() : layout.punch
-        let body = piece(cut, first: true).subtracting(punch), stub = piece(width - cut, first: false).applying(CGAffineTransform(translationX: cut, y: 0))
         let whole = body.union(stub)
         var out: [TagDrawing.Mark] = []
         if !pressed { out.append(.init(name: "side", path: whole.applying(CGAffineTransform(translationX: pixel, y: pixel * 2)), color: inks.side)) }
@@ -69,9 +94,8 @@ struct TimePassDrawing: PaperDrawing, Equatable {
         out.append(.init(name: "stub", path: stub, color: inks.stub))
         out.append(.init(name: "band", path: Path(CGRect(x: 0, y: 0, width: size.width, height: layout.band)).intersection(whole), color: band))
         // 纸边一圈，撕线那一道不描。
-        out.append(.init(name: "edge", path: whole.strokedPath(StrokeStyle(lineWidth: pixel * 2)).intersection(whole)
-            .subtracting(Path(CGRect(x: cut - 1, y: TicketTear.notch + 1, width: 2, height: height - (TicketTear.notch + 1) * 2))), color: inks.edge))
-        out.append(.init(name: "tear", path: TicketTear.column(x: cut, height: height), color: inks.tear, line: StrokeStyle(lineWidth: pixel * 2)))
+        out.append(.init(name: "edge", path: whole.strokedPath(StrokeStyle(lineWidth: pixel * 2)).intersection(whole).subtracting(Path(seam)), color: inks.edge))
+        out.append(.init(name: "tear", path: tear, color: inks.tear, line: StrokeStyle(lineWidth: pixel * 2)))
         if layout.blank {
             for box in layout.boxes {
                 out.append(.init(name: "box", path: Path(roundedRect: box, cornerRadius: 3 * layout.type), color: inks.tear, line: StrokeStyle(lineWidth: pixel * 3, dash: [3.4, 2.8])))
@@ -111,9 +135,10 @@ struct TimePass: View {
     @Paper private var stock
     @Environment(\.colorScheme) private var scheme
     @Environment(\.cardPressed) private var pressed
+    @Environment(\.paperGrowth) private var growth
 
     var body: some View {
-        let k = CardType.scale(type), inks = stock(), dark = scheme == .dark
+        let k = CardType.scale(type) * growth, inks = stock(), dark = scheme == .dark
         GeometryReader { proxy in
             let layout = TimePassLayout(size: proxy.size, type: k, blank: days == nil, low: low), face = layout.face
             ZStack(alignment: .topLeading) {
@@ -197,6 +222,39 @@ struct TimePass: View {
     }
 }
 
+// MARK: 一行几张
+
+/// 一行票：按各自的份数分这一行的宽（`passWeight`，不写是 1）。能填的那张要放两个格子和检索键，和别的排在一行时占得多一些。
+struct TimePassRow: Layout {
+    var spacing: CGFloat = 12
+
+    struct Weight: LayoutValueKey { static let defaultValue: CGFloat = 1 }
+
+    private func widths(_ width: CGFloat, _ subviews: Subviews) -> [CGFloat] {
+        let weights = subviews.map { $0[Weight.self] }, unit = max(width - spacing * CGFloat(max(subviews.count - 1, 0)), 0) / max(weights.reduce(0, +), 1)
+        return weights.map { $0 * unit }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let heights = zip(subviews, widths(width, subviews)).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+        return CGSize(width: width, height: heights.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths(bounds.width, subviews)) {
+            view.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
+    }
+}
+
+extension View {
+    /// 在 `TimePassRow` 里占几份宽。
+    func passWeight(_ weight: CGFloat) -> some View { layoutValue(key: TimePassRow.Weight.self, value: weight) }
+}
+
 // MARK: 能填的空白票
 
 /// 填的是哪一头。
@@ -212,17 +270,20 @@ struct DateForm: View {
     let to: DayStamp?
     /// 正在填的那一格描主题色。
     var active: DateEnd? = nil
+    /// 竖着的一张：两格上下叠着，检索键在最下面。
+    var upright = false
     let pick: (DateEnd) -> Void
     let search: () -> Void
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
     @Paper private var stock
     @Environment(\.colorScheme) private var scheme
     @Environment(\.brand) private var brand
+    @Environment(\.paperGrowth) private var growth
 
     var body: some View {
-        let k = CardType.scale(type), inks = stock(), dark = scheme == .dark, ready = from != nil || to != nil
+        let k = CardType.scale(type) * growth, inks = stock(), dark = scheme == .dark, ready = from != nil || to != nil
         GeometryReader { proxy in
-            let layout = TimePassLayout(size: proxy.size, type: k, blank: true, form: true), face = layout.face, boxes = layout.boxes
+            let layout = TimePassLayout(size: proxy.size, type: k, blank: true, form: true, upright: upright), face = layout.face, boxes = layout.boxes
             ZStack(alignment: .topLeading) {
                 PaperCanvas(drawing: TimePassDrawing(layout: layout, paper: inks.ticket(dark: dark), band: .glyphTone, inks: inks, pixel: stock.pixel)).equatable()
                     .cardShadow(dark: dark, pressed: false)
@@ -233,8 +294,10 @@ struct DateForm: View {
                     .offset(x: 10 * k)
                     .accessibilityAddTraits(.isHeader)
                 box(.start, from, boxes[0], k, inks.ink)
-                TimePassArrow(color: inks.ink).frame(width: 16 * k, height: 14 * k)
-                    .position(x: (boxes[0].maxX + boxes[1].minX) / 2, y: boxes[0].midY)
+                // 竖着的那张箭头朝下。
+                TimePassArrow(color: inks.ink).frame(width: (upright ? 18 : 16) * k, height: 14 * k)
+                    .rotationEffect(.degrees(upright ? 90 : 0))
+                    .position(x: upright ? boxes[0].midX : (boxes[0].maxX + boxes[1].minX) / 2, y: upright ? (boxes[0].maxY + boxes[1].minY) / 2 : boxes[0].midY)
                 box(.end, to, boxes[1], k, inks.ink)
                 Button(action: search) {
                     ZStack {
@@ -246,15 +309,16 @@ struct DateForm: View {
                                 .glyphTones()
                         }
                     }
-                    .frame(width: layout.stub, height: max(face.height, 0))
+                    .frame(width: upright ? max(face.width, 0) : layout.stub, height: upright ? layout.stub : max(face.height, 0))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.press)
-                .offset(x: face.maxX, y: face.minY)
+                .offset(x: upright ? 0 : face.maxX, y: upright ? face.maxY : face.minY)
                 .accessibilityLabel(Text("检索"))
             }
         }
-        .frame(height: TimePassLayout.height(low: false, type: k))
+        .frame(width: upright ? TimePassLayout.uprightSize.width * k : nil,
+               height: upright ? TimePassLayout.uprightSize.height * k : TimePassLayout.height(low: false, type: k))
     }
 
     private func box(_ end: DateEnd, _ day: DayStamp?, _ rect: CGRect, _ k: CGFloat, _ ink: Color) -> some View {
@@ -267,11 +331,13 @@ struct DateForm: View {
                     shape.strokeBorder(brand, lineWidth: 1.5)
                 }
                 if let day {
+                    // 竖着的那张格子大，日子跟着大。
                     VStack(spacing: -1 * k) {
-                        Text(verbatim: DiaryDates.year(day.date)).font(.system(size: 9.5 * k, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(ink.opacity(0.62))
-                        Text(verbatim: DiaryDates.postmark(day.date)).font(.system(size: 17.5 * k, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(ink)
+                        Text(verbatim: DiaryDates.year(day.date)).font(.system(size: (upright ? 12 : 9.5) * k, weight: .semibold, design: .rounded).monospacedDigit()).foregroundStyle(ink.opacity(0.62))
+                        Text(verbatim: DiaryDates.postmark(day.date)).font(.system(size: (upright ? 28 : 17.5) * k, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(ink)
                     }
                     .lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 6)
                 }
             }
             .frame(width: rect.width, height: rect.height)

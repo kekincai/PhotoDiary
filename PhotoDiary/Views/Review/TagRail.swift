@@ -157,7 +157,7 @@ private struct HangingTagPaper: View, Equatable {
 struct TagRail: View {
     let tags: [DiaryStore.TagCount]
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
-    @Environment(\.reviewGrowth) private var growth
+    @Environment(\.paperGrowth) private var growth
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 每次滚到眼前轻轻晃一次：数第几次。
     @State private var swings = 0
@@ -184,7 +184,7 @@ struct HangingTags: View {
     let room: CGFloat
     var swings = 0
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
-    @Environment(\.reviewGrowth) private var growth
+    @Environment(\.paperGrowth) private var growth
     @Paper private var stock
     @Environment(\.colorScheme) private var scheme
 

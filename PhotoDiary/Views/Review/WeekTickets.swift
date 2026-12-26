@@ -142,7 +142,7 @@ struct WeekTickets: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.brand) private var brand
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.reviewGrowth) private var growth
+    @Environment(\.paperGrowth) private var growth
     @Paper private var stock
 
     var body: some View {

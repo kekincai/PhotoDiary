@@ -50,6 +50,11 @@ nonisolated enum CardType {
     static func scale(_ type: CGFloat) -> CGFloat { min(max(type, 1), largest) }
 }
 
+extension EnvironmentValues {
+    /// iPad 那么宽的屏幕上纸件再放大多少，乘在 `CardType.scale` 上：回顾页的七联票、空白明信片、荷札，搜索页的地点票、定期券。别处是 1。
+    @Entry var paperGrowth: CGFloat = 1
+}
+
 // MARK: 按下
 
 extension EnvironmentValues {

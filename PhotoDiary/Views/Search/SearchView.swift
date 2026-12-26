@@ -50,6 +50,13 @@ struct SearchView: View {
     @Environment(\.assistiveTechnology) private var assistive
     /// 地点那一排的高度、时间一行几张跟着字号走，和票自己算的一样。
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// 这一页有多大。
+    @State private var page: CGSize = .zero
+    private var width: CGFloat { page.width }
+    /// iPad 那么宽（竖着也算；分屏窄到手机那么宽不算）：地点票、定期券放大一档，时间那几张排成一行。
+    private var roomy: Bool { width >= 700 && !typeSize.isAccessibilitySize }
+    private var growth: CGFloat { roomy ? 1.25 : 1 }
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
     private var isTypingTag: Bool { trimmed.hasPrefix("#") || trimmed.hasPrefix("＃") }
@@ -92,6 +99,7 @@ struct SearchView: View {
             .background { ScrollToTop(trigger: ["\(slipRequests)"], animated: !reduceMotion) }
         }
         .background(Color.canvas.ignoresSafeArea())
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { page = $0 }
         .scrollDismissesKeyboard(.immediately)
         // 有筛选条件时，往下拉到底再松手就清掉：一面镜子里的富士随着下拉沉下去，拉够了镜面变成主题色。
         .onScrollGeometryChange(for: CGFloat.self) { geo in
@@ -155,7 +163,7 @@ struct SearchView: View {
         }
         .sensoryFeedback(.selection, trigger: [tags.count, place == nil ? 0 : 1, range == .any ? 0 : 1, pickedRanges])
         .sheet(item: $picking) { end in
-            DateRangeCalendar(from: customFrom, to: customTo, active: end) { from, to, search in
+            DateRangeCalendar(from: customFrom, to: customTo, active: end, side: page.width >= SpreadLayout.spreadWidth && page.width > page.height, roomy: roomy) { from, to, search in
                 customFrom = from
                 customTo = to
                 if from == nil, to == nil {
@@ -214,15 +222,16 @@ struct SearchView: View {
                 }
                 .contentMargins(.horizontal, Metrics.page, for: .scrollContent)
                 .scrollIndicators(.hidden)
-                .frame(height: PlaceStampLayout(type: CardType.scale(type)).size.height)
+                .frame(height: PlaceStampLayout(type: CardType.scale(type) * growth).size.height)
                 // 纸的侧面、按下时沉下去的那一点不被滚动区域裁掉。
                 .scrollClipDisabled()
+                .environment(\.paperGrowth, growth)
             }
 
             groupTitle(String(localized: "时间", bundle: .app, locale: .app)).padding(.top, 28)
             VStack(spacing: 10) {
                 ForEach(timeRows, id: \.self) { row in
-                    HStack(spacing: 12) {
+                    TimePassRow(spacing: 12) {
                         ForEach(row, id: \.self) { option in
                             if option == .custom {
                                 // 自己填的那张：点哪一格填哪一头，按票根才检索；两格都空着时按票根先去填。
@@ -232,6 +241,8 @@ struct SearchView: View {
                                              focused = false
                                              if customFrom == nil, customTo == nil { picking = .start } else { range = .custom; pickedRanges += 1 }
                                          })
+                                    // 和别的票排在一行时宽一些：两个格子加检索键。
+                                    .passWeight(row.count > 1 ? 1.6 : 1)
                             } else {
                                 Button { focused = false; range = option } label: { timePass(option, low: row.count == 1) }
                                     .buttonStyle(.card)
@@ -241,15 +252,18 @@ struct SearchView: View {
                 }
             }
             .padding(.horizontal, Metrics.page)
+            .environment(\.paperGrowth, growth)
         }
     }
 
     /// 一行放哪几张票：上面两张现成的；那年今日有日记时自己一行；最后是自己填的那张，独占一行才放得下两格和检索键。
-    /// 字大了一行放不下两张，就一行一张。
+    /// 字大了一行放不下两张，就一行一张。iPad 那么宽时全排在一行，两头顶到页边。
     private var timeRows: [[Range]] {
         let large = CardType.scale(type) > TimePassLayout.pairLimit
+        let recalled: [Range] = store.onThisDay.isEmpty ? [] : [.onThisDay]
+        if roomy, !large { return [[.month, .year] + recalled + [.custom]] }
         let ready: [[Range]] = large ? [[.month], [.year]] : [[.month, .year]]
-        return ready + (store.onThisDay.isEmpty ? [] : [[.onThisDay]]) + [[.custom]]
+        return ready + recalled.map { [$0] } + [[.custom]]
     }
 
     /// 一段时间是一张定期券。票面上的起讫就是筛选用的范围，篇数是点进去看到的。
@@ -273,7 +287,7 @@ struct SearchView: View {
     /// 一个地点是一枚纪念邮票：封面是这个地点的代表照片，浏览时不换；戳上的日子是封面那一篇的。
     private func placeStamp(_ item: DiaryStore.PlaceGroup) -> some View {
         let day = store.entry(item.cover)?.displayDate
-        return CardPhoto(id: item.cover, pointSize: PlaceStampLayout(type: CardType.scale(type)).picture.size) {
+        return CardPhoto(id: item.cover, pointSize: PlaceStampLayout(type: CardType.scale(type) * growth).picture.size) {
             PlaceStamp(name: item.name, count: item.count, date: day.map(DiaryDates.postmark) ?? "", year: day.map(DiaryDates.year) ?? "", picture: $0)
         }
     }
@@ -456,7 +470,19 @@ struct SearchView: View {
 
     // MARK: 查询单：标题下面，跟着滚走；写了字才吸顶
 
+    /// iPad 那么宽时查询单还是手机上那样的长短，自己一行、居中：不拉成横贯一屏的一条，也不顶到角上（用户 2026-12-26 定）。
     private var searchBar: some View {
+        slip
+            .frame(maxWidth: roomy ? Self.slipWidth : .infinity)
+            .padding(.horizontal, Metrics.page)
+            .padding(.top, 6)
+            .padding(.bottom, 10)
+            .frame(maxWidth: .infinity, alignment: roomy ? .center : .leading)
+    }
+
+    private static let slipWidth: CGFloat = 420
+
+    private var slip: some View {
         HStack(spacing: 0) {
             Image("glyph.search")
                 .glyphTones()
@@ -487,11 +513,6 @@ struct SearchView: View {
         .paperField(cornerRadius: 6)
         .animation(reduceMotion ? nil : .snappy, value: query.isEmpty)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .frame(maxWidth: 640)
-        .padding(.horizontal, Metrics.page)
-        .padding(.top, 6)
-        .padding(.bottom, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// 再点标签栏里的“搜索”：先回到起点；已在起点就开始输入（系统标签栏的做法）。

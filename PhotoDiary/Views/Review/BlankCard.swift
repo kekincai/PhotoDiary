@@ -79,7 +79,7 @@ struct BlankCard<Photo: View>: View {
     @Paper private var stock
     @Environment(\.colorScheme) private var scheme
     @Environment(\.cardPressed) private var pressed
-    @Environment(\.reviewGrowth) private var growth
+    @Environment(\.paperGrowth) private var growth
 
     var body: some View {
         let k = CardType.scale(type) * growth, layout = BlankCardLayout(type: k), inks = stock(), dark = scheme == .dark

@@ -37,20 +37,20 @@ struct ReviewView: View {
                 }
                 OnThisDaySection()
                 if !spread {
-                    WeekSection().environment(\.reviewGrowth, weekGrowth)
-                    YearsSection().environment(\.reviewGrowth, roomy ? Self.growth : 1)
+                    WeekSection().environment(\.paperGrowth, weekGrowth)
+                    YearsSection().environment(\.paperGrowth, roomy ? Self.growth : 1)
                 }
                 UnwrittenSection()
-                    .environment(\.reviewGrowth, roomy ? Self.growth : 1)
+                    .environment(\.paperGrowth, roomy ? Self.growth : 1)
                 SuggestionsSection()
                 if spread, !store.tagCounts.isEmpty {
                     // 横着的 iPad：挂荷札的杆和挂暖帘的竹竿排在一条线上，一左一右，和顶上的两栏对着。
                     HStack(alignment: .rod, spacing: 0) {
-                        TagsSection().frame(maxWidth: .infinity).environment(\.reviewGrowth, Self.growth)
+                        TagsSection().frame(maxWidth: .infinity).environment(\.paperGrowth, Self.growth)
                         SettingsSlip().frame(maxWidth: .infinity)
                     }
                 } else {
-                    TagsSection().environment(\.reviewGrowth, roomy ? Self.growth : 1)
+                    TagsSection().environment(\.paperGrowth, roomy ? Self.growth : 1)
                     SettingsSlip()
                 }
             }
@@ -74,11 +74,6 @@ struct ReviewView: View {
 private extension Metrics {
     /// 节标题到内容，和搜索页一样。
     static let reviewTitleGap: CGFloat = 14
-}
-
-extension EnvironmentValues {
-    /// 横着的 iPad 上回顾页的纸件（七联票、空白明信片、荷札）放大多少；别处是 1。
-    @Entry var reviewGrowth: CGFloat = 1
 }
 
 private extension VerticalAlignment {
@@ -105,7 +100,7 @@ private struct ReviewSpread: View {
             VStack(alignment: .leading, spacing: 32) {
                 // 七联票放大到正好排满这一栏，到一倍三为止。
                 WeekSection()
-                    .environment(\.reviewGrowth, column > 0 ? min(max(column / WeekTicketsLayout.widest, 1), 1.3) : 1)
+                    .environment(\.paperGrowth, column > 0 ? min(max(column / WeekTicketsLayout.widest, 1), 1.3) : 1)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { week = $0 }
                 // 画有多高，年票就长到多高：两栏的下沿是同一条。
                 YearsSection(height: scene > 0 && week > 0 ? scene - week - 32 : nil)
@@ -312,7 +307,7 @@ private struct YearsSection: View {
     @Environment(\.colorScheme) private var scheme
     @State private var open: YearInReview?
     @State private var title: CGFloat = 0
-    @Environment(\.reviewGrowth) private var growth
+    @Environment(\.paperGrowth) private var growth
     /// 横着的 iPad 上排在右栏：整节这么高，票跟着长大；滑出栏的票不盖到左边那幅画上。
     var height: CGFloat? = nil
 
