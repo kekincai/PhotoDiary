@@ -12,6 +12,18 @@ nonisolated struct MemoryCardLayout: Equatable {
     static let corner: CGFloat = 3
     /// 照片的高比宽。
     static let pictureAspect: CGFloat = 0.72
+
+    /// 竖着的 iPad 上明信片排在那幅画的右边，这一栏多宽。`room`：两样加起来能用的宽；`extra`：这一栏除了照片那一块还有多高
+    /// （和宽度无关，量出来的，还没量到时先按四成三）。两边一样高：(room − 卡宽) × 画的高宽比 = 卡宽 × 照片的高宽比 + extra。
+    static func column(besideScene room: CGFloat, sceneAspect: CGFloat, extra: CGFloat?) -> CGFloat {
+        extra.map { min(max(((room * sceneAspect - $0) / (sceneAspect + pictureAspect)).rounded(), 300), room / 2) } ?? (room * 0.43).rounded()
+    }
+
+    /// 横着的 iPad 上明信片排在“还没写的照片”左边，这一栏多宽：由右边那两行的高 `blanks` 定；
+    /// 右边没有照片（只有一句话，很矮）或者还没量到时用手机上的大小。
+    static func column(besideBlanks blanks: CGFloat, extra: CGFloat?) -> CGFloat {
+        extra.flatMap { blanks > 300 ? min(max(((blanks - $0) / pictureAspect).rounded(), 320), 620) : nil } ?? 390
+    }
     var picture: CGRect { CGRect(x: Self.margin, y: Self.margin, width: max(width - Self.margin * 2, 1), height: (max(width - Self.margin * 2, 1) * Self.pictureAspect).rounded()) }
 
     /// 宽屏上票和戳跟着大一点。

@@ -53,6 +53,7 @@
 		30CE5BC0487BDA37B5FFFB98 /* PaperField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392A83281080281EACE3DF55 /* PaperField.swift */; };
 		30DBFE59442AF451E2846E68 /* PlaceNamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AFE1BB90B9A08FC23F3D15B /* PlaceNamer.swift */; };
 		32C373594E761588228DF608 /* JournalLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 402F693C2297E02B450E13A0 /* JournalLayoutTests.swift */; };
+		34439ED494CAEBBA014D58C5 /* PadLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96AB3FBEE9126197D3207CE1 /* PadLayoutTests.swift */; };
 		34F0FEA59EBAE0ED4306694E /* Coast.metal in Sources */ = {isa = PBXBuildFile; fileRef = A9F74D2876AA5B68EFCF8D4E /* Coast.metal */; };
 		362BB035FA9AD803586BC188 /* TagLabelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8D0E9F55F9DE3E70EA3359 /* TagLabelTests.swift */; };
 		36411BAFB6DE0E0A18FCE36A /* CaptionFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2BDEAEA7193F206C7622EF9 /* CaptionFilter.swift */; };
@@ -537,6 +538,7 @@
 		945F6FD9BECFE5B31AE01C01 /* MapTicket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapTicket.swift; sourceTree = "<group>"; };
 		94AB6343B51BCC98F61F83A3 /* DiaryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryStoreTests.swift; sourceTree = "<group>"; };
 		95CF8BF17A69975A9D7DB64E /* WidgetBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridgeTests.swift; sourceTree = "<group>"; };
+		96AB3FBEE9126197D3207CE1 /* PadLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLayoutTests.swift; sourceTree = "<group>"; };
 		97EE9861ECCF4F7F44FF1651 /* ShareCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCard.swift; sourceTree = "<group>"; };
 		99894C7489F9ADDB80585096 /* ShaderWarmup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderWarmup.swift; sourceTree = "<group>"; };
 		99FCF4A837647EB2008638EC /* AppLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocalization.swift; sourceTree = "<group>"; };
@@ -924,6 +926,7 @@
 				AB1D87EEC1CB035E471605B3 /* MapClusterTests.swift */,
 				A967AABB5A1E5192A64D647B /* NoteDialogTests.swift */,
 				875AC9322A1C3558769476AD /* OpeningTests.swift */,
+				96AB3FBEE9126197D3207CE1 /* PadLayoutTests.swift */,
 				A152A30D6B534BC688FA75F4 /* PaperChromeTests.swift */,
 				F4A3A2174E4D58E125BCCEB2 /* PaperMenuTests.swift */,
 				45C5BCD937079F5C44128A67 /* PaperPiecesTests.swift */,
@@ -1507,6 +1510,7 @@
 				6DBDFF8FA28EDECA70474956 /* MapClusterTests.swift in Sources */,
 				F85E4FF2ED575CB3861AFBDD /* NoteDialogTests.swift in Sources */,
 				EBC258C51C2BCB1A47C42517 /* OpeningTests.swift in Sources */,
+				34439ED494CAEBBA014D58C5 /* PadLayoutTests.swift in Sources */,
 				162FB61DD7DBCA3370339DEB /* PaperChromeTests.swift in Sources */,
 				64749A96D76FABDC2E9D0CE6 /* PaperMenuTests.swift in Sources */,
 				B0F559B406D9AEBDD6CF676F /* PaperPiecesTests.swift in Sources */,

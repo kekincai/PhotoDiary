@@ -183,7 +183,7 @@ class DiaryUITestCase: XCTestCase {
     }
 
     /// 打开设置：入口在回顾页最底下（一道暖帘）。关掉以后停在回顾页。英文界面下把三处文字换成英文的传进来。
-    @MainActor func openSettings(tab: String = "回顾", door text: String = "外观、印章、提醒", title: String = "设置",
+    @MainActor func openSettings(tab: String = "回顾", door text: String = "外观、提醒、语言", title: String = "设置",
                                  file: StaticString = #filePath, line: UInt = #line) {
         openTab(tab, file: file, line: line)
         let door = button(containing: text)
@@ -305,6 +305,7 @@ class DiaryUITestCase: XCTestCase {
     }
 
     /// 收尾：把测试写在空白照片上的日记清掉（编辑成空、清除说明），照片回到空白，下次还能用。
+    /// 清掉以后这一篇没了，详情页自己退回上一页，不停在“这一篇已经不在了”那枚空票上。
     @MainActor func clearDiary(containing mark: String, file: StaticString = #filePath, line: UInt = #line) {
         openEntry(mark)
         tap(app.buttons["编辑"])
@@ -316,6 +317,8 @@ class DiaryUITestCase: XCTestCase {
         tap(app.buttons["清除说明"], "清除说明的确认")
         allowPhotoChangeIfAsked()
         assertAlive(file: file, line: line)
+        XCTAssertTrue(app.buttons["追加感想"].waitForNonExistence(timeout: 10), "清除说明以后还停在详情页", file: file, line: line)
+        XCTAssertFalse(app.staticTexts["这一篇已经不在了"].exists, "清除说明以后停在了空票上，没有退回上一页", file: file, line: line)
         goToJournalRoot()
         XCTAssertTrue(button(containing: mark).waitForNonExistence(timeout: 10), "清除后日记还在列表里", file: file, line: line)
     }

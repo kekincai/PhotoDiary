@@ -168,8 +168,7 @@ struct SearchView: View {
                 customTo = to
                 if from == nil, to == nil {
                     if range == .custom { range = .any }
-                } else if search || isFiltering {
-                    // 已经在看结果了（从那枚空白的签进来的）：这时没有票可以“先放着”，填好按完成就是筛。
+                } else if Self.appliesPickedDates(search: search, filtering: isFiltering) {
                     range = .custom
                     pickedRanges += 1
                 }
@@ -260,12 +259,20 @@ struct SearchView: View {
     /// 一行放哪几张票：上面两张现成的；那年今日有日记时自己一行；最后是自己填的那张，独占一行才放得下两格和检索键。
     /// 字大了一行放不下两张，就一行一张。iPad 那么宽时全排在一行，两头顶到页边。
     private var timeRows: [[Range]] {
-        let large = CardType.scale(type) > TimePassLayout.pairLimit
-        let recalled: [Range] = store.onThisDay.isEmpty ? [] : [.onThisDay]
+        Self.timeRows(roomy: roomy, large: CardType.scale(type) > TimePassLayout.pairLimit, recalled: !store.onThisDay.isEmpty)
+    }
+
+    /// `large`：字大到一行放不下两张；`recalled`：那年今日有日记。
+    nonisolated static func timeRows(roomy: Bool, large: Bool, recalled: Bool) -> [[Range]] {
+        let recalled: [Range] = recalled ? [.onThisDay] : []
         if roomy, !large { return [[.month, .year] + recalled + [.custom]] }
         let ready: [[Range]] = large ? [[.month], [.year]] : [[.month, .year]]
         return ready + recalled.map { [$0] } + [[.custom]]
     }
+
+    /// 选日期那一页收起时这一段日子生不生效：按票根“检索”的生效；按“完成”的，只有已经在看结果时生效——
+    /// 那时没有票可以“先放着”，填好就是筛。浏览页上“完成”只是写在票上。
+    nonisolated static func appliesPickedDates(search: Bool, filtering: Bool) -> Bool { search || filtering }
 
     /// 一段时间是一张定期券。票面上的起讫就是筛选用的范围，篇数是点进去看到的。
     private func timePass(_ option: Range, low: Bool) -> some View {

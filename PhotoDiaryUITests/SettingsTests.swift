@@ -1,6 +1,6 @@
 import XCTest
 
-/// 设置里的每一项：外观、主题色、印章、语言、晚间提醒、隐藏的说明、说明格式、导出、重建索引；和一周从哪天开始跟系统走。改完都还原。
+/// 设置里的每一项：外观、主题色、语言、晚间提醒、隐藏的说明、说明格式、导出、重建索引；和一周从哪天开始跟系统走。改完都还原。
 final class SettingsTests: DiaryUITestCase {
     @MainActor private func closeSettings() {
         tap(app.buttons["完成"], "设置的完成按钮")
@@ -96,7 +96,7 @@ final class SettingsTests: DiaryUITestCase {
         let bar = app.buttons.matching(NSPredicate(format: "label == %@ OR label CONTAINS %@", "Diary", "Expand tab bar")).firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "切到英文后标签栏没变")
 
-        openSettings(tab: "Look Back", door: "Appearance, seal, reminder", title: "Settings")
+        openSettings(tab: "Look Back", door: "Appearance, reminder, language", title: "Settings")
         tap(button(containing: "Language"))
         tap(app.buttons["简体中文"])
         XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 10), "切回中文后设置被收起或标题没变")

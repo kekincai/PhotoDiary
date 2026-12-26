@@ -38,7 +38,9 @@ struct JournalLayoutTests {
         #expect(inner.contains(card.photo), "照片出了纸边：\(card.photo)")
         #expect(inner.contains(card.stamp), "邮票出了纸边：\(card.stamp)")
         #expect(card.photo.height <= spread.leadMaxHeight + 0.01)
-        #expect(card.photo.size == spread.photoSize(for: entry, isLead: true), "取图的尺寸和贴上去的不一样大")
+        // 取图的尺寸取整到点，和贴上去的差不到一点。
+        let fetched = spread.photoSize(for: entry, isLead: true)
+        #expect(abs(card.photo.width - fetched.width) <= 0.5 && abs(card.photo.height - fetched.height) <= 0.5, "取图的尺寸和贴上去的不一样大：\(card.photo.size) \(fetched)")
         // 通信栏在照片下面那道线以下。
         let rule = card.divider.0.y
         #expect(card.divider.0.y == card.divider.1.y && rule > card.photo.maxY)
@@ -212,8 +214,9 @@ struct JournalLayoutTests {
 
     // MARK: 册页
 
-    /// iPhone 一排 4 枚，大字号 3 枚；宽屏能放几枚放几枚。整排票不出版纸。
-    @Test(arguments: [(390.0, false, false, 4), (390.0, false, true, 3), (320.0, false, false, 4), (1024.0, true, false, 8), (1024.0, true, true, 6), (500.0, true, false, 4)])
+    /// iPhone 一排 4 枚，大字号 3 枚；宽屏上一枚大约 160 宽，能放几枚放几枚（11 寸的 iPad 横着 7 枚、竖着 5 枚）。整排票不出版纸。
+    @Test(arguments: [(390.0, false, false, 4), (390.0, false, true, 3), (320.0, false, false, 4), (1024.0, true, false, 6), (1024.0, true, true, 4),
+                      (1194.0, true, false, 7), (834.0, true, false, 5), (500.0, true, false, 4)])
     func albumSheetFillsThePage(width: Double, wide: Bool, large: Bool, columns: Int) {
         let layout = AlbumLayout(width: width, wide: wide, large: large)
         #expect(layout.columns == columns)

@@ -128,9 +128,8 @@ private struct MemorySpread: View {
     @State private var extra: CGFloat?
 
     var body: some View {
-        let room = width - Metrics.page * 3, scene = 1 - StampScene.liveTop
-        // 画的高 = 明信片那一栏的高：(room − 卡宽) × 画的高宽比 = 卡宽 × 照片的高宽比 + extra。
-        let card = extra.map { min(max(((room * scene - $0) / (scene + MemoryCardLayout.pictureAspect)).rounded(), 300), room / 2) } ?? (room * 0.43).rounded()
+        // 画的高 = 明信片那一栏的高。
+        let card = MemoryCardLayout.column(besideScene: width - Metrics.page * 3, sceneAspect: 1 - StampScene.liveTop, extra: extra)
         HStack(alignment: .top, spacing: Metrics.page) {
             SceneCard(fills: true)
             OnThisDaySection(column: card)
@@ -153,7 +152,7 @@ private struct MemoryRow: View {
 
     var body: some View {
         // 明信片的宽由右边那两行的高定；右边没有照片（只有一句话）时用手机上的大小。
-        let card = extra.flatMap { blanks > 300 ? min(max(((blanks - $0) / MemoryCardLayout.pictureAspect).rounded(), 320), 620) : nil } ?? 390
+        let card = MemoryCardLayout.column(besideBlanks: blanks, extra: extra)
         HStack(alignment: .top, spacing: Metrics.page) {
             OnThisDaySection(column: card)
                 .frame(width: card)

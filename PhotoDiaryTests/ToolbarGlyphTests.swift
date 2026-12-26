@@ -22,8 +22,6 @@ struct ToolbarGlyphTests {
         Page(name: "设置", solid: [true], view: AnyView(SettingsView())),
         Page(name: "选日期", solid: [false, true], view: AnyView(DateRangeCalendar(from: DayStamp(date(2026, 10, 7)), to: DayStamp(date(2026, 10, 20)), active: .start) { _, _, _ in })),
         Page(name: "标签页", solid: [false], view: AnyView(NavigationStack { TagsView() })),
-        // iPad 导航栏上的“+”。
-        Page(name: "宽屏的加号", solid: [true], view: AnyView(NavigationStack { Color.canvas.toolbar { WideAddButton() } }.environment(\.isWide, true))),
     ]
 
     @Test(arguments: [UIUserInterfaceStyle.light, .dark]) func toolbarGlyphsStandOut(style: UIUserInterfaceStyle) async throws {

@@ -5,6 +5,20 @@ import UIKit
 @testable import PhotoDiary
 
 /// 详情页的明信片：纸卡、角上的邮票、邮戳。
+/// 详情页上面还有几页：导航栈走到哪了。
+@MainActor @Observable private final class Trail {
+    var path: [String] = []
+}
+
+private struct TrailStack: View {
+    @Bindable var trail: Trail
+    var body: some View {
+        NavigationStack(path: $trail.path) {
+            Color.canvas.navigationDestination(for: String.self) { EntryDetailView(id: $0) }
+        }
+    }
+}
+
 @Suite(.serialized)
 @MainActor
 struct PostcardTests {
@@ -293,7 +307,40 @@ struct PostcardTests {
         #expect((shot.pixels(in: core) { !red($0, $1, $2) }.count > 20) == !today)
     }
 
-    /// 照片已经不在了：整页是纸色，不是系统的白底黑底。
+    /// 看着的时候这一篇没了（在编辑器里把正文清空了，或者照片在别处删了）：退回上一页，只退一级，不停在那枚空票上。
+    @Test func detailGoesBackWhenItsEntryIsGone() async throws {
+        let library = FakeLibrary()
+        library.seed("a", caption: "风很舒服\n— 2026.10.31", date: date(2026, 10, 31))
+        library.seed("b", caption: "另一篇\n— 2026.10.30", date: date(2026, 10, 30))
+        let store = await startedStore(library)
+        let trail = Trail()
+        let host = try await Host(TrailStack(trail: trail).environment(store).environment(Router()).environment(Intelligence())
+            .environment(\.locale, AppLanguage.current.locale), settle: .milliseconds(300))
+        defer { host.close() }
+        trail.path = ["b", "a"]
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(host.navigation?.viewControllers.count == 3)
+        library.externalEdit("a", caption: nil)
+        #expect(await eventually(timeout: .seconds(4)) { trail.path == ["b"] }, "这一篇没了，还停在它的页上：\(trail.path)")
+        // 只退一级：下面那一篇还在，不跟着退。
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(trail.path == ["b"])
+    }
+
+    /// 打开时就已经不在的（旧的链接）：停在那枚空票上，不自己退。
+    @Test func detailStaysOnTheStampWhenOpenedMissing() async throws {
+        AccessibilityTree.build()
+        let store = await startedStore(FakeLibrary())
+        let trail = Trail()
+        let host = try await Host(TrailStack(trail: trail).environment(store).environment(Router()).environment(Intelligence())
+            .environment(\.locale, AppLanguage.current.locale), settle: .milliseconds(300))
+        defer { host.close() }
+        trail.path = ["没有"]
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(trail.path == ["没有"])
+    }
+
+    /// 照片已经不在了：整页是页面的底色（浅色是白，深色是藏青的夜色），不是系统的白底黑底。
     @Test(arguments: [false, true]) func missingPhotoPageIsPaper(dark: Bool) async throws {
         let store = await startedStore(FakeLibrary())
         let host = try await Host(NavigationStack { EntryDetailView(id: "没有") }.environment(store).environment(Router()).environment(Intelligence())
@@ -301,11 +348,11 @@ struct PostcardTests {
         defer { host.close() }
         host.window.overrideUserInterfaceStyle = dark ? .dark : .light
         try await Task.sleep(for: .milliseconds(700))
-        let expected = dark ? (0x0B, 0x12, 0x1C) : (0xFB, 0xF9, 0xF4), bounds = host.window.bounds
+        let expected = dark ? (0x0B, 0x12, 0x1C) : (0xFF, 0xFF, 0xFF), bounds = host.window.bounds
         for y in [bounds.height * 0.25, bounds.height * 0.8, bounds.height - 12] {
             let strip = CGRect(x: 20, y: y, width: 60, height: 6)
             let paper = host.shot().pixels(in: strip) { abs($0 - expected.0) + abs($1 - expected.1) + abs($2 - expected.2) < 9 }
-            #expect(paper.count == host.shot().pixels(in: strip) { _, _, _ in true }.count, "\(y) 处不是纸色")
+            #expect(paper.count == host.shot().pixels(in: strip) { _, _, _ in true }.count, "\(y) 处不是页面的底色")
         }
     }
 }

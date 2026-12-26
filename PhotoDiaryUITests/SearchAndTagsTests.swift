@@ -93,6 +93,42 @@ final class SearchAndTagsTests: DiaryUITestCase {
         leaveSearch()
     }
 
+    /// 选日期按“完成”：浏览页上从定期券进来的，只是写在票上先放着，别的条件照常筛；
+    /// 已经在看结果了，从筛选条上那枚空白的签进去，按“完成”就筛（这时没有票可以先放着）。
+    @MainActor func testDoneOnlyFiltersWhenAlreadyViewingResults() {
+        openTab("搜索")
+        let start = app.buttons["开始日期"]
+        scrollTo(start)
+        tap(start, "定期券上的开始日期")
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "今天，")).firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 10), "挂历里没有今天")
+        today.tap()
+        XCTAssertEqual(today.value as? String, "起点")
+        tap(app.buttons["完成"], "挂历的完成")
+        // 还在浏览页：没有变成筛选，开头写在票上了。
+        let month = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "最近 30 天")).firstMatch
+        XCTAssertTrue(month.waitForExistence(timeout: 5), "按了完成就离开了浏览页")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "去掉")).firstMatch.exists, "按了完成就筛了")
+        XCTAssertNotEqual(app.buttons["开始日期"].value as? String ?? "", "", "开头没有写在票上")
+
+        // 按标签筛：票上放着的那一天不算数，12 天前的那篇还在。
+        let field = app.textFields.firstMatch
+        for _ in 0..<4 where !field.isHittable { app.swipeDown() }
+        focus(field)
+        field.typeText("#旅行\n")
+        let moss = button(containing: "寺里的苔藓")
+        XCTAssertTrue(moss.waitForExistence(timeout: 5), "票上先放着的日子被拿去筛了")
+
+        // 从筛选条上那枚空白的签进挂历，开头还是刚才填的今天；按完成就筛，12 天前的那篇不在了。
+        tap(app.buttons["选择日期"], "筛选条上那枚空白的签")
+        XCTAssertTrue(today.waitForExistence(timeout: 10), "没有打开挂历")
+        XCTAssertEqual(today.value as? String, "起点", "刚才填的开头不在了")
+        tap(app.buttons["完成"], "挂历的完成")
+        XCTAssertTrue(moss.waitForNonExistence(timeout: 10), "看着结果时按完成，日子没有生效")
+        XCTAssertTrue(dateChip.waitForExistence(timeout: 5), "筛选条上没有日期条件")
+        leaveSearch()
+    }
+
     /// 标签页：点封面放大进标签详情，返回还在标签页；选一个时底部是“改名”，选两个是“合并”。
     @MainActor func testTagCoverOpensAndSelectionToolbar() {
         openTags()

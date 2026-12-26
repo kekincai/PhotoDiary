@@ -296,9 +296,11 @@ struct SettingsPartsTests {
         defaults.set("#A84A60", forKey: BrandColor.storageKey)
         defaults.set("#A84A60", forKey: "brandCustom")
         defaults.set(1, forKey: "weekStart")
+        // 以前能换印面时存的那一枚：印只有原印了。
+        defaults.set("moon", forKey: "seal.face")
         BrandColor.retireOldSettings(in: defaults)
         #expect(defaults.string(forKey: BrandColor.storageKey) == BrandColor.rouge.rawValue)
-        #expect(defaults.object(forKey: "brandCustom") == nil && defaults.object(forKey: "weekStart") == nil)
+        #expect(defaults.object(forKey: "brandCustom") == nil && defaults.object(forKey: "weekStart") == nil && defaults.object(forKey: "seal.face") == nil)
         defaults.set(BrandColor.moss.rawValue, forKey: BrandColor.storageKey)
         BrandColor.retireOldSettings(in: defaults)
         #expect(defaults.string(forKey: BrandColor.storageKey) == BrandColor.moss.rawValue)

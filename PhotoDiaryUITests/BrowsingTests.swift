@@ -331,22 +331,43 @@ final class BrowsingTests: DiaryUITestCase {
         XCTAssertTrue(tab("日记").waitForExistence(timeout: 5))
     }
 
-    /// 地图：左上角的图名票写着几处、几篇。把地图拖开、票跑出屏幕以后点它，回到刚打开时的范围，今天那枚票又点得到。
-    @MainActor func testMapTitleTicketBringsBackAllPlaces() {
+    /// 地图：平时底下什么都没有；点图上的一枚票，底下递上来它那一处的一张票，点这张票进去（一篇的进这一篇，几篇的进这个地点）。
+    @MainActor func testMapPinHandsUpItsTicket() {
         switchJournal(to: "地图")
         let pin = button(containing: "银杏开始黄了")
         XCTAssertTrue(pin.waitForExistence(timeout: 15), "地图上没有今天的日记")
-        let ticket = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "\\d+ 处 · \\d+ 篇")).firstMatch
-        XCTAssertTrue(ticket.waitForExistence(timeout: 5), "左上角没有图名票")
+        let ticket = app.descendants(matching: .any).matching(identifier: "map-ticket").firstMatch
+        XCTAssertFalse(ticket.waitForExistence(timeout: 2), "没选地方，底下就有票")
+        // 地图上票面在上半、下面是地名，点得到的只有票面。模拟器忙的时候第一下会被吞：没出票再点一次。
+        for _ in 0..<3 where !ticket.exists {
+            pin.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
+            _ = ticket.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(ticket.exists, "点了图上的票，底下没有递上来那一处的票")
+        tap(ticket, "底下那张票")
+        XCTAssertTrue(app.buttons["BackButton"].waitForExistence(timeout: 10), "点底下的票没有进去")
+        goToJournalRoot()
+        switchJournal(to: "列表")
+    }
+
+    /// 地图：左上角平时什么都不放。把地图拖开、票跑出屏幕以后才出一枚“显示全部地点”的纸钮，
+    /// 点它回到刚打开时的范围，今天那枚票又点得到，纸钮也收走。
+    @MainActor func testMapShowAllBringsBackAllPlaces() {
+        switchJournal(to: "地图")
+        let pin = button(containing: "银杏开始黄了")
+        XCTAssertTrue(pin.waitForExistence(timeout: 15), "地图上没有今天的日记")
+        let ticket = app.buttons["显示全部地点"]
+        XCTAssertFalse(ticket.waitForExistence(timeout: 2), "票都在屏幕上，左上角就有“显示全部地点”")
         for _ in 0..<4 where pin.exists && pin.isHittable {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.45)))
             Thread.sleep(forTimeInterval: 1)
         }
         XCTAssertFalse(pin.exists && pin.isHittable, "拖了四次，今天的票还在屏幕上")
-        tap(ticket, "图名票")
+        tap(ticket, "显示全部地点")
         let deadline = Date.now.addingTimeInterval(10)
         while Date.now < deadline, !(pin.exists && pin.isHittable) { Thread.sleep(forTimeInterval: 0.3) }
-        XCTAssertTrue(pin.exists && pin.isHittable, "点了图名票没有回到全部地点")
+        XCTAssertTrue(pin.exists && pin.isHittable, "点了“显示全部地点”没有回到全部地点")
+        XCTAssertTrue(ticket.waitForNonExistence(timeout: 5), "回到全部地点以后纸钮还在")
         switchJournal(to: "列表")
     }
 }

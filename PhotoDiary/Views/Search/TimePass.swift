@@ -231,7 +231,12 @@ struct TimePassRow: Layout {
     struct Weight: LayoutValueKey { static let defaultValue: CGFloat = 1 }
 
     private func widths(_ width: CGFloat, _ subviews: Subviews) -> [CGFloat] {
-        let weights = subviews.map { $0[Weight.self] }, unit = max(width - spacing * CGFloat(max(subviews.count - 1, 0)), 0) / max(weights.reduce(0, +), 1)
+        Self.widths(width, weights: subviews.map { $0[Weight.self] }, spacing: spacing)
+    }
+
+    /// 一行 `width` 宽，按份数分给每张票。
+    nonisolated static func widths(_ width: CGFloat, weights: [CGFloat], spacing: CGFloat) -> [CGFloat] {
+        let unit = max(width - spacing * CGFloat(max(weights.count - 1, 0)), 0) / max(weights.reduce(0, +), 1)
         return weights.map { $0 * unit }
     }
 

@@ -161,7 +161,8 @@ struct MonthSpreadDataTests {
         let landscape = layout.photoSize(for: photo(4032, 3024), isLead: true)
         // 明信片：左右各留 12，照片四周再留一圈 12 的纸边。
         #expect(landscape.width == 390 - 24 - ReplyCardLayout.leadMargin * 2)
-        #expect(abs(landscape.height - landscape.width * 3 / 4) <= 0.01)
+        // 取图的尺寸取整到点。
+        #expect(abs(landscape.height - landscape.width * 3 / 4) <= 0.5)
         let portrait = layout.photoSize(for: photo(3024, 4032), isLead: true)
         #expect(portrait.height == (700 * 0.48).rounded())
         #expect(abs(portrait.width / portrait.height - 0.75) < 0.01)
