@@ -55,6 +55,8 @@ struct LiftedStamp: View {
     let assetID: String
     let ratio: CGFloat
     let caption: String
+    /// 地方比它大时靠哪边放。
+    var alignment: Alignment = .center
     @Environment(\.colorScheme) private var scheme
 
     static let border: CGFloat = 12
@@ -82,7 +84,7 @@ struct LiftedStamp: View {
                     .overlay { edge.stroke(Color.rim, lineWidth: 0.5) }
                     .shadow(color: .black.opacity(0.22), radius: 10, y: 5)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }

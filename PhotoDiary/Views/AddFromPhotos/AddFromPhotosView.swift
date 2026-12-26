@@ -31,6 +31,11 @@ struct AddFromPhotosView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// iPad：一张大些的表单，直接是照片墙；点了照片，编辑器铺满一屏盖上来（表单里推入的话还是屏幕中间一小块）。
+    @Environment(\.isWide) private var wide
+    @Namespace private var zoom
+    /// iPad 上正在写的那一张。
+    @State private var writing: Writing?
     @State private var filter: Filter = .unwritten
     @State private var photos: [PhotoItem] = []
     /// 按当前筛选留下的照片（横条和数量用）。
@@ -58,6 +63,8 @@ struct AddFromPhotosView: View {
     @State private var showSystemPicker = false
     /// 点了几次拍照、相册、展开收起，配触感用。
     @State private var tileTaps = 0
+
+    private struct Writing: Identifiable { let id: String }
 
     /// 拍照、相册没能接着写的原因：在原处说清楚，不静默消失、不进空编辑器。
     enum Failure: Identifiable {
@@ -90,13 +97,13 @@ struct AddFromPhotosView: View {
     private static let stripHeight: CGFloat = 152
 
     private var columns: [GridItem] {
-        sizeClass == .regular
+        sizeClass == .regular || wide
             ? [GridItem(.adaptive(minimum: 128), spacing: 4)]
             : Array(repeating: GridItem(.flexible(), spacing: 4), count: 3)
     }
 
     /// 横屏手机、iPad 的表单没有半屏：直接给照片墙，也不放“收起”。
-    private var onlyLarge: Bool { sizeClass == .regular || verticalSizeClass == .compact }
+    private var onlyLarge: Bool { wide || sizeClass == .regular || verticalSizeClass == .compact }
     private var showsGrid: Bool { expanded || onlyLarge }
 
     var body: some View {
@@ -114,7 +121,8 @@ struct AddFromPhotosView: View {
                     }
 
                     if showsGrid {
-                        quickActions
+                        // iPad 上拍照、相册在顶栏。
+                        if !wide { quickActions }
                         if !sections.isEmpty {
                             grid
                         } else if loaded {
@@ -166,6 +174,17 @@ struct AddFromPhotosView: View {
                 PaperToolbarItem(placement: .cancellationAction) {
                     Button("关闭", glyph: "xmark") { dismiss() }
                 }
+                if wide {
+                    PaperToolbarItem(placement: .topBarTrailing) {
+                        Button("拍照", glyph: "camera") { if startCamera() { tileTaps += 1 } }
+                    }
+                    PaperToolbarItem(placement: .topBarTrailing) {
+                        Button("相册", glyph: "album") {
+                            showSystemPicker = true
+                            tileTaps += 1
+                        }
+                    }
+                }
             }
             .navigationDestination(for: String.self) { id in
                 EditorView(assetID: id, mode: store.writeMode(for: id),
@@ -195,6 +214,19 @@ struct AddFromPhotosView: View {
         .onAppear {
             if onlyLarge { detent = .large }
             openRequestedStart()
+        }
+        .presentationSizing(.page)
+        .fullScreenCover(item: $writing) { item in
+            NavigationStack {
+                EditorView(assetID: item.id, mode: store.writeMode(for: item.id),
+                           existingCaption: store.entry(item.id)?.caption) { saved in
+                    writing = nil
+                    guard saved else { return }
+                    dismiss()
+                    router.showNewEntry(item.id)
+                }
+            }
+            .navigationTransition(.zoom(sourceID: item.id, in: zoom))
         }
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
@@ -260,6 +292,10 @@ struct AddFromPhotosView: View {
     /// 表单长到全屏，编辑器从右边推入。不用系统的 zoom 转场：在表单里推入时它会把整张表单藏起来近一秒，
     /// 露出底下的日记，再让编辑器整页跳出来。
     private func openEditor(for id: String) {
+        guard !wide else {
+            writing = Writing(id: id)
+            return
+        }
         returnDetent = detent
         detent = .large
         path.append(id)
@@ -441,6 +477,7 @@ struct AddFromPhotosView: View {
                 .editorialPhotoFrame(cornerRadius: Metrics.Radius.photo, shadow: false)
         }
         .buttonStyle(.press)
+        .matchedTransitionSource(id: id, in: zoom)
         .accessibilityLabel(cellLabel(id, hasDiary: hasDiary))
         .id("grid:\(id)")
         .onScrollVisibilityChange(threshold: 0.5) { visible in

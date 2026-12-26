@@ -33,6 +33,8 @@ struct EditorView: View {
     @State private var expanded = false
     /// 问要不要放弃之前正在写：选“继续写”键盘接着升起来。
     @State private var wasWriting = false
+    /// 这一页多大（顶栏以下、键盘上那条纸签以上）：够宽时照片和纸并排（EditorSpread）。
+    @State private var room: CGSize = .zero
 
     init(assetID: String, mode: DiaryStore.WriteMode, existingCaption: String?, seed: String? = nil,
          onFinish: @escaping (Bool) -> Void) {
@@ -62,8 +64,15 @@ struct EditorView: View {
         entry?.isCloudShared ?? asset?.sourceType.contains(.typeCloudShared) ?? false
     }
 
+    private var spread: EditorSpread? { EditorSpread(room: room, ratio: photoRatio) }
+    private var photoRatio: CGFloat { asset.map { CGFloat($0.pixelWidth) / CGFloat(max($0.pixelHeight, 1)) } ?? 4 / 3 }
+
     var body: some View {
         page
+            .onGeometryChange(for: CGSize.self, of: { $0.size }) { old, new in
+                // 键盘升降：照片跟着变大变小，两样东西一起挪到屏幕中间，不是跳过去。
+                if old == .zero || reduceMotion { room = new } else { withAnimation(.smooth(duration: 0.3)) { room = new } }
+            }
             .background { Color.canvas.ignoresSafeArea() }
             .containerBackground(Color.canvas, for: .navigation)
             .safeAreaInset(edge: .bottom, spacing: 0) { bar }
@@ -130,26 +139,42 @@ struct EditorView: View {
     // MARK: 纸面
 
     /// 共享提示、一张卡。卡一直是同一张，揭起、贴回邮票都不重建正文框。
+    /// 横着的 iPad 上（EditorSpread）照片整张摆在纸的左边，纸上不再贴邮票。
     private var page: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if isShared { sharedWarning.padding(.horizontal, 4) }
-            GeometryReader { geo in card(size: geo.size) }
-                .background { PhotoPaper() }
+        let spread = spread
+        return HStack(alignment: .top, spacing: EditorSpread.gap) {
+            if let spread { reference.frame(width: spread.photo) }
+            VStack(alignment: .leading, spacing: 10) {
+                if isShared { sharedWarning.padding(.horizontal, 4) }
+                GeometryReader { geo in card(size: geo.size, stamped: spread == nil) }
+                    .background { PhotoPaper() }
+            }
+            .frame(maxWidth: spread?.paper ?? PhotoPaper.maxWidth)
         }
-        .frame(maxWidth: PhotoPaper.maxWidth)
         .padding(.horizontal, PhotoPaper.margin)
         .padding(.top, 8)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    /// 并排时左边那一栏：这张照片，完整的一枚，一直揭着；键盘升起来它跟着缩小。
+    private var reference: some View {
+        LiftedStamp(assetID: assetID, ratio: photoRatio, caption: photoCaption, alignment: .topTrailing)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: words.name))
+            .accessibilityValue(Text(verbatim: photoCaption))
+            .accessibilityAddTraits(.isImage)
+            .accessibilityIdentifier("editor.reference.photo")
+    }
+
     /// 卡上的东西：横格纸和正文在底下，以前写的字、邮票、邮戳跟着正文一起滚。
-    private func card(size: CGSize) -> some View {
+    private func card(size: CGSize, stamped: Bool) -> some View {
         // 字号、粗体文本一变，行高和绕排都要重算：读一下，变了就重画。
         _ = (typeSize, weight)
         let writing = size.width - RuledPage.side * 2
         let earlier = earlierText
-        var page = EditorStamp.page()
+        let expanded = expanded && stamped
+        var page = stamped ? EditorStamp.page() : RuledPage()
         // 以前写的几段，加上隔开新旧的那一行齿孔。
         if let earlier { page.earlier = RuledText.rows(earlier, page: page, width: writing) + 1 }
         let ruled = page
@@ -158,9 +183,11 @@ struct EditorView: View {
                 .overlay(alignment: .topLeading) { printed(earlier, page: ruled, width: writing) }
                 .opacity(expanded ? 0.08 : 1)
                 .accessibilityHidden(expanded)
-            stamp
-                .frame(width: size.width, alignment: .topLeading)
-                .modifier(ScrollsWithText(scroll: controller.scroll))
+            if stamped {
+                stamp
+                    .frame(width: size.width, alignment: .topLeading)
+                    .modifier(ScrollsWithText(scroll: controller.scroll))
+            }
             if expanded { liftedStamp }
         }
         .clipShape(PhotoPaper.shape)
@@ -249,7 +276,7 @@ struct EditorView: View {
     /// 揭起来的邮票：完整的照片；点它贴回去，接着写。
     private var liftedStamp: some View {
         Button(action: collapse) {
-            LiftedStamp(assetID: assetID, ratio: asset.map { CGFloat($0.pixelWidth) / CGFloat(max($0.pixelHeight, 1)) } ?? 4 / 3, caption: photoCaption)
+            LiftedStamp(assetID: assetID, ratio: photoRatio, caption: photoCaption)
                 .padding(18)
                 .contentShape(.rect)
         }
@@ -343,7 +370,8 @@ struct EditorView: View {
         // 正在输入 #… 时联想已有标签；没在输入时放模型建议的标签。
         let typing = controller.tagQuery != nil
         return EditorBar(tags: typing ? tagSuggestions : suggested, typing: typing, editing: controller.isEditing,
-                         count: Self.shownCount(for: controller.text)) {
+                         count: Self.shownCount(for: controller.text),
+                         column: spread?.paper ?? PhotoPaper.maxWidth, shift: spread?.shift ?? 0) {
             controller.insertHash()
             tagTaps += 1
         } onTag: { tag in
@@ -472,7 +500,35 @@ struct EditorTitle: View {
     }
 }
 
-/// 从详情页、回顾页打开的编辑器：表单。从“追加感想”按钮打开时，按钮放大成表单，关闭时收回按钮（系统的 zoom 转场，全程可以拖着中途放回去）。
+/// 横着的 iPad 上写字的那一页：照片整张摆在左边，纸在右边。手机上照片只能是纸角上一枚小邮票，这里地方够，边看边写。
+/// 照片和纸一样高（键盘升起来就矮，照片跟着小），两样合在一起居中。
+struct EditorSpread: Equatable {
+    static let gap: CGFloat = 20
+    /// 左边那枚照片多宽（连白边），右边的纸多宽。
+    let photo: CGFloat
+    let paper: CGFloat = 680
+    /// 纸的中线比屏幕的中线偏右多少：键盘上面那条纸签跟着它对齐。
+    var shift: CGFloat { (photo + Self.gap) / 2 }
+
+    /// `room`：顶栏以下、纸签以上那一块；`ratio`：照片的宽比高。
+    init?(room: CGSize, ratio: CGFloat) {
+        guard room.width >= SpreadLayout.spreadWidth else { return nil }
+        let widest = min(room.width - PhotoPaper.margin * 2 - Self.gap - paper, 480)
+        // 和纸一样高时照片多宽（EditorView.page 上下留 8 和 12，LiftedStamp 自己的白边和那行字）。
+        let tall = room.height - 20 - LiftedStamp.border - LiftedStamp.captionHeight
+        photo = min(widest, max(tall * ratio, 60) + LiftedStamp.border * 2).rounded()
+    }
+}
+
+extension View {
+    /// 编辑器怎么出来：手机上是表单；iPad 上铺满一屏——是正经写字的一页，不是屏幕中间临时垫着的一张小卡。
+    func editor(_ request: Binding<EditorRequest?>, fullScreen: Bool, zoom: Namespace.ID) -> some View {
+        sheet(item: fullScreen ? .constant(nil) : request) { EditorSheet(request: $0).environment(\.zoomNamespace, zoom) }
+            .fullScreenCover(item: fullScreen ? request : .constant(nil)) { EditorSheet(request: $0).environment(\.zoomNamespace, zoom) }
+    }
+}
+
+/// 从详情页、回顾页打开的编辑器：表单（iPad 上铺满一屏，见 `editor(_:fullScreen:zoom:)`）。从“追加感想”按钮打开时，按钮放大成表单，关闭时收回按钮（系统的 zoom 转场，全程可以拖着中途放回去）。
 /// 写完一篇新日记后和“从照片添加”一样：回到日记、打开这篇。追加和编辑只收起表单，回到原来的地方。
 struct EditorSheet: View {
     let request: EditorRequest

@@ -138,11 +138,9 @@ private struct MainTabs: View {
         .onChange(of: router.mapFocus) { _, id in if id != nil { mode = .map } }
         .sheet(isPresented: $router.showAddFromPhotos) {
             AddFromPhotosView(day: router.addFromPhotosDay)
+                .environment(\.isWide, wide)
         }
-        .sheet(item: $router.editor) { request in
-            EditorSheet(request: request)
-                .environment(\.zoomNamespace, zoom)
-        }
+        .editor($router.editor, fullScreen: wide, zoom: zoom)
     }
 }
 

@@ -9,6 +9,9 @@ struct EditorBar: View {
     let editing: Bool
     /// 写到 30 字才有。
     let count: Int?
+    /// 纸多宽、纸的中线比屏幕的中线偏右多少：这一条上的东西和纸对齐。
+    var column: CGFloat = PhotoPaper.maxWidth
+    var shift: CGFloat = 0
     let onHash: () -> Void
     let onTag: (String) -> Void
     let onDismiss: () -> Void
@@ -40,7 +43,8 @@ struct EditorBar: View {
         }
         .padding(.horizontal, 8)
         .frame(minHeight: Self.height)
-        .frame(maxWidth: PhotoPaper.maxWidth + PhotoPaper.margin * 2)
+        .frame(maxWidth: column + PhotoPaper.margin * 2)
+        .padding(.leading, shift * 2)
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .background { Color.paperCard.ignoresSafeArea(edges: [.bottom, .horizontal]) }
