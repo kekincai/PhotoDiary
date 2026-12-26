@@ -28,7 +28,7 @@ struct SearchView: View {
     @State private var tags: [String] = []
     @State private var place: String?
     @State private var range: Range = .any
-    /// 自选日期的两头，哪一头都可以空着。填了还没按检索时只是票上写着，`range` 是 `.custom` 才生效。
+    /// 自选日期的两头，哪一头都可以空着。浏览页上填了还没按检索时只是票上写着，`range` 是 `.custom` 才生效；已经在看结果时填好就生效。
     @State private var customFrom: DayStamp?
     @State private var customTo: DayStamp?
     @State private var picking: DateEnd?
@@ -168,7 +168,8 @@ struct SearchView: View {
                 customTo = to
                 if from == nil, to == nil {
                     if range == .custom { range = .any }
-                } else if search {
+                } else if search || isFiltering {
+                    // 已经在看结果了（从那枚空白的签进来的）：这时没有票可以“先放着”，填好按完成就是筛。
                     range = .custom
                     pickedRanges += 1
                 }
