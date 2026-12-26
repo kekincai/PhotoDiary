@@ -305,6 +305,8 @@ struct MonthFrame<Cell: View>: View {
     let firstDay: Date
     /// 格子大（竖着的 iPad）：星期那一行的字大一档。
     var roomy = false
+    /// 只有一个数字的日子（没写过、也不是今天）：数字由这一版统一画，格子里不用再放字。
+    var plain: (DayStamp) -> DayNumbers.Ink? = { _ in nil }
     @ViewBuilder let cell: (DayStamp) -> Cell
     @Environment(DiaryStore.self) private var store
 
@@ -314,6 +316,7 @@ struct MonthFrame<Cell: View>: View {
         let count = cal.range(of: .day, in: .month, for: firstDay)?.count ?? 30
         let days = (1...count).map { DayStamp(cal.date(byAdding: .day, value: $0 - 1, to: firstDay)!) }
         let total = days.reduce(0) { $0 + store.entries(on: $1).count }
+        let marks = DayNumbers.marks(days: days, leading: leading, ink: plain)
 
         VStack(alignment: .leading, spacing: 12) {
             // 月份标题跟刊头“日记”和它下面的细线同一条左右边（文字边距，不是卡片边距）。
@@ -325,6 +328,7 @@ struct MonthFrame<Cell: View>: View {
                 ForEach(0..<leading, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
                 ForEach(days, id: \.self) { day in cell(day) }
             }
+            .background { if !marks.isEmpty { DayNumbers(marks: marks, roomy: roomy) } }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .overlay { PerforationLines(columns: 7, rows: (leading + count + 6) / 7) }
             .padding([.horizontal, .top], 7)
@@ -346,6 +350,54 @@ struct MonthFrame<Cell: View>: View {
     }
 }
 
+/// 一版里那些只有一个数字的日子：数字一起画在一张画布上，垫在格子底下。
+/// 原来每个格子各放一个 `Text`，一版三十来层字，这一版滑进屏幕时要在主线程上一层一层画出来，
+/// 横着的 iPad 上一行两版同时进来就超过一帧。合成一张以后一版只画一次；位置、字体、颜色和原来一样。
+struct DayNumbers: View {
+    enum Ink { case past, future }
+    struct Mark: Equatable {
+        /// 排在第几格（月初前面空着的也算）。
+        let slot: Int
+        let day: Int
+        let ink: Ink
+    }
+
+    let marks: [Mark]
+    /// 格子大（竖着的 iPad）：字大一档。
+    var roomy = false
+    @Environment(\.displayScale) private var scale
+
+    /// 这一版里哪些日子由这里画：`ink` 给了墨色的才画，排在月初空着的那 `leading` 格后面。
+    nonisolated static func marks(days: [DayStamp], leading: Int, ink: (DayStamp) -> Ink?) -> [Mark] {
+        days.enumerated().compactMap { index, day in ink(day).map { Mark(slot: leading + index, day: day.day, ink: $0) } }
+    }
+
+    /// 第 `slot` 格的正中：七列一样宽、不留缝，格子是正方形（`MonthColumns.sheet`）。
+    nonisolated static func centre(slot: Int, side: CGFloat) -> CGPoint {
+        CGPoint(x: (CGFloat(slot % 7) + 0.5) * side, y: (CGFloat(slot / 7) + 0.5) * side)
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let side = size.width / 7
+            for mark in marks {
+                let text = context.resolve(
+                    Text(verbatim: "\(mark.day)")
+                        .font((roomy ? Font.title2 : .body).monospacedDigit()).fontDesign(.rounded)
+                        .foregroundStyle(mark.ink == .future ? Color(.tertiaryLabel) : Color.inkSecondary)
+                )
+                let fit = text.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
+                let centre = Self.centre(slot: mark.slot, side: side)
+                // 和单独一个 `Text` 一样落在整像素上，字才一样清楚。
+                let origin = CGPoint(x: ((centre.x - fit.width / 2) * scale).rounded() / scale, y: ((centre.y - fit.height / 2) * scale).rounded() / scale)
+                context.draw(text, in: CGRect(origin: origin, size: fit))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct MonthGrid: View {
     let firstDay: Date
     let today: DayStamp
@@ -359,6 +411,8 @@ private struct MonthGrid: View {
 
     var body: some View {
         MonthFrame(firstDay: firstDay, roomy: roomy) { day in
+            day == today || !store.entries(on: day).isEmpty ? nil : day > today ? .future : .past
+        } cell: { day in
             cell(day: day, entries: store.entries(on: day))
         }
     }
@@ -438,14 +492,9 @@ private struct MonthGrid: View {
             .accessibilityLabel("今天，\(DiaryDates.full(day))")
             .accessibilityHint(Text("从照片写日记"))
         } else {
+            // 数字不在这里：这一版的数字一起画在格子底下（`DayNumbers`）。
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
-                .overlay {
-                    Text("\(day.day)")
-                        .font((roomy ? Font.title2 : .body).monospacedDigit()).fontDesign(.rounded)
-                        .foregroundStyle(day > today ? Color(.tertiaryLabel) : Color.inkSecondary)
-                        .fixedSize()
-                }
                 .contentShape(.rect)
                 // 不做成按钮：那天没有照片时点了没有反应，不能看起来、读起来像能点的。
                 .onTapGesture { write(day) }

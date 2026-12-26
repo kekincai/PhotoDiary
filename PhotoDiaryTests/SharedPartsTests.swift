@@ -230,6 +230,26 @@ struct PerforationTests {
         }
     }
 
+    /// 票边是顺着四条边一笔画出来的（不做“方纸减圆”的布尔运算）：孔是朝纸里凹的半圆，不朝外鼓，纸不超出原来那张方纸。
+    @Test func stampEdgeIsOneOutlineInsideTheSheet() {
+        let rect = CGRect(x: 10, y: 20, width: 240, height: 180), path = StampEdge(radius: 3.5).path(in: rect)
+        let bounds = path.boundingRect
+        #expect(abs(bounds.minX - rect.minX) < 0.01 && abs(bounds.maxX - rect.maxX) < 0.01 && abs(bounds.minY - rect.minY) < 0.01 && abs(bounds.maxY - rect.maxY) < 0.01)
+        let across = Perforation.centres(along: 240, radius: 3.5)
+        // 孔底（离边一个半径再进去一点）有纸，孔里（离边不到一个半径）没有，孔外面（纸边之外）也没有。
+        #expect(path.contains(CGPoint(x: 10 + across[2], y: 20 + 3.5 + 0.3)))
+        #expect(!path.contains(CGPoint(x: 10 + across[2], y: 20 + 3.5 - 0.3)))
+        #expect(!path.contains(CGPoint(x: 10 + across[2], y: 20 - 1)))
+        #expect(path.contains(CGPoint(x: 130, y: 110)), "纸中间有纸")
+    }
+
+    /// 纸小到一条边放不下两个整孔时不出怪形状：四个角以外的纸心还在，不超出方纸。
+    @Test func stampEdgeOnATinySheetStaysInside() {
+        let rect = CGRect(x: 0, y: 0, width: 10, height: 40), path = StampEdge(radius: 4).path(in: rect)
+        #expect(rect.insetBy(dx: -0.01, dy: -0.01).contains(path.boundingRect))
+        #expect(path.contains(CGPoint(x: 5, y: 20)))
+    }
+
     /// 附票那排孔和票边的孔数一样、位置对齐（小组件的那年今日）。
     @Test func tabRowLinesUpWithTheEdge() {
         let rect = CGRect(x: 0, y: 0, width: 158, height: 158), stamp = TabbedStamp(gutter: 77)

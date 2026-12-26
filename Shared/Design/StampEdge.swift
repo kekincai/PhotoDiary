@@ -20,19 +20,36 @@ struct StampEdge: Shape {
     /// 齿孔的半径；孔距见 `Perforation`。
     var radius: CGFloat = 4
 
+    /// 顺着四条边走一圈，走到每个孔就往纸里拐一个半圆。
+    /// 不用“方纸减去一排圆”（`Path.subtracting`）：那是一次多边形布尔运算，日历的一整版有两百来个孔，
+    /// 每一版进屏都在主线程上现算一遍，两版同时进来就差不多是一帧。孔和孔、孔和角都不相碰，直接画出来的轮廓是同一个。
     nonisolated func path(in rect: CGRect) -> Path {
-        var holes = Path()
-        func bite(along length: CGFloat, _ point: (CGFloat) -> CGPoint) {
-            for at in Perforation.centres(along: length, radius: radius) {
-                let c = point(at)
-                holes.addEllipse(in: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
+        let across = Perforation.centres(along: rect.width, radius: radius), down = Perforation.centres(along: rect.height, radius: radius)
+        // 纸小到孔挨着孔（一条边放不下两个整孔）时轮廓会自己交叉，这种还是照减法算。
+        guard rect.width / CGFloat(across.count) >= radius * 2, rect.height / CGFloat(down.count) >= radius * 2 else {
+            var holes = Path()
+            for at in across {
+                holes.addEllipse(in: CGRect(x: rect.minX + at - radius, y: rect.minY - radius, width: radius * 2, height: radius * 2))
+                holes.addEllipse(in: CGRect(x: rect.minX + at - radius, y: rect.maxY - radius, width: radius * 2, height: radius * 2))
             }
+            for at in down {
+                holes.addEllipse(in: CGRect(x: rect.minX - radius, y: rect.minY + at - radius, width: radius * 2, height: radius * 2))
+                holes.addEllipse(in: CGRect(x: rect.maxX - radius, y: rect.minY + at - radius, width: radius * 2, height: radius * 2))
+            }
+            return Path(rect).subtracting(holes)
         }
-        bite(along: rect.width) { CGPoint(x: rect.minX + $0, y: rect.minY) }
-        bite(along: rect.width) { CGPoint(x: rect.minX + $0, y: rect.maxY) }
-        bite(along: rect.height) { CGPoint(x: rect.minX, y: rect.minY + $0) }
-        bite(along: rect.height) { CGPoint(x: rect.maxX, y: rect.minY + $0) }
-        return Path(rect).subtracting(holes)
+        let half = Angle.degrees(-180)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        for at in across { path.addRelativeArc(center: CGPoint(x: rect.minX + at, y: rect.minY), radius: radius, startAngle: .degrees(180), delta: half) }
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        for at in down { path.addRelativeArc(center: CGPoint(x: rect.maxX, y: rect.minY + at), radius: radius, startAngle: .degrees(270), delta: half) }
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        for at in across.reversed() { path.addRelativeArc(center: CGPoint(x: rect.minX + at, y: rect.maxY), radius: radius, startAngle: .degrees(0), delta: half) }
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        for at in down.reversed() { path.addRelativeArc(center: CGPoint(x: rect.minX, y: rect.minY + at), radius: radius, startAngle: .degrees(90), delta: half) }
+        path.closeSubpath()
+        return path
     }
 }
 

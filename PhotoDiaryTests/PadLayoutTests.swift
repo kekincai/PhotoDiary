@@ -126,6 +126,22 @@ struct PadLayoutTests {
         #expect(CalendarRun.months(through: [month(2027, 2)], today: date(2026, 12, 26)) == [month(2027, 2), month(2027, 1), month(2026, 12)])
     }
 
+    /// 一版里没写过的日子的数字合在一张画布上画：哪几天画、各落在第几格正中。
+    /// 写过的日子和今天自己有格子（照片、主题色的圆），不在这里画；月初空着的格子也占位置。
+    @Test func calendarDayNumbersSitInTheirSlots() {
+        let days = (1...31).map { DayStamp(date(2026, 12, $0)) }, today = DayStamp(date(2026, 12, 27)), written = DayStamp(date(2026, 12, 12))
+        // 2026 年 12 月 1 日是周二：周一起头时前面空一格。
+        let marks = DayNumbers.marks(days: days, leading: 1) { $0 == today || $0 == written ? nil : $0 > today ? .future : .past }
+        #expect(marks.count == 29 && !marks.contains { $0.day == 12 || $0.day == 27 })
+        #expect(marks.first == DayNumbers.Mark(slot: 1, day: 1, ink: .past))
+        #expect(marks.first { $0.day == 26 } == DayNumbers.Mark(slot: 26, day: 26, ink: .past))
+        #expect(marks.last == DayNumbers.Mark(slot: 31, day: 31, ink: .future))
+        // 七列、正方形的格子、不留缝：第 0 格在左上角，第 7 格换到第二行，第 31 格在第五行第四列。
+        #expect(DayNumbers.centre(slot: 0, side: 40) == CGPoint(x: 20, y: 20))
+        #expect(DayNumbers.centre(slot: 7, side: 40) == CGPoint(x: 20, y: 60))
+        #expect(DayNumbers.centre(slot: 31, side: 40) == CGPoint(x: 140, y: 180))
+    }
+
     // MARK: 地图
 
     /// 地图上点开一处递上来的那张票：手机上横贯一屏；iPad 上是定宽的一张，竖着时居中，横着时在左下一角。
