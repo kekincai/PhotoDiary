@@ -60,6 +60,7 @@ private struct OpenTop: ViewModifier {
     let spoken: String?
     /// 铺满整屏的画面（地图）不垫。
     var veil = true
+    @Environment(\.statusBarInset) private var statusBar
 
     func body(content: Content) -> some View {
         content
@@ -69,7 +70,9 @@ private struct OpenTop: ViewModifier {
                 GeometryReader { geo in
                     LinearGradient(stops: [.init(color: Color.canvas, location: 0), .init(color: Color.canvas, location: 0.8), .init(color: Color.canvas.opacity(0), location: 1)],
                                    startPoint: .top, endPoint: .bottom)
-                        .frame(height: min(geo.safeAreaInsets.top, 62))
+                        // 只垫状态栏那一行：iPad 的状态栏矮（24），导航栏那一截不算进来，不然第一行字被化掉半截；
+                        // 也不能只有 24，化开的那一段正好落在钟点上。
+                        .frame(height: min(statusBar > 0 ? max(statusBar, 36) : geo.safeAreaInsets.top, 62))
                         .opacity(veil ? 1 : 0)
                         .ignoresSafeArea(edges: .top)
                 }

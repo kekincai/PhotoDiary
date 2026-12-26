@@ -42,7 +42,6 @@ struct ReviewView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("回顾")
-        .toolbar { WideAddButton() }
         // 一年回顾的显影着色器先编好，点开第一张时不卡。
         .task { await ShaderWarmup.developing() }
     }

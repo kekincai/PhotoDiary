@@ -60,17 +60,17 @@ struct RootView: View {
 }
 
 extension EnvironmentValues {
-    /// 宽屏（iPad、横屏大 iPhone）：用系统标签栏，列表多栏。
+    /// 宽屏（iPad、横屏大 iPhone）：列表多栏；底栏还是那一条，收窄了居中。
     @Entry var isWide = false
 }
 
 /// 三个标签页（保留各自的滚动位置）。
 ///
-/// - iPhone：隐藏系统标签栏，底部是自己的浮动玻璃标签栏 + 主题色“+”按钮；往下滚时收起成小胶囊。
+/// 隐藏系统标签栏，底部是自己的浮动玻璃标签栏 + 主题色“+”按钮；往下滚时收起成小胶囊。
 ///   日记往下滚（或在顶部再点“日记”）时标签栏收起，“日记”缩成左边的小胶囊，旁边换成视图切换（照片 App 的做法），每段一个小图标加名字，放不下时只留图标。
 ///   长按“日记”从左边升起四种视图，长按“+”从右边升起最近没写的照片和拍照（见 QuickMenu）。
 ///   搜索框在页面顶上，拿着键盘时标签栏让开。
-/// - iPad（宽屏）：系统标签栏（顶部，可展开成侧栏）；“+”在导航栏右上角，视图切换一直在底部。
+/// iPad（宽屏）也是这一条，不用系统的侧栏和顶部标签栏：收窄了居中；地方够，日记页上视图切换一直并排摆着，不用等收起。
 private struct MainTabs: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -81,59 +81,47 @@ private struct MainTabs: View {
     @State private var statusBar: CGFloat = 0
 
     private var wide: Bool { sizeClass == .regular }
-    private var showsTabBar: Bool { !wide && router.isAtRoot && !(router.tab == .search && router.isTypingSearch) }
-    private var showsFade: Bool { (showsTabBar || showsWideModeSwitcher) && !(router.tab == .journal && mode == .map) }
-    /// iPad 没有自己的底栏，视图切换一直浮在底部。
-    private var showsWideModeSwitcher: Bool { wide && router.tab == .journal && router.isAtRoot }
+    private var showsTabBar: Bool { router.isAtRoot && !(router.tab == .search && router.isTypingSearch) }
+    private var showsFade: Bool { showsTabBar && !(router.tab == .journal && mode == .map) }
 
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
             Tab(value: AppTab.journal) {
                 NavigationStack(path: $router.journalPath) { JournalView(mode: $mode).routes() }
-                    .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
+                    .toolbarVisibility(.hidden, for: .tabBar)
             } label: {
                 Label { Text(AppTab.journal.title) } icon: { Image.bridged(AppTab.journal.symbol) }
             }
             Tab(value: AppTab.review) {
-                NavigationStack(path: $router.reviewPath) { ReviewView().openTop().toolbarVisibility(wide ? .automatic : .hidden, for: .navigationBar).routes() }
-                    .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
+                NavigationStack(path: $router.reviewPath) { ReviewView().openTop().toolbarVisibility(.hidden, for: .navigationBar).routes() }
+                    .toolbarVisibility(.hidden, for: .tabBar)
             } label: {
                 Label { Text(AppTab.review.title) } icon: { Image.bridged(AppTab.review.symbol) }
             }
             // 普通的标签，不用 role: .search：搜索框在页面自己顶上，系统不要再在底部变出一个。
             Tab(value: AppTab.search) {
-                NavigationStack(path: $router.searchPath) { SearchView().openTop().toolbarVisibility(wide ? .automatic : .hidden, for: .navigationBar).routes() }
-                    .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
+                NavigationStack(path: $router.searchPath) { SearchView().openTop().toolbarVisibility(.hidden, for: .navigationBar).routes() }
+                    .toolbarVisibility(.hidden, for: .tabBar)
             } label: {
                 Label { Text(AppTab.search.title) } icon: { Image.bridged(AppTab.search.symbol) }
             }
         }
-        .tabViewStyle(.sidebarAdaptable)
         .background(Color.canvas.ignoresSafeArea())
         .environment(\.zoomNamespace, zoom)
         .environment(\.isWide, wide)
-        .environment(\.statusBarInset, wide ? 0 : statusBar)
+        .environment(\.statusBarInset, statusBar)
         .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { statusBar = $0 }
         .overlay(alignment: .bottom) {
             if showsFade {
-                BottomFade(height: router.tabBarCollapsed || wide ? 110 : 140)
+                BottomFade(height: router.tabBarCollapsed ? 110 : 140)
                     .ignoresSafeArea(edges: .bottom)
                     .transition(.opacity)
             }
         }
         .overlay(alignment: .bottom) {
-            if showsWideModeSwitcher {
-                // 再点当前视图也回到顶部，和点标签一样。
-                GlassSegmented(options: JournalMode.allCases, selection: $mode, title: \.title, glyph: \.smallSymbol,
-                               onReselect: { router.scrollToTop(.journal) })
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel("视图")
-                    .accessibilityIdentifier("journal-modes")
-                    .padding(.bottom, Metrics.Spacing.l)
-                    .transition(.opacity)
-            } else if showsTabBar {
-                FloatingTabBar(mode: $mode, current: router.tab, collapsed: router.tabBarCollapsed)
+            if showsTabBar {
+                FloatingTabBar(mode: $mode, current: router.tab, collapsed: router.tabBarCollapsed, wide: wide)
                     // 键盘升起时不跟着往上走，直接让开。
                     .ignoresSafeArea(.keyboard, edges: .bottom)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -180,21 +168,7 @@ private struct Routes: ViewModifier {
                 }
             }
             .paperBackButton(open: true)
-            .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
-        }
-    }
-}
-
-/// iPad 上导航栏右上角的“+”；iPhone 上在底部标签栏旁边。
-struct WideAddButton: ToolbarContent {
-    @Environment(Router.self) private var router
-    @Environment(\.isWide) private var wide
-
-    var body: some ToolbarContent {
-        if wide {
-            PaperToolbarItem(placement: .topBarTrailing, primary: true) {
-                Button("从照片写日记", glyph: "plus", color: .white) { router.showAddFromPhotos = true }
-            }
+            .toolbarVisibility(.hidden, for: .tabBar)
         }
     }
 }
@@ -208,6 +182,8 @@ private struct FloatingTabBar: View {
     /// 内容到了日记、标签栏还亮着“搜索”。作为参数传进来，父视图一重画它就跟着更新。
     let current: AppTab
     let collapsed: Bool
+    /// 宽屏：整条收窄了居中，日记页上视图切换一直并排摆着。
+    let wide: Bool
     @Environment(Router.self) private var router
     @Environment(\.brand) private var brand
     @Namespace private var selection
@@ -218,7 +194,8 @@ private struct FloatingTabBar: View {
 
     var body: some View {
         GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
+            // 宽屏上两段都大，离远一点，玻璃不融成一块。
+            HStack(spacing: gap) {
                 Group {
                     if collapsed {
                         Button {
@@ -248,6 +225,7 @@ private struct FloatingTabBar: View {
                 // 收起时小胶囊留在左边，“+”留在右边，和系统标签栏收起后的布局一样；日记的中间是视图切换。
                 if showsModes {
                     modeBar
+                        .frame(maxWidth: wide ? Self.wideModes : .infinity)
                         .glassEffect(.regular.interactive(), in: .capsule)
                         .glassEffectID("modes", in: glass)
                 } else if collapsed {
@@ -276,6 +254,7 @@ private struct FloatingTabBar: View {
                 .sensoryFeedback(.impact(weight: .light), trigger: plusTaps)
             }
         }
+        .frame(maxWidth: wideWidth ?? .infinity)
         .padding(.horizontal, Metrics.page)
         .padding(.bottom, 6)
         // 和系统标签栏一样：字号固定在一定范围，更大的字号长按看大字。
@@ -284,7 +263,20 @@ private struct FloatingTabBar: View {
         .accessibilityAddTraits(.isTabBar)
     }
 
-    private var showsModes: Bool { collapsed && current == .journal }
+    private var showsModes: Bool { current == .journal && (collapsed || wide) }
+
+    /// 宽屏上视图切换那一段多宽、三个标签那一段多宽。
+    private static let wideModes: CGFloat = 340
+    private static let wideTabs: CGFloat = 300
+    /// 宽屏上整条多宽：收起时小胶囊、视图切换、“+”；展开时三个标签（日记页再加视图切换）和“+”。
+    private var wideWidth: CGFloat? {
+        guard wide else { return nil }
+        if collapsed { return 46 + gap + Self.wideModes + gap + 46 }
+        return Self.wideTabs + (showsModes ? Self.wideModes + gap : 0) + gap + plusSize
+    }
+    private var gap: CGFloat { wide && !collapsed ? 16 : 10 }
+    /// 视图切换那一段多高：收起时和小胶囊一样（46），宽屏上展开时和三个标签那一段一样（60）。
+    private var modeHeight: CGFloat { collapsed ? 46 : Metrics.control + Metrics.Spacing.xs * 2 }
 
     /// 视图切换：和小胶囊一样高；再点当前视图回到顶部（标签栏随之展开）。
     /// 只写名字，不带图标：四个图标加字挤不下，光图标又认不出。放不下就小一号。
@@ -314,7 +306,7 @@ private struct FloatingTabBar: View {
                         .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 46 - Metrics.Spacing.xs * 2)
+                        .frame(height: modeHeight - Metrics.Spacing.xs * 2)
                         .background {
                             if selected {
                                 Capsule()

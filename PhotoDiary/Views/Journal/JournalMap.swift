@@ -11,7 +11,6 @@ struct JournalMap<More: View>: View {
     @Environment(Router.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.zoomNamespace) private var namespace
-    @Environment(\.isWide) private var wide
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
     @State private var eye = MapEye()
     @State private var insets = EdgeInsets()
@@ -60,26 +59,18 @@ struct JournalMap<More: View>: View {
                 }
             }
             .overlay(alignment: .top) {
-                if !wide {
-                    HStack {
-                        ticket(places, located)
-                        Color.clear
-                            .frame(height: 30)
-                            .accessibilityElement()
-                            .accessibilityLabel(Text(verbatim: title))
-                            .accessibilityAddTraits([.isHeader, .isStaticText])
-                            .accessibilitySortPriority(1)
-                        more.buttonStyle(.paperDisc)
-                    }
-                    .frame(height: 44)
-                    .padding(.horizontal, 16)
+                HStack {
+                    ticket(places, located)
+                    Color.clear
+                        .frame(height: 30)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: title))
+                        .accessibilityAddTraits([.isHeader, .isStaticText])
+                        .accessibilitySortPriority(1)
+                    more.buttonStyle(.paperDisc)
                 }
-            }
-            .toolbar {
-                if wide {
-                    ToolbarItem(placement: .topBarLeading) { ticket(places, located) }
-                        .sharedBackgroundVisibility(.hidden)
-                }
+                .frame(height: 44)
+                .padding(.horizontal, 16)
             }
             .overlay { if places.isEmpty, store.hasLoaded { empty } }
             .onGeometryChange(for: MapRoom.self, of: { MapRoom(size: $0.size, insets: $0.safeAreaInsets) }) { room in
@@ -122,11 +113,11 @@ struct JournalMap<More: View>: View {
     private var tickets: MapTicketsLayout { MapTicketsLayout(type: type) }
 
     /// 连票离安全区底边多远：标签栏（展开 62、收起 46）或 iPad 的视图切换上面，隔开一点。
-    private func stripBottom(collapsed: Bool) -> CGFloat { wide ? 84 : collapsed ? 68 : 84 }
+    private func stripBottom(collapsed: Bool) -> CGFloat { collapsed ? 68 : 84 }
 
     /// 上下的纸件让开以后，放票的那一块。上面多让一枚票的高：票立在它的位置上方。
     private var room: CGRect {
-        let top = insets.top + (wide ? 8 : 52) + MapPin.height, bottom = insets.bottom + stripBottom(collapsed: true) + tickets.cell.height + 40
+        let top = insets.top + 52 + MapPin.height, bottom = insets.bottom + stripBottom(collapsed: true) + tickets.cell.height + 40
         return CGRect(x: 0, y: top, width: size.width, height: max(120, size.height - top - bottom))
     }
 

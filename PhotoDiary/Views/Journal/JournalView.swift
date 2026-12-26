@@ -85,10 +85,7 @@ struct JournalView: View {
         // 日历的刊头上写着“日记”；别的视图没有大标题，留一个给 VoiceOver。
         .openTop(spoken: mode == .calendar ? nil : title, veil: mode != .map)
         // 有导航栏在，系统会给地图垫一条模糊的亮底：手机上地图视图不要导航栏，那两枚纸件由地图自己放在同一个位置。
-        .toolbarVisibility(mode == .map && !wide ? .hidden : .automatic, for: .navigationBar)
-        .toolbar {
-            WideAddButton()
-        }
+        .toolbarVisibility(mode == .map ? .hidden : .automatic, for: .navigationBar)
     }
 
     private var title: String { String(localized: "日记", bundle: .app, locale: .app) }
