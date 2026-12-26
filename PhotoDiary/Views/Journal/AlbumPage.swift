@@ -25,14 +25,16 @@ nonisolated struct AlbumLayout: Hashable {
     static let pitch: CGFloat = 4.6, bore: CGFloat = 0.6
     /// 第一版上面、一版到下一版。
     static let top: CGFloat = 52
-    /// 宽屏上一枚票大约多宽。
-    static let wideStamp: CGFloat = 118
+    /// 宽屏上一枚票大约多宽：11 寸的 iPad 横着 7 枚、竖着 5 枚。再小就和手机上差不多大，白放着那么大一块屏。
+    static let wideStamp: CGFloat = 160
+    /// 附票上的字按这么宽的一枚票定的大小（手机上的一枚）。
+    static let labelStamp: CGFloat = 89.5
 
     private func snap(_ value: CGFloat, _ rule: FloatingPointRoundingRule = .toNearestOrAwayFromZero) -> CGFloat { (value * scale).rounded(rule) / scale }
 
     var sheet: CGFloat { max(width - Self.page * 2, 1) }
     private var room: CGFloat { max(sheet - Self.ear * 2, 1) }
-    var columns: Int { wide ? max(4, Int(room / (large ? 150 : Self.wideStamp))) : large ? 3 : 4 }
+    var columns: Int { wide ? max(4, Int(room / (large ? 200 : Self.wideStamp))) : large ? 3 : 4 }
 
     // MARK: 孔网
 
@@ -53,7 +55,7 @@ nonisolated struct AlbumLayout: Hashable {
     var gap: CGFloat { snap(1.7) }
     var photo: CGFloat { max(stamp - border * 2, 1) }
     /// 面值的字号和数字的高。
-    var value: CGFloat { (wide ? 13 : 12) * min(max(type, 0.9), 2) }
+    var value: CGFloat { (wide ? 15 : 12) * min(max(type, 0.9), 2) }
     var digit: CGFloat { value * 0.705 }
     /// 一排票竖着几个孔距、多高：照片下面留出两个数字高的票白，凑成整数个孔。
     var down: Int { Int(((border + photo + gap + digit * 2 + hole / 2) / pitch - 0.2).rounded(.up)) }
@@ -70,8 +72,11 @@ nonisolated struct AlbumLayout: Hashable {
 
     // MARK: 边纸
 
-    /// 题字长到一倍半为止。
-    var titleScale: CGFloat { min(max(type, 1), 1.5) }
+    /// 附票上的字放大多少：跟着字号长到一倍半为止；票大了（宽屏）也跟着大，到一倍四为止。再大也不比票宽长得多，一格里放得下。
+    var titleScale: CGFloat {
+        let fit = stamp / Self.labelStamp
+        return min(fit, max(min(fit, 1.4), min(max(type, 1), 1.5)))
+    }
 
     // MARK: 滚到哪儿
 
@@ -254,7 +259,7 @@ struct SheetLabel: View {
             Text(month)
                 .foregroundStyle(Color.ink)
             Text(verbatim: DiaryDates.year(date))
-                .font(.system(size: 11.5 * layout.titleScale, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 14 * layout.titleScale, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(Color.ink.opacity(0.5))
         }
         .lineLimit(1)
@@ -273,11 +278,11 @@ struct SheetLabel: View {
         let name = DiaryDates.monthName(date), k = layout.titleScale
         var out = AttributedString(name)
         guard let first = name.firstIndex(where: \.isNumber), let last = name.lastIndex(where: \.isNumber), let digits = Range(first...last, in: out) else {
-            out.font = .system(size: 17 * k, weight: .bold, design: .rounded)
+            out.font = .system(size: 21 * k, weight: .bold, design: .rounded)
             return out
         }
-        out.font = .system(size: 13 * k, weight: .semibold, design: .rounded)
-        out[digits].font = .system(size: 30 * k, weight: .bold, design: .rounded)
+        out.font = .system(size: 16 * k, weight: .semibold, design: .rounded)
+        out[digits].font = .system(size: 38 * k, weight: .bold, design: .rounded)
         return out
     }
 }
