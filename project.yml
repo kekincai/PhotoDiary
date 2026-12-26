@@ -5,8 +5,13 @@ options:
     iOS: "27.0"
     watchOS: "27.0"
   createIntermediateGroups: true
+  # Xcode 27.3 的“更新到推荐设置”检查过的版本；不写的话每次生成完 Xcode 又提示一遍。
+  xcodeVersion: "2730"
 settings:
   base:
+    # Xcode 推荐设置里的两项，写在这里，重新生成工程不会丢。
+    DEAD_CODE_STRIPPING: YES
+    CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: YES
     SWIFT_VERSION: "6.0"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES

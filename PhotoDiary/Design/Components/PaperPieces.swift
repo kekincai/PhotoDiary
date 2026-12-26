@@ -82,36 +82,21 @@ extension ButtonStyle where Self == PaperTextStyle {
 
 // MARK: 小纸条
 
-/// 浮在照片、地图上的一小条字。`paper` 是一张纸，有边有厚度；`ink` 是盖在照片上的一块墨，给密密麻麻的角标。
-enum PaperChip {
-    case paper, ink
-
-    /// 墨底要多实：再淡的话，压在白的照片上白字的对比度不到 4.5。
-    static func inkOpacity(high: Bool) -> Double { high ? 0.85 : 0.66 }
-}
-
 extension View {
-    /// 垫一张小纸条，字的颜色跟着底走。`framed`：高一点的纸条里再印一道细框。
-    func paperChip(_ kind: PaperChip = .paper, radius: CGFloat = 5, framed: Bool = false) -> some View {
-        modifier(ChipSheet(kind: kind, radius: radius, framed: framed))
+    /// 浮在照片、地图上的一小条字：垫一张小纸条，有边有厚度，藏青字。`framed`：高一点的纸条里再印一道细框。
+    func paperChip(radius: CGFloat = 5, framed: Bool = false) -> some View {
+        modifier(ChipSheet(radius: radius, framed: framed))
     }
 }
 
 private struct ChipSheet: ViewModifier {
-    let kind: PaperChip, radius: CGFloat, framed: Bool
+    let radius: CGFloat, framed: Bool
     @Paper private var paper
 
     func body(content: Content) -> some View {
-        switch kind {
-        case .paper:
-            content
-                .foregroundStyle(Color.ink)
-                .background { PaperCanvas(drawing: SlipDrawing(radius: radius, framed: framed, inks: paper(), pixel: paper.pixel)).equatable() }
-        case .ink:
-            content
-                .foregroundStyle(.white)
-                .background(Color.navy.opacity(PaperChip.inkOpacity(high: paper.high)), in: .rect(cornerRadius: radius))
-        }
+        content
+            .foregroundStyle(Color.ink)
+            .background { PaperCanvas(drawing: SlipDrawing(radius: radius, framed: framed, inks: paper(), pixel: paper.pixel)).equatable() }
     }
 }
 

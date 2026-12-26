@@ -184,7 +184,6 @@
 		A19600189A3883DCF0621069 /* Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE42DCC1030E6118441429D6 /* Accessibility.swift */; };
 		A1E3B180604928E101719BB0 /* ScreenHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A24E37D4918E3DC7D8AF84 /* ScreenHost.swift */; };
 		A60281B0D5192D434442E715 /* OpeningFilmTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42A708B22F682318823F00B1 /* OpeningFilmTests.swift */; };
-		A62694CB8B58EE6289927356 /* EntryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49E9A3B48C2333F491CCA000 /* EntryCard.swift */; };
 		A6271A72972998A8FC5138BC /* DiaryDates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F31CB92006521A42AFCA8FC /* DiaryDates.swift */; };
 		A7B79479B499A9A56A9B9322 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC86DB655F0D0581DE7737A2 /* RootView.swift */; };
 		A90C15744D1C53000FBC798B /* SettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF067B50BDCAD8D060FD5B42 /* SettingsTests.swift */; };
@@ -476,7 +475,6 @@
 		465DF80D0D6128A83B89B879 /* WatchBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridgeTests.swift; sourceTree = "<group>"; };
 		4681745521BEBD7BBD625B2B /* Router.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Router.swift; sourceTree = "<group>"; };
 		480210C4383B9814A49E8F34 /* SteelSeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteelSeal.swift; sourceTree = "<group>"; };
-		49E9A3B48C2333F491CCA000 /* EntryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryCard.swift; sourceTree = "<group>"; };
 		4A2E5315439F694BFE896F0C /* StampEdge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampEdge.swift; sourceTree = "<group>"; };
 		4ADCF85B2AFF9049355BEE4F /* StampScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampScene.swift; sourceTree = "<group>"; };
 		4B3041996DD9325FBD20E2E1 /* TagSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagSuggestions.swift; sourceTree = "<group>"; };
@@ -997,7 +995,6 @@
 				3D97004711D388A9FEFBE548 /* Emboss.metal */,
 				D5100308CA6CA11215D7C254 /* EmptyStamp.swift */,
 				F0ED8C447775391AA1E6815A /* EntryActions.swift */,
-				49E9A3B48C2333F491CCA000 /* EntryCard.swift */,
 				4F81E673ACC67F62CDB1AA02 /* Ink.metal */,
 				4F4E543E4E6303AACAB126CD /* InkIn.swift */,
 				4E9FCB858FD259E1B2C6660F /* MediaWords.swift */,
@@ -1387,7 +1384,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 2730;
 				TargetAttributes = {
 					035D650D90A6D46E00A0E59E = {
 						DevelopmentTeam = B82CAW4M9Y;
@@ -1612,7 +1609,6 @@
 				84FBB1834C509E84E3B14CF8 /* Emboss.metal in Sources */,
 				702F44ADD563435FA0071EC3 /* EmptyStamp.swift in Sources */,
 				23A15291EB5BC210D490C50F /* EntryActions.swift in Sources */,
-				A62694CB8B58EE6289927356 /* EntryCard.swift in Sources */,
 				EE8DCBCDD53037A104E4E7C7 /* EntryDetailView.swift in Sources */,
 				65BBBF9EC0364B03D738D416 /* EveningReminder.swift in Sources */,
 				975B517752FEA2702E506ED5 /* FoundationModelsEngine.swift in Sources */,
@@ -1970,6 +1966,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -2000,6 +1997,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = B82CAW4M9Y;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -2041,6 +2039,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -2071,6 +2070,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = B82CAW4M9Y;
 				ENABLE_NS_ASSERTIONS = NO;

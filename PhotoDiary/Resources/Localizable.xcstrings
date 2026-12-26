@@ -1,23 +1,21 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "" : {},
-    "%@ %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@"
-          }
-        }
-      }
+    "" : {
+
     },
-    "%@ %@" : {
+    "%@ 起" : {
       "localizations" : {
-        "zh-Hans" : {
+        "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@"
+            "state" : "translated",
+            "value" : "From %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ から"
           }
         }
       }
@@ -304,6 +302,34 @@
         }
       }
     },
+    "%lld 处" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld places"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldか所"
+          }
+        }
+      }
+    },
     "%lld 天后" : {
       "localizations" : {
         "en" : {
@@ -472,34 +498,6 @@
         }
       }
     },
-    "%lld 段" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld part"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld parts"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld段落"
-          }
-        }
-      }
-    },
     "%lld 篇" : {
       "localizations" : {
         "en" : {
@@ -524,34 +522,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld件"
-          }
-        }
-      }
-    },
-    "%lld 处" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld place"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld places"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lldか所"
           }
         }
       }
@@ -1360,22 +1330,6 @@
         }
       }
     },
-    "删除视频…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete Video…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ビデオを削除…"
-          }
-        }
-      }
-    },
     "删除照片和日记" : {
       "localizations" : {
         "en" : {
@@ -1388,6 +1342,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "写真と日記を削除"
+          }
+        }
+      }
+    },
+    "删除视频…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Video…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオを削除…"
           }
         }
       }
@@ -1564,6 +1534,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "印章"
+          }
+        }
+      }
+    },
+    "原件已经不在照片库里了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The original is no longer in your library"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元の項目はもうライブラリにありません"
           }
         }
       }
@@ -1884,6 +1870,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外観"
+          }
+        }
+      }
+    },
+    "外观、印章、提醒、语言、导出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance, seal, reminder, language, export"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外観、印章、リマインダー、言語、書き出し"
           }
         }
       }
@@ -2242,6 +2244,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "オープニングアニメーション"
+          }
+        }
+      }
+    },
+    "开始日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start date"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始日"
           }
         }
       }
@@ -3186,6 +3204,22 @@
         }
       }
     },
+    "检索" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索"
+          }
+        }
+      }
+    },
     "正在加载" : {
       "localizations" : {
         "en" : {
@@ -3930,6 +3964,22 @@
         }
       }
     },
+    "结束日期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End date"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了日"
+          }
+        }
+      }
+    },
     "给%@的照片写日记" : {
       "localizations" : {
         "en" : {
@@ -4134,6 +4184,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自分の文字"
+          }
+        }
+      }
+    },
+    "至 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ まで"
           }
         }
       }
@@ -4490,6 +4556,38 @@
         }
       }
     },
+    "这一篇已经不在了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This entry is gone"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この日記はもうありません"
+          }
+        }
+      }
+    },
+    "这一篇的说明改不了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This entry’s caption can’t be changed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この日記のキャプションは変更できません"
+          }
+        }
+      }
+    },
     "这个地点没有日记了" : {
       "localizations" : {
         "en" : {
@@ -4582,70 +4680,6 @@
         }
       }
     },
-    "这段视频在共享图库中，其他成员可能看到这段日记" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This video is in a Shared Library. Other members may see this entry"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このビデオは共有ライブラリにあります。ほかのメンバーにもこの日記が見える場合があります"
-          }
-        }
-      }
-    },
-    "这一篇已经不在了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This entry is gone"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この日記はもうありません"
-          }
-        }
-      }
-    },
-    "原件已经不在照片库里了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The original is no longer in your library"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "元の項目はもうライブラリにありません"
-          }
-        }
-      }
-    },
-    "这一篇的说明改不了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This entry’s caption can’t be changed"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この日記のキャプションは変更できません"
-          }
-        }
-      }
-    },
     "这段时间没有照片" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4659,6 +4693,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この時間の写真はありません"
+          }
+        }
+      }
+    },
+    "这段视频在共享图库中，其他成员可能看到这段日记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This video is in a Shared Library. Other members may see this entry"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビデオは共有ライブラリにあります。ほかのメンバーにもこの日記が見える場合があります"
           }
         }
       }
@@ -5033,102 +5083,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "風が気持ちいい。新しいレンズで初めての夕日 #旅行#\n— 2026.10.31\n\n3年後に見返しても、やっぱりこの一枚が好き\n— 2029.11.02"
-          }
-        }
-      }
-    },
-    "检索" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検索"
-          }
-        }
-      }
-    },
-    "开始日期" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start date"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開始日"
-          }
-        }
-      }
-    },
-    "结束日期" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "End date"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "終了日"
-          }
-        }
-      }
-    },
-    "%@ 起" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ から"
-          }
-        }
-      }
-    },
-    "至 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Until %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ まで"
-          }
-        }
-      }
-    },
-    "外观、印章、提醒、语言、导出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appearance, seal, reminder, language, export"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外観、印章、リマインダー、言語、書き出し"
           }
         }
       }

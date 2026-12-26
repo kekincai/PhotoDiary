@@ -125,26 +125,6 @@ struct SectionTitle: View {
     }
 }
 
-/// 胶囊：亚麻底（地点、时间），外加一圈 0.5pt 细边；`border` 传 nil 去掉。
-struct Chip<Content: View>: View {
-    var height: CGFloat = 36
-    var fill: Color = .tile
-    var border: Color? = .rim
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        // 最小高度：字号调大时胶囊跟着长高，不把字裁掉。
-        HStack(spacing: 6) { content }
-            .padding(.horizontal, Metrics.Spacing.l)
-            .padding(.vertical, 6)
-            .frame(minHeight: height)
-            .background(fill, in: .capsule)
-            .overlay {
-                if let border { Capsule().strokeBorder(border, lineWidth: 0.5) }
-            }
-    }
-}
-
 /// 自动换行排列的标签。一枚就比整行还宽的，压到一行宽，名字在末尾截断。
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8

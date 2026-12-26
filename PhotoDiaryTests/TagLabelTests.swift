@@ -407,17 +407,9 @@ struct TagLabelTests {
         }
         let entry = DiaryEntry(id: "s", caption: "风很舒服，第一次用新镜头拍日落。\n在河边坐到天黑。 #旅行# #镰仓# #镜头测试#\n— 2026.10.31", keywords: [], creationDate: date(2026, 10, 31),
                                latitude: nil, longitude: nil, mediaKind: .photo, isCloudShared: false, pixelWidth: 4, pixelHeight: 3, placeName: "镰仓市", timeZoneID: nil)
-        let only = DiaryEntry(id: "t", caption: "#旅行# #镰仓#\n— 2026.10.30", keywords: [], creationDate: date(2026, 10, 30),
-                              latitude: nil, longitude: nil, mediaKind: .photo, isCloudShared: false, pixelWidth: 4, pixelHeight: 3, placeName: "镰仓市", timeZoneID: nil)
         let renderer = ImageRenderer(content: ShareCard(entry: entry, photo: photo, number: 15).environment(\.brand, Color(hex: Self.brandHex)))
         renderer.scale = 3
         try UIImage(cgImage: #require(renderer.cgImage)).pngData()?.write(to: folder.appending(path: "share-v3.png"))
-        for dark in [false, true] {
-            try save(dark ? "cards-dark" : "cards-light", dark: dark, VStack(alignment: .leading, spacing: 20) {
-                EntryCard(entry: entry); EntryRow(entry: entry); EntryRow(entry: only)
-            })
-        }
-
         // 滚动视图、导航栏、自己挂上去的签离屏画不出来：排进窗口截图。照片库是假的，照片位置是空的底色。
         let library = FakeLibrary()
         for (i, caption) in ["风很舒服 #旅行#", "苔藓 #京都# #旅行#", "银杏 #散步#", "咖啡 #咖啡#", "又走了一圈 #散步# #镜头测试#"].enumerated() {

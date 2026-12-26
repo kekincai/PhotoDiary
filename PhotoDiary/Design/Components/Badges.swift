@@ -1,22 +1,5 @@
 import SwiftUI
 
-/// “2 段”角标：盖在照片角上的一小块墨，白字。
-struct ParagraphBadge: View {
-    let count: Int
-    var compact = false
-
-    var body: some View {
-        Text("\(count) 段")
-            .font((compact ? Font.caption2 : .caption).weight(.semibold))
-            // 压在照片角上，最多长到盖住一小块；内容已经在卡片的朗读文字里。
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .padding(.horizontal, compact ? 5 : 7)
-            .padding(.vertical, compact ? 2 : 4)
-            .paperChip(.ink, radius: compact ? 3 : 4)
-            .accessibilityHidden(true)
-    }
-}
-
 /// 写过的照片、写过的今天：一枚朱红的小日，像邮戳。白边让它压在红色照片上也看得出。
 struct WrittenSun: View {
     var size: CGFloat = 14

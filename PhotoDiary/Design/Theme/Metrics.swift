@@ -10,8 +10,6 @@ enum Metrics {
     static let text: CGFloat = 20
     /// 详情页正文的阅读边距。
     static let reading: CGFloat = 24
-    /// 画廊卡片里照片四周的衬纸边。
-    static let mat: CGFloat = 10
 
     // MARK: 间距
 
@@ -47,6 +45,4 @@ enum Metrics {
     static let primaryAction: CGFloat = 62
     /// 底部浮动标签栏占用的高度，滚动内容要留出来。
     static let bottomBarInset: CGFloat = 170
-    /// 列表里行的缩略图边长。
-    static let rowThumb: CGFloat = 80
 }

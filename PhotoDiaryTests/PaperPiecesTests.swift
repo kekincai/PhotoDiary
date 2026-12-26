@@ -104,17 +104,6 @@ struct PaperPiecesTests {
         #expect(close(shot.rgb(60, 43.8), rgb(inks(dark: dark).side, dark: dark), 6), "下沿没有厚度：\(shot.rgb(60, 43.8))")
     }
 
-    /// 墨底是一层平的墨，照着底色混，不模糊；压在白照片上白字也读得出。
-    @Test(arguments: [false, true]) func inkChipIsFlatAndReadable(dark: Bool) throws {
-        let halves = HStack(spacing: 0) { Color.white; Color.black }
-        let shot = try picture(Color.clear.frame(width: 60, height: 20).paperChip(.ink, radius: 4), on: halves, dark: dark)
-        let bright = shot.rgb(29, 10), deep = shot.rgb(31, 10)
-        // 两边的交界还是一刀切：糊过的话离交界一点的地方已经混了。
-        #expect(shot.colors(CGRect(x: 6, y: 4, width: 23, height: 12)).count == 1 && shot.colors(CGRect(x: 31, y: 4, width: 23, height: 12)).count == 1, "底被糊开了")
-        #expect(bright[0] > deep[0] + 60)
-        #expect(contrast(bright, [255, 255, 255]) > 4.5, "白照片上看不清：\(contrast(bright, [255, 255, 255]))")
-    }
-
     // MARK: 进度
 
     /// 没开始时圆在最左，读完在最右，都整个在槽里；走过的是主题色，没走到的不是。
@@ -260,7 +249,6 @@ struct PaperPiecesTests {
             .buttonStyle(PaperPrimaryStyle(filled: false)).environment(\.colorScheme, .light))),
          ("plus", onPhoto(PaperDisc(primary: true, diameter: 32) { Image("glyph.plus").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white) }.padding(-10), width: 152, height: 152, alignment: .bottomTrailing)),
          ("working", onPhoto(WorkingChip(count: 12), width: 300)),
-         ("badge", onPhoto(HStack { ParagraphBadge(count: 3); ParagraphBadge(count: 2, compact: true) }, alignment: .topTrailing)),
          ("progress", AnyView(VStack(spacing: 14) { ForEach([0, 0.03, 0.4, 0.8, 1], id: \.self) { PaperProgress(value: $0).frame(width: 220) } }.padding(16).background(Color.paperCard))),
          ("buttons", AnyView(VStack(spacing: 20) {
              Button {} label: { Text("允许访问照片").font(.headline).frame(maxWidth: .infinity).frame(minHeight: 54) }.buttonStyle(.paperPrimary).frame(width: 300)
