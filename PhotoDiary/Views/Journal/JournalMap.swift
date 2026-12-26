@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-/// 地图视图：自己画的一张地图，写过日记的每一处插一枚票；底下一条行程连票，滑到哪一处地图就飞到哪一处。
+/// 地图视图：自己画的一张地图，写过日记的每一处插一枚票。点哪一枚，地图飞到那一处，底下出它的一张票；点别处票收回去。
 struct JournalMap<More: View>: View {
     /// 画面上没有标题，念给 VoiceOver。
     let title: String
@@ -15,7 +15,7 @@ struct JournalMap<More: View>: View {
     @State private var eye = MapEye()
     @State private var insets = EdgeInsets()
     @State private var size = CGSize.zero
-    /// 连票上抬起的那一处。
+    /// 选中的那一处：图上它的票抬起来，底下出它的那张票。
     @State private var raised: String?
     /// 手指正按着哪一枚票。
     @State private var pressed: String?
@@ -28,9 +28,10 @@ struct JournalMap<More: View>: View {
 
     var body: some View {
         let located = store.diaries.filter { $0.coordinate != nil }, places = MapPlace.all(located)
-        let pins = pins(located, places)
-        DiaryMap(eye: eye, bottom: insets.bottom + (places.isEmpty ? 0 : stripBottom(collapsed: router.tabBarCollapsed) + tickets.cell.height),
-                 touches: MapTouches(hit: { hit($0, pins) }, press: { pressed = $0 }, tap: { id in pins.first { $0.id == id }.map { tap($0, places) } }))
+        let pins = pins(located, places), chosen = places.first { $0.id == raised }
+        DiaryMap(eye: eye, bottom: insets.bottom + (places.isEmpty ? 0 : stripBottom(collapsed: router.tabBarCollapsed) + (chosen == nil ? 0 : ticket.height + 6)),
+                 touches: MapTouches(hit: { hit($0, pins) }, press: { pressed = $0 }, tap: { id in pins.first { $0.id == id }.map { tap($0, places) } },
+                                     blank: { raised = nil }))
             .ignoresSafeArea()
             // 一处都没有时地图退到后面，小票和那句话读得清；地图照样能拖。
             .overlay { if places.isEmpty, store.hasLoaded { Color.canvas.opacity(0.8).ignoresSafeArea().allowsHitTesting(false) } }
@@ -48,15 +49,21 @@ struct JournalMap<More: View>: View {
                     }
                     .ignoresSafeArea()
             }
-            .overlay(alignment: .bottom) {
-                if !places.isEmpty {
-                    MapTickets(places: places, raised: raised, layout: tickets, stop: { visit($0, places) }) { place in
-                        if raised == place.id { open(place) } else { visit(place, places) }
+            .overlay(alignment: ticket.wide ? .bottomLeading : .bottom) {
+                ZStack {
+                    if let chosen {
+                        Button { open(chosen) } label: { MapTicket(place: chosen, layout: ticket) }
+                            .buttonStyle(.card)
+                            .id(chosen.id)
+                            // 从底下递上来；换一处时新的一张盖着旧的上来。
+                            .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
                     }
-                    .padding(.bottom, stripBottom(collapsed: router.tabBarCollapsed))
-                    // 标签栏收起、展开时跟着它一起走。
-                    .animation(reduceMotion ? nil : .move, value: router.tabBarCollapsed)
                 }
+                .padding(.horizontal, MapTicketLayout.margin)
+                .padding(.bottom, stripBottom(collapsed: router.tabBarCollapsed))
+                .animation(reduceMotion ? .easeInOut(duration: 0.2) : .move, value: raised)
+                // 标签栏收起、展开时跟着它一起走。
+                .animation(reduceMotion ? nil : .move, value: router.tabBarCollapsed)
             }
             .overlay(alignment: .top) {
                 HStack {
@@ -80,7 +87,7 @@ struct JournalMap<More: View>: View {
             }
             // 日记还在读进来：没动过地图就跟着重新框。
             .onChange(of: located.count) { frame(located) }
-            // 长按菜单的“在地图上看”：居中到那一篇，连票也停在它那一处。刚换到地图时直接定位，已经在地图上就飞过去。
+            // 长按菜单的“在地图上看”：居中到那一篇，底下出它那一处的票。刚换到地图时直接定位，已经在地图上就飞过去。
             .onChange(of: router.mapFocus, initial: true) { _, id in
                 guard let id else { return }
                 router.mapFocus = nil
@@ -110,14 +117,15 @@ struct JournalMap<More: View>: View {
 
     // MARK: 版面
 
-    private var tickets: MapTicketsLayout { MapTicketsLayout(type: type) }
+    private var ticket: MapTicketLayout { MapTicketLayout(type: type, room: size.width) }
 
-    /// 连票离安全区底边多远：标签栏（展开 62、收起 46）或 iPad 的视图切换上面，隔开一点。
+    /// 底下那张票离安全区底边多远：标签栏（展开 62、收起 46）上面，隔开一点。
     private func stripBottom(collapsed: Bool) -> CGFloat { collapsed ? 68 : 84 }
 
     /// 上下的纸件让开以后，放票的那一块。上面多让一枚票的高：票立在它的位置上方。
+    /// 手机上底下那张票横贯一屏，先给它留出地方，选中的一处才不会被它盖住；宽屏上它只占左下一角，不用让。
     private var room: CGRect {
-        let top = insets.top + 52 + MapPin.height, bottom = insets.bottom + stripBottom(collapsed: true) + tickets.cell.height + 40
+        let top = insets.top + 52 + MapPin.height, bottom = insets.bottom + stripBottom(collapsed: true) + (ticket.wide ? 24 : ticket.height + 40)
         return CGRect(x: 0, y: top, width: size.width, height: max(120, size.height - top - bottom))
     }
 
@@ -168,7 +176,7 @@ struct JournalMap<More: View>: View {
         if place.count > 1, let name = place.name { router.push(.place(name)) } else { router.push(.entry(place.lead.id)) }
     }
 
-    /// 点图上的票：先抬起它那一联；已经抬着的，进去或者再放大。
+    /// 点图上的票：先选中它那一处；已经选中的，进去或者再放大。
     private func tap(_ pin: MapPin, _ places: [MapPlace]) {
         taps += 1
         guard pin.raised else {
@@ -226,7 +234,7 @@ struct MapPin: Identifiable {
     let point: MKMapPoint
     /// 这一摞里并了几处。
     let places: Int
-    /// 连票上抬起的那一处有几篇在这枚票里；不是它就没有。
+    /// 选中的那一处有几篇在这枚票里；不是它就没有。
     let raisedCount: Int?
     var showsName = true
     /// 地名让开别的票、别的地名，往下挪了多少。

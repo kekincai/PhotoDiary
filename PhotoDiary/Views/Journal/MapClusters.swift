@@ -12,7 +12,7 @@ nonisolated struct MapCluster: Identifiable, Sendable {
     let rect: MKMapRect
     /// 这几篇都在同一个地名时是那个地名。
     let place: String?
-    /// 并进来的是哪几篇：连票按它找自己的那枚票。
+    /// 并进来的是哪几篇：选中的一处按它找自己的那枚票。
     var members: [String] = []
 
     var id: String { lead.id }
@@ -58,7 +58,7 @@ nonisolated enum MapClustering {
     /// 从最新的一篇起：离已有的点不到一格（横竖都不到）就并进去，否则自己成一个新点。
     /// 这样每个点的照片就是里面最新的一篇，挨得近的不会因为正好落在两格的分界上被拆开，点和点之间至少隔一格。
     /// 只返回看得到的范围附近（四周各多半屏）的点，拖动时边上的点已经在了。
-    /// `front`：连票上抬起的那一处的日记先排，那一处总有自己的一枚票。
+    /// `front`：选中的那一处的日记先排，那一处总有自己的一枚票。
     static func clusters(_ entries: [DiaryEntry], visible: MKMapRect, columns: Double, front: Set<String> = []) -> [MapCluster] {
         guard !visible.isNull, visible.size.width > 0, columns >= 1 else { return [] }
         let cell = visible.size.width / columns

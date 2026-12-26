@@ -20,7 +20,7 @@ nonisolated struct MapStampLayout: Equatable {
 struct MapStamp: View {
     let cluster: MapCluster
     let namespace: Namespace.ID?
-    /// 连票上抬起的那一处：离纸远一点，大一号。
+    /// 选中的那一处：离纸远一点，大一号。
     var raised = false
     /// 抬起来的只数它那一处的，并进来的别处不算。
     var count: Int? = nil
@@ -91,7 +91,7 @@ struct MapStamp: View {
     }
 }
 
-/// 贴在行程连票上的一枚：和图上的是同一种纸、同一种齿孔，小一号；篇数和日期印在票上了，它只有照片。
+/// 贴在底下那张票上的一枚：和图上的是同一种纸、同一种齿孔，小一号；篇数和日期印在票上了，它只有照片。
 struct StuckStamp: View {
     let id: String
     let type: CGFloat

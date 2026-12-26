@@ -7,7 +7,7 @@ import UIKit
 // 手势、惯性、缩放的上下限都是 MKMapView 的，自己画的和票都跟着它的镜头走。
 
 
-/// 地图的镜头：现在看到哪里、飞去哪里。票和连票读它，手势由 `DiaryMap` 报给它。
+/// 地图的镜头：现在看到哪里、飞去哪里。图上的票读它，手势由 `DiaryMap` 报给它。
 @Observable final class MapEye {
     /// 每一帧都在变，只给摆票的那一层读。
     private(set) var frame: MapFrame?
@@ -217,11 +217,13 @@ struct MapTouches {
     var hit: (CGPoint) -> String?
     var press: (String?) -> Void
     var tap: (String) -> Void
+    /// 点在没有票的地方。
+    var blank: () -> Void
 }
 
 struct DiaryMap: UIViewRepresentable {
     let eye: MapEye
-    /// 连票的上沿离底边多远：苹果的标志和“法律信息”贴着它。
+    /// 底下的纸件（标签栏、选中那一处的票）上沿离底边多远：苹果的标志和“法律信息”贴着它。
     let bottom: CGFloat
     let touches: MapTouches
 
@@ -243,13 +245,15 @@ final class DiaryMapHost: UIView, MKMapViewDelegate, UIGestureRecognizerDelegate
     var bottom: CGFloat = 0 {
         didSet {
             guard bottom != oldValue, let map else { return }
-            // 标签栏收起、展开时标志跟着连票一起走。
+            // 标签栏收起、展开，底下那张票出来、收回时，标志跟着走。
             UIView.animate(springDuration: 0.4, bounce: 0) { map.layoutMargins = margins; map.layoutIfNeeded() }
         }
     }
-    /// 苹果自己又往里让了一截：扣掉它，标志的左边和连票对齐，离连票七八点。
+    /// 苹果自己又往里让了一截：扣掉它，标志的左边和票对齐，离票七八点。
     private var margins: UIEdgeInsets { UIEdgeInsets(top: 0, left: 5, bottom: max(bottom - 2, 0), right: 5) }
     private var pressed: (id: String, at: CGPoint)?
+    /// 点在空地上：把选中的那一处放下。
+    private var blankTap: UITapGestureRecognizer?
 
     init(eye: MapEye) {
         self.eye = eye
@@ -262,6 +266,11 @@ final class DiaryMapHost: UIView, MKMapViewDelegate, UIGestureRecognizerDelegate
         press.cancelsTouchesInView = false
         press.delegate = self
         addGestureRecognizer(press)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tappedBlank))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        addGestureRecognizer(tap)
+        blankTap = tap
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -317,8 +326,16 @@ final class DiaryMapHost: UIView, MKMapViewDelegate, UIGestureRecognizerDelegate
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         eye.land()
-        return touches?.hit(touch.location(in: self)) != nil
+        let onStamp = touches?.hit(touch.location(in: self)) != nil
+        return g === blankTap ? !onStamp : onStamp
     }
+
+    /// 双击是放大地图，不算点了空地：等它认不成双击再算。
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
+        g === blankTap && (other as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+    }
+
+    @objc private func tappedBlank() { touches?.blank() }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
