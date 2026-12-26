@@ -273,6 +273,8 @@ struct DateForm: View {
     /// 竖着的一张：两格上下叠着，检索键在最下面。
     var upright = false
     let pick: (DateEnd) -> Void
+    /// 给了就在正在填、已经填着的那一格角上放一笔“乂”，点了空出这一格（挂历上用；搜索页那张票不放）。
+    var clear: ((DateEnd) -> Void)? = nil
     let search: () -> Void
     @ScaledMetric(relativeTo: .callout) private var type: CGFloat = 1
     @Paper private var stock
@@ -323,7 +325,27 @@ struct DateForm: View {
 
     private func box(_ end: DateEnd, _ day: DayStamp?, _ rect: CGRect, _ k: CGFloat, _ ink: Color) -> some View {
         let on = active == end, shape = RoundedRectangle(cornerRadius: 3 * k, style: .continuous)
-        return Button { pick(end) } label: {
+        return ZStack(alignment: upright ? .topTrailing : .trailing) {
+            slot(end, day, rect, k, ink, on: on, shape: shape)
+            if on, day != nil, let clear {
+                Button { clear(end) } label: {
+                    Image("glyph.xmark")
+                        .font(.system(size: (upright ? 11 : 9.5) * k, weight: .bold))
+                        .foregroundStyle(Color.inkSecondary)
+                        .frame(width: (upright ? 32 : 26) * k, height: upright ? 32 * k : rect.height)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(Text("清除"))
+                .transition(.opacity)
+            }
+        }
+        .frame(width: rect.width, height: rect.height)
+        .offset(x: rect.minX, y: rect.minY)
+    }
+
+    private func slot(_ end: DateEnd, _ day: DayStamp?, _ rect: CGRect, _ k: CGFloat, _ ink: Color, on: Bool, shape: RoundedRectangle) -> some View {
+        Button { pick(end) } label: {
             ZStack {
                 if on {
                     shape.fill(Color.canvas)
@@ -344,7 +366,6 @@ struct DateForm: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.press)
-        .offset(x: rect.minX, y: rect.minY)
         .accessibilityLabel(end == .start ? Text("开始日期") : Text("结束日期"))
         .accessibilityValue(Text(verbatim: day.map(DiaryDates.full) ?? ""))
         .accessibilityAddTraits(on ? .isSelected : [])

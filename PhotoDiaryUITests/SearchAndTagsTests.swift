@@ -84,7 +84,7 @@ final class SearchAndTagsTests: DiaryUITestCase {
         tap(dateChip, "日期条件")
         XCTAssertTrue(app.buttons["完成"].waitForExistence(timeout: 10), "没有回到挂历")
         tap(topmost("结束日期"), "挂历上的结束日期")
-        tap(app.buttons["清除"], "挂历底下的清除")
+        tap(app.buttons["清除"], "结束日期那一格角上的清除")
         XCTAssertEqual(topmost("结束日期").value as? String ?? "", "", "清除以后结尾那一格还填着")
         tap(topmost("检索"), "挂历上的检索")
         XCTAssertTrue(button(containing: "银杏开始黄了").waitForExistence(timeout: 10), "只填开头，后面的日子没有出来")

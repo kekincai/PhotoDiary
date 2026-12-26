@@ -42,7 +42,7 @@ struct DateRangeCalendar: View {
                 Group {
                     if side {
                         HStack(alignment: .top, spacing: Self.sideGap) {
-                            // 票的上沿和挂条对齐（挂耳在挂条上面，高 26）；清除、今天跟在票下面。
+                            // 票的上沿和挂条对齐（挂耳在挂条上面，高 26）；“今天”跟在票下面。
                             VStack(spacing: 6) {
                                 form(upright: true)
                                 footRow.padding(.horizontal, -8)
@@ -95,6 +95,7 @@ struct DateRangeCalendar: View {
     private func form(upright: Bool = false) -> some View {
         DateForm(title: String(localized: "选择日期", bundle: .app, locale: .app), from: from, to: to, active: active, upright: upright,
                  pick: { end in withAnimation(.snappy) { active = end; show(end == .start ? from : to) } },
+                 clear: { end in edit { $0.clear(end) } },
                  search: { finish(search: true) })
     }
 
@@ -317,12 +318,6 @@ struct DateRangeCalendar: View {
 
     private var footRow: some View {
         HStack(spacing: 4) {
-            if (active == .start ? from : to) != nil {
-                Button { withAnimation(.snappy) { if active == .start { from = nil } else { to = nil } } } label: {
-                    Text("清除").font(.subheadline.weight(.medium)).foregroundStyle(Color.inkSecondary).frame(minHeight: 44).padding(.horizontal, 10)
-                }
-                .buttonStyle(.press)
-            }
             Spacer()
             if month != thisMonth {
                 Button { go(to: thisMonth) } label: {
@@ -383,18 +378,14 @@ struct DateRangeCalendar: View {
     /// 每一行上面一道罫线，伸过格子之间的缝连成一条。
     private static var rule: some View { Rectangle().fill(Color.ink.opacity(0.13)).frame(height: 0.5).padding(.horizontal, -1.5) }
 
-    /// 点一天就填进正在填的那一格；开头填好、结尾还空着，就接着填结尾。两头填反了自己换过来。
     private func select(_ day: DayStamp) {
-        withAnimation(.snappy) {
-            switch active {
-            case .start:
-                from = day
-                if to == nil { active = .end }
-            case .end:
-                to = day
-            }
-            if let a = from, let b = to, a > b { from = b; to = a }
-        }
+        edit { $0.tap(day) }
+    }
+
+    private func edit(_ change: (inout DateSpan) -> Void) {
+        var span = DateSpan(from: from, to: to, active: active)
+        change(&span)
+        withAnimation(.snappy) { (from, to, active) = (span.from, span.to, span.active) }
     }
 
     private func inRange(_ day: DayStamp) -> Bool {
@@ -452,6 +443,36 @@ struct DateRangeCalendar: View {
             if !store.entries(on: day).isEmpty { Circle().fill(Color.glyphTone).frame(width: 5, height: 5).padding(.top, 3).padding(.trailing, 5) }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// 挂历上正在填的一段日期：两格各一头，只填一头也行。挂历上点的日子都算在正在填的那一格头上。
+struct DateSpan: Equatable {
+    var from: DayStamp?
+    var to: DayStamp?
+    var active: DateEnd
+
+    /// 点一天：填进正在填的那一格；开头填好、结尾还空着，就接着填结尾。再点一下这一格里的那天，这一格就空出来（选好一段以后再点结尾那天，回到只填开头）。
+    mutating func tap(_ day: DayStamp) {
+        if day == (active == .start ? from : to) { return clear(active) }
+        switch active {
+        case .start:
+            from = day
+            if to == nil { active = .end }
+        case .end:
+            to = day
+        }
+        // 两头填反了自己换过来；正在填的跟着刚点的那天走，再点它一下空出来的还是它。
+        if let a = from, let b = to, a > b {
+            (from, to) = (b, a)
+            active = active == .start ? .end : .start
+        }
+    }
+
+    /// 空出一格，接着填的就是它；两格都空了从开头填起。
+    mutating func clear(_ end: DateEnd) {
+        if end == .start { from = nil } else { to = nil }
+        active = from == nil && to == nil ? .start : end
     }
 }
 
