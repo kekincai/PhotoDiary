@@ -444,19 +444,10 @@ struct DayEntriesView: View {
 
     var body: some View {
         let entries = store.entries(on: day)
-        ScrollView {
-            PageTitle(title: DiaryDates.full(day), rounded: true)
-            PostcardList(entries: entries, plates: false)
-                .padding(.top, Metrics.Spacing.m)
-                .padding(.bottom, 40)
-        }
-        .background(Color.canvas.ignoresSafeArea())
-        // “打开今天的日记”（小组件、快捷指令）在今天还没写时也会到这里。
-        .overlay {
-            if entries.isEmpty {
-                EmptyStamp(glyph: "calendar", title: "这一天还没写日记",
-                           action: hasPhotos ? ("从照片写", { router.addFromPhotos(on: day) }) : nil)
-            }
+        EntriesPage(title: DiaryDates.full(day), rounded: true, entries: entries, plates: false) {
+            // “打开今天的日记”（小组件、快捷指令）在今天还没写时也会到这里。
+            EmptyStamp(glyph: "calendar", title: "这一天还没写日记",
+                       action: hasPhotos ? ("从照片写", { router.addFromPhotos(on: day) }) : nil)
         }
         .task(id: entries.isEmpty) {
             guard entries.isEmpty else { hasPhotos = false; return }

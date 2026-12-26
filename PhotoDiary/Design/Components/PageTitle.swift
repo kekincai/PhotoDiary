@@ -13,10 +13,21 @@ struct PageTitle: View {
     var tag = false
     /// 日期：数字用圆体。
     var rounded = false
+    /// 横着的 iPad：写在返回钮那一行，钮的右边，小字跟在标题后面。滚动视图要 `reachesTop()`。
+    var inline = false
     @Environment(\.brand) private var brand
 
+    /// 顶上那一行纸钮多高；字离状态栏下沿多远（汉字在行里偏下，比纸钮高一点才对得齐）。
+    static let buttonRow: CGFloat = 44
+    static let rowTop: CGFloat = 0
+    /// 写在那一行时让开两头的纸钮。
+    static let buttonClearance: CGFloat = 66
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let layout = inline
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+        layout {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if tag {
                     Image("glyph.tag")
@@ -25,21 +36,23 @@ struct PageTitle: View {
                         .accessibilityHidden(true)
                 }
                 Text(verbatim: title)
-                    .font(.diary(34, bold: true, relativeTo: .largeTitle))
+                    .font(.diary(inline ? 30 : 34, bold: true, relativeTo: .largeTitle))
                     .fontDesign(rounded ? .rounded : nil)
                     .foregroundStyle(Color.ink)
-                    .lineLimit(2)
+                    .lineLimit(inline ? 1 : 2)
                     .minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
             }
             if let subtitle {
                 subtitle
-                    .font(.footnote.weight(.medium).monospacedDigit()).fontDesign(.rounded)
+                    .font((inline ? Font.subheadline : .footnote).weight(.medium).monospacedDigit()).fontDesign(.rounded)
                     .foregroundStyle(Color.meta)
+                    .fixedSize()
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Metrics.text)
+        .frame(maxWidth: .infinity, minHeight: inline ? Self.buttonRow : nil, alignment: .leading)
+        .padding(.horizontal, inline ? Self.buttonClearance : Metrics.text)
+        .padding(.top, inline ? Self.rowTop : 0)
     }
 }
 

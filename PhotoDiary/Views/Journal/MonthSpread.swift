@@ -23,28 +23,39 @@ struct MonthSpread: View {
                 .padding(.horizontal, Metrics.text)
                 .padding(.top, isFirst ? Self.firstTop : 36)
                 .padding(.bottom, 16)
-            let entries = month.entries, beside = layout.sideCount(of: entries.count)
-            VStack(alignment: .leading, spacing: Self.gap) {
-                if let lead = entries.first {
-                    if beside > 0 {
-                        HStack(alignment: .top, spacing: Self.gap) {
-                            card(lead, .lead(alone: false))
-                            VStack(spacing: Self.gap) {
-                                ForEach(entries[1...beside]) { card($0, .side(of: beside)) }
-                            }
+            SpreadCards(entries: month.entries, layout: layout, onAppear: onAppear)
+        }
+    }
+}
+
+/// 一组日记排成一个版面：头一篇是头条，横着的 iPad 上右边叠后面几篇，再往后的排成行。
+struct SpreadCards: View {
+    let entries: [DiaryEntry]
+    let layout: SpreadLayout
+    var onAppear: (DiaryEntry) -> Void = { _ in }
+
+    var body: some View {
+        let beside = layout.sideCount(of: entries.count)
+        VStack(alignment: .leading, spacing: MonthSpread.gap) {
+            if let lead = entries.first {
+                if beside > 0 {
+                    HStack(alignment: .top, spacing: MonthSpread.gap) {
+                        card(lead, .lead(alone: false))
+                        VStack(spacing: MonthSpread.gap) {
+                            ForEach(entries[1...beside]) { card($0, .side(of: beside)) }
                         }
-                    } else {
-                        card(lead, .lead(alone: true))
                     }
-                }
-                if entries.count > beside + 1 {
-                    LazyVGrid(columns: layout.rowColumns, alignment: .leading, spacing: Self.gap) {
-                        ForEach(entries.dropFirst(beside + 1)) { card($0, .row) }
-                    }
+                } else {
+                    card(lead, .lead(alone: true))
                 }
             }
-            .padding(.horizontal, SpreadLayout.cardInset)
+            if entries.count > beside + 1 {
+                LazyVGrid(columns: layout.rowColumns, alignment: .leading, spacing: MonthSpread.gap) {
+                    ForEach(entries.dropFirst(beside + 1)) { card($0, .row) }
+                }
+            }
         }
+        .padding(.horizontal, SpreadLayout.cardInset)
     }
 
     private func card(_ entry: DiaryEntry, _ slot: SpreadLayout.Slot) -> some View {
@@ -54,24 +65,44 @@ struct MonthSpread: View {
 
 /// 找出来的日记（搜索结果、标签页、地点页、某一天）：和日记列表是同一种明信片，每一篇都是照片在左的那种；
 /// 按拍摄的月份分开，版铭也和列表一样。放在滚动视图里用，宽度自己量。
+/// 给了 `viewportHeight`（标签页、地点页、某一天）：横着的 iPad 上和日记列表一样一个月排一个版面，头条在左、后面几篇叠在右。
 struct PostcardList: View {
     let entries: [DiaryEntry]
     /// 整页都是同一天时不要版铭。
     var plates = true
+    /// 滚动视图多高。给了，够宽时排版面。
+    var viewportHeight: CGFloat? = nil
     @Environment(DiaryStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var width: CGFloat = 0
 
     var body: some View {
-        let layout = SpreadLayout(width: width, stacked: typeSize.isAccessibilitySize)
+        let stacked = typeSize.isAccessibilitySize
+        let layout = viewportHeight.map { SpreadLayout(width: width, viewportHeight: $0, stacked: stacked) } ?? SpreadLayout(width: width, stacked: stacked)
         LazyVStack(alignment: .leading, spacing: 0) {
             if width > 0 {
-                if plates {
+                if plates, spreads(layout) {
+                    // 版面上只有一篇的月份只占左半边：连着两个这样的月并排，右边不空着。
+                    let months = DiaryStore.MonthGroup.groups(of: entries)
+                    ForEach(Array(SpreadLayout.monthRows(counts: months.map(\.entries.count)).enumerated()), id: \.offset) { index, row in
+                        VStack(alignment: .leading, spacing: 0) {
+                            if row.count == 2 {
+                                HStack(alignment: .top, spacing: MonthSpread.gap) {
+                                    ForEach(row, id: \.self) { lone(months[$0], layout) }
+                                }
+                                .padding(.horizontal, SpreadLayout.cardInset)
+                            } else if let month = row.first.map({ months[$0] }) {
+                                plate(month).padding(.horizontal, Metrics.text)
+                                stack(month.entries, layout)
+                            }
+                        }
+                        .padding(.top, index == 0 ? 0 : 36)
+                    }
+                } else if plates {
                     ForEach(Array(DiaryStore.MonthGroup.groups(of: entries).enumerated()), id: \.element.id) { index, month in
-                        MonthPlate(date: month.start, count: month.entries.count)
+                        plate(month)
                             .padding(.horizontal, Metrics.text)
                             .padding(.top, index == 0 ? 0 : 36)
-                            .padding(.bottom, 16)
                         stack(month.entries, layout)
                     }
                 } else {
@@ -83,14 +114,35 @@ struct PostcardList: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
     }
 
-    private func stack(_ entries: [DiaryEntry], _ layout: SpreadLayout) -> some View {
-        LazyVGrid(columns: layout.rowColumns, alignment: .leading, spacing: MonthSpread.gap) {
-            ForEach(entries) { entry in
-                // 还没有邮编的旧条目，看到了再去补（和列表一样）。
-                PostcardLink(entry: entry, layout: layout).onAppear { store.needsPostalCode(entry) }
+    private func spreads(_ layout: SpreadLayout) -> Bool { viewportHeight != nil && layout.spread }
+
+    private func plate(_ month: DiaryStore.MonthGroup) -> some View {
+        MonthPlate(date: month.start, count: month.entries.count).padding(.bottom, 16)
+    }
+
+    /// 并排的两个月里的一个：版铭在上，那一篇在下，占半边。
+    private func lone(_ month: DiaryStore.MonthGroup, _ layout: SpreadLayout) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            plate(month).padding(.horizontal, Metrics.text - SpreadLayout.cardInset)
+            if let entry = month.entries.first {
+                PostcardLink(entry: entry, layout: layout, slot: .lead(alone: true)).onAppear { store.needsPostalCode(entry) }
             }
         }
-        .padding(.horizontal, SpreadLayout.cardInset)
+        .frame(width: layout.rowWidth, alignment: .leading)
+    }
+
+    @ViewBuilder private func stack(_ entries: [DiaryEntry], _ layout: SpreadLayout) -> some View {
+        if spreads(layout) {
+            SpreadCards(entries: entries, layout: layout) { store.needsPostalCode($0) }
+        } else {
+            LazyVGrid(columns: layout.rowColumns, alignment: .leading, spacing: MonthSpread.gap) {
+                ForEach(entries) { entry in
+                    // 还没有邮编的旧条目，看到了再去补（和列表一样）。
+                    PostcardLink(entry: entry, layout: layout).onAppear { store.needsPostalCode(entry) }
+                }
+            }
+            .padding(.horizontal, SpreadLayout.cardInset)
+        }
     }
 }
 
@@ -121,6 +173,21 @@ struct SpreadLayout: Equatable {
     private var sideRows: Int { viewportHeight >= 720 ? 3 : 2 }
     /// 一个月 `count` 篇，头条右边叠几篇。不是版面就一篇也不叠。
     func sideCount(of count: Int) -> Int { spread ? max(0, min(sideRows, count - 1)) : 0 }
+
+    /// 找出来的日记排版面时一行放哪几个月（下标）：只有一篇的月份和紧跟着的另一个只有一篇的月份并排，别的一个月一行。
+    static func monthRows(counts: [Int]) -> [[Int]] {
+        var rows: [[Int]] = [], index = 0
+        while index < counts.count {
+            if counts[index] == 1, index + 1 < counts.count, counts[index + 1] == 1 {
+                rows.append([index, index + 1])
+                index += 2
+            } else {
+                rows.append([index])
+                index += 1
+            }
+        }
+        return rows
+    }
 
     func slot(at index: Int, of count: Int) -> Slot {
         if index == 0 { return .lead(alone: count == 1) }

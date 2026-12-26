@@ -21,13 +21,16 @@ struct TagsView: View {
     @Environment(\.isWide) private var wide
     @Environment(\.zoomNamespace) private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 滚动视图多宽：横着的 iPad 上标题写在返回钮那一行。
+    @State private var pageWidth: CGFloat = 0
+    private var inline: Bool { pageWidth >= SpreadLayout.spreadWidth }
     private var columns: [GridItem] {
         wide ? [GridItem(.adaptive(minimum: 200), spacing: 16)] : Array(repeating: GridItem(.flexible(), spacing: 16), count: 2)
     }
 
     var body: some View {
         ScrollView {
-            PageTitle(title: String(localized: "标签", bundle: .app, locale: .app), subtitle: store.tagCounts.isEmpty ? nil : Text(subtitle))
+            PageTitle(title: String(localized: "标签", bundle: .app, locale: .app), subtitle: store.tagCounts.isEmpty ? nil : Text(subtitle), inline: inline)
             if store.tagCounts.isEmpty {
                 EmptyStamp(glyph: "tag", title: "还没有标签")
             }
@@ -37,10 +40,12 @@ struct TagsView: View {
                 }
             }
             .padding(.horizontal, Metrics.page)
-            .padding(.top, 12)
+            .padding(.top, inline ? Metrics.Spacing.l : 12)
             .padding(.bottom, 40)
         }
         .background(Color.canvas.ignoresSafeArea())
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { pageWidth = $0 }
+        .reachesTop(inline)
         .navigationTitle("标签")
         .toolbar {
             if !store.tagCounts.isEmpty {
@@ -260,15 +265,8 @@ struct TagEntriesView: View {
 
     var body: some View {
         let entries = store.entries(tagged: tag)
-        ScrollView {
-            PageTitle(title: tag, subtitle: Text("\(entries.count) 篇"), tag: true)
-            PostcardList(entries: entries)
-                .padding(.top, Metrics.Spacing.xl)
-                .padding(.bottom, 40)
-        }
-        .background(Color.canvas.ignoresSafeArea())
-        .overlay {
-            if entries.isEmpty { EmptyStamp(glyph: "tag", title: "这个标签下没有日记了") }
+        EntriesPage(title: tag, subtitle: Text("\(entries.count) 篇"), tag: true, entries: entries) {
+            EmptyStamp(glyph: "tag", title: "这个标签下没有日记了")
         }
         .navigationTitle(Text(verbatim: tag))
         .zoomDestination(zooms ? TagCover.zoomID(tag) : nil, in: namespace)
@@ -282,15 +280,8 @@ struct PlaceEntriesView: View {
 
     var body: some View {
         let entries = store.entries(at: place)
-        ScrollView {
-            PageTitle(title: place, subtitle: Text("\(entries.count) 篇"))
-            PostcardList(entries: entries)
-                .padding(.top, Metrics.Spacing.xl)
-                .padding(.bottom, 40)
-        }
-        .background(Color.canvas.ignoresSafeArea())
-        .overlay {
-            if entries.isEmpty { EmptyStamp(glyph: "place", title: "这个地点没有日记了") }
+        EntriesPage(title: place, subtitle: Text("\(entries.count) 篇"), entries: entries) {
+            EmptyStamp(glyph: "place", title: "这个地点没有日记了")
         }
         .navigationTitle(place)
     }
