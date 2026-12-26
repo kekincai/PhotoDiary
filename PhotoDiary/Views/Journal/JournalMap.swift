@@ -68,15 +68,7 @@ struct JournalMap<More: View>: View {
             .overlay(alignment: .top) {
                 let away = isAway(places, located)
                 HStack {
-                    // 和列表顶上的月份落在同一处：换视图时标题不跳。
-                    if !places.isEmpty { MapTitle(places: places.count, count: located.count).padding(.leading, 4).offset(y: 4) }
-                    Color.clear
-                        .frame(height: 30)
-                        .accessibilityElement()
-                        .accessibilityLabel(Text(verbatim: title))
-                        .accessibilityAddTraits([.isHeader, .isStaticText])
-                        .accessibilitySortPriority(1)
-                    // 有票跑出屏幕了才有：一枚纸钮，回到全部地点。
+                    // 平时左上角什么都没有；有票跑出屏幕了才出一枚纸钮，在返回钮的位置上，点了回到全部地点。
                     if away {
                         Button("显示全部地点", glyph: "map.all") {
                             raised = nil
@@ -85,6 +77,12 @@ struct JournalMap<More: View>: View {
                         .buttonStyle(.paperDisc)
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                     }
+                    Color.clear
+                        .frame(height: 30)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: title))
+                        .accessibilityAddTraits([.isHeader, .isStaticText])
+                        .accessibilitySortPriority(1)
                     more.buttonStyle(.paperDisc)
                 }
                 .frame(height: 44)

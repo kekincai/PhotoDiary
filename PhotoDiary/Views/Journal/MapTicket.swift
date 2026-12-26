@@ -31,7 +31,7 @@ nonisolated struct MapPlace: Identifiable, Sendable {
 
 nonisolated struct MapTicketLayout: Equatable {
     static let largest: CGFloat = 1.45
-    /// 票离屏幕边多远，和左上角的图名一样。
+    /// 票离屏幕边多远，和左上角那枚纸钮一样。
     static let margin: CGFloat = 16
     /// 票底让给侧面的一线。
     static let side: CGFloat = 2

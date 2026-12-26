@@ -256,7 +256,6 @@
 		DADCF68FE7C675FA302C2688 /* CardPieces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BFD822039359072B295673 /* CardPieces.swift */; };
 		DC8184E52D18396797DCE58F /* PhotoDiaryWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D0F186A4CD31CF026EDDDBA /* PhotoDiaryWidgetsBundle.swift */; };
 		DEA2F5F1CFB11592CCC0272C /* StampScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ADCF85B2AFF9049355BEE4F /* StampScene.swift */; };
-		DEB65A9134377E7ED8F43885 /* MapTitle.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB63A26723375EAFFB43BCA5 /* MapTitle.swift */; };
 		E005ACAAAD4B3092542888FE /* libSealKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BF2D514F1FBFE88A79C5EA94 /* libSealKit.a */; };
 		E095244A1C75A918FFB522ED /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60D51597207A47341B1A8683 /* Log.swift */; };
 		E12010613817BFE5380D0F53 /* TicketPiece.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AB7D65CBC23248CF143DC18 /* TicketPiece.swift */; };
@@ -572,7 +571,6 @@
 		A9F74D2876AA5B68EFCF8D4E /* Coast.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Coast.metal; sourceTree = "<group>"; };
 		AB1D87EEC1CB035E471605B3 /* MapClusterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapClusterTests.swift; sourceTree = "<group>"; };
 		AB62749A38C3A5A0BC95E30B /* LaunchOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchOptions.swift; sourceTree = "<group>"; };
-		AB63A26723375EAFFB43BCA5 /* MapTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapTitle.swift; sourceTree = "<group>"; };
 		AC14906B4DED0ED3F0B19A17 /* SettingsViewsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewsTests.swift; sourceTree = "<group>"; };
 		AD85DB77C4B2349E4C1FFDB8 /* ReviewSlips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewSlips.swift; sourceTree = "<group>"; };
 		ADA922436AAA5103CA91243E /* ReviewFlowsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewFlowsTests.swift; sourceTree = "<group>"; };
@@ -1077,7 +1075,6 @@
 				39F32703955474DF17D26AB7 /* MapClusters.swift */,
 				D9FE547CE4757E9BD1ACDA3C /* MapStamp.swift */,
 				945F6FD9BECFE5B31AE01C01 /* MapTicket.swift */,
-				AB63A26723375EAFFB43BCA5 /* MapTitle.swift */,
 				10F90C7895B4D5BED995C79D /* MediaMonth.swift */,
 				1C971D50F57DA928314C5455 /* MonthSpread.swift */,
 				79D9308EB06794709D3CFADC /* PullToWrite.swift */,
@@ -1633,7 +1630,6 @@
 				C90E1E618BBB45338C55CB29 /* MapClusters.swift in Sources */,
 				D2159A119B42B3E1E1E08119 /* MapStamp.swift in Sources */,
 				125F24409875B4D149F9DAC4 /* MapTicket.swift in Sources */,
-				DEB65A9134377E7ED8F43885 /* MapTitle.swift in Sources */,
 				CF8CD65E93FA3875D6DEDC44 /* MarkPalette+Color.swift in Sources */,
 				CFB7B56D3250080D5ECC8F84 /* MediaMonth.swift in Sources */,
 				D0F3A23A4482FEBDCCB767E8 /* MediaWords.swift in Sources */,
