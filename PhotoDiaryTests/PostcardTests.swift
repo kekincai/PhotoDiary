@@ -80,16 +80,12 @@ struct PostcardTests {
 
         let pressed = try await Shot(ground().steelSeal(at: center, side: 46), size: 120)
         let light = try await Shot(ground().overlay { SteelSealLight(side: 46).position(center) }, size: 120)
-        var shapes: [Set<Int>] = []
         for (name, shot) in [("压进去的", pressed), ("只叠明暗的", light)] {
             let bright = shot.pixels(in: under) { r, _, _ in r > base + 6 }, dark = shot.pixels(in: under) { r, _, _ in r < base - 6 }
             #expect(bright.count > 60 && dark.count > 60, "\(name)：印面上没有明暗（亮 \(bright.count) 暗 \(dark.count)）")
             #expect(shot.pixels(in: CGRect(x: 0, y: 0, width: 120, height: 120)) { r, g, b in abs(r - g) > 3 || abs(g - b) > 3 }.isEmpty, "\(name)：加了颜色")
             #expect(shot.pixels(in: far) { r, _, _ in abs(r - base) > 2 }.isEmpty, "\(name)：印外面也变了")
-            shapes.append(bright)
         }
-        let other = try await Shot(ground().steelSeal(at: center, side: 46).environment(\.sealFace, SealFace.presets[3]), size: 120)
-        #expect(other.pixels(in: under) { r, _, _ in r > base + 6 } != shapes[0], "换了印面钢印没有跟着变")
     }
 
     /// 详情页的背面：一摞字每行占一格，字号不同的行、折成两行的段、套着的一摞，横格都正好隔一个线距；齿孔占一格、那一格不画线。

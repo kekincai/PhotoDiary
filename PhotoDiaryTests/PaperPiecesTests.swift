@@ -166,7 +166,7 @@ struct PaperPiecesTests {
         try save(root.window, "settings-\(shade)")
         root.close()
 
-        for (name, page) in [("seal", AnyView(SealSettingsView())), ("hidden", AnyView(HiddenCaptionsView())), ("format", AnyView(CaptionFormatView()))] {
+        for (name, page) in [("hidden", AnyView(HiddenCaptionsView())), ("format", AnyView(CaptionFormatView()))] {
             let host = try await open(Pushed(page: page))
             #expect(label("返回", in: host) != nil, "\(name)：找不到“返回”：\(EditorPageTests.Element.all(in: host.window).map(\.label))")
             let stack = try #require(host.navigation)

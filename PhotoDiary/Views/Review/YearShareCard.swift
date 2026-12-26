@@ -83,9 +83,7 @@ nonisolated struct SharedYear: Transferable, Sendable {
                 Image(uiImage: image).resizable().scaledToFill()
             }
         }
-        let face = SealPreference.current
         return try await SharePaper.jpegData(card.frame(width: SharePaper.width)
-            .environment(\.brand, brand)
-            .environment(\.sealFace, face))
+            .environment(\.brand, brand))
     }
 }

@@ -4,7 +4,6 @@ import SwiftUI
 
 /// 钢印：原印的联珠边和字，不沾墨，把底下的邮票、卡纸、照片压出凹凸。
 /// 和朱红的印（`SealMark`）不是一样东西：那枚是署名，一屏最多一枚；钢印是这张明信片出厂时就压着的，每张都有。
-/// 印面跟设置里选的走（环境里的 `sealFace`）。
 enum SteelSeal {
     /// 盖得略斜。
     static let tilt: Angle = .degrees(-10)
@@ -17,22 +16,18 @@ enum SteelSeal {
         let side: CGFloat
     }
 
-    private struct Key: Hashable {
-        let pixels: Int
-        let face: SealFace
-    }
-
-    private static var cache: [Key: Relief] = [:]
+    /// 按像素边长记着。
+    private static var cache: [Int: Relief] = [:]
     private static let context = CIContext(options: [.workingColorSpace: NSNull()])
 
     /// `side` 见方的一枚印面压出来的高度图。画一次记着：一屏的明信片用的是同一张。
-    static func relief(side: CGFloat, face: SealFace, displayScale: CGFloat) -> Relief {
-        let pixels = max(Int((side * displayScale).rounded(.up)), 1), key = Key(pixels: pixels, face: face)
-        if let made = cache[key] { return made }
+    static func relief(side: CGFloat, displayScale: CGFloat) -> Relief {
+        let pixels = max(Int((side * displayScale).rounded(.up)), 1)
+        if let made = cache[pixels] { return made }
         // 坡的宽度：印越大坡越宽，凸起来的边是圆的。
         let soften = Double(pixels) * 0.017, margin = Int((soften * 3).rounded(.up)), full = pixels + margin * 2
         var image: CGImage?
-        if let seal = SealCache.shared.image(.init(pixels: pixels, style: .init(tone: .light, face: face))),
+        if let seal = SealCache.shared.image(.init(pixels: pixels, style: .init(tone: .light))),
            let cg = CGContext(data: nil, width: full, height: full, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
             cg.translateBy(x: CGFloat(full) / 2, y: CGFloat(full) / 2)
@@ -45,7 +40,7 @@ enum SteelSeal {
             }
         }
         let made = Relief(image: Image(decorative: image ?? blank, scale: displayScale), side: CGFloat(full) / displayScale)
-        if image != nil { cache[key] = made }
+        if image != nil { cache[pixels] = made }
         return made
     }
 
@@ -69,11 +64,10 @@ private struct SteelSealPress: ViewModifier {
     let center: CGPoint
     let side: CGFloat
     let shown: Bool
-    @Environment(\.sealFace) private var face
     @Environment(\.displayScale) private var displayScale
 
     func body(content: Content) -> some View {
-        let relief = SteelSeal.relief(side: side, face: face, displayScale: displayScale)
+        let relief = SteelSeal.relief(side: side, displayScale: displayScale)
         // 垫一圈再算：卡纸的影子在边框外面，不垫会被裁掉。
         let pad: CGFloat = 24
         content.padding(pad)
@@ -88,11 +82,10 @@ private struct SteelSealPress: ViewModifier {
 /// 钢印落在系统画的东西上的那一块：只有明暗，底下的图不跟着错开。放进 `.overlay` 里，用 `.position` 摆到印心。
 struct SteelSealLight: View {
     let side: CGFloat
-    @Environment(\.sealFace) private var face
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        let relief = SteelSeal.relief(side: side, face: face, displayScale: displayScale)
+        let relief = SteelSeal.relief(side: side, displayScale: displayScale)
         Rectangle().fill(.black)
             .frame(width: relief.side, height: relief.side)
             .colorEffect(ShaderLibrary.embossLight(.image(relief.image), .float2(CGSize(width: relief.side, height: relief.side)), .float(SteelSeal.depth(side: side))))

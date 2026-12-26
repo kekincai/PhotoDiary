@@ -1,14 +1,7 @@
 import SealKit
 import SwiftUI
 
-extension EnvironmentValues {
-    /// 用的人选的印面。根视图注入 `SealPreference.current`，`SealMark` 从这里取。
-    @Entry var sealFace: SealFace = .original
-}
-
-/// 印。`width` 是印面边长，也是布局尺寸。
-/// 印面：`style.face` 不是原印就用它（`ImageRenderer`、开屏这些拿不到环境或要固定印面的地方显式传）；
-/// 是原印就用环境里的 `sealFace`。所以显式要“原印”而环境里是别的印面时，得把环境也设成原印。
+/// 印。`width` 是印面边长，也是布局尺寸。印面只有一枚：篆书“本”的圆印（`DiarySeal`）。
 /// 用 `Image` 而不是 `Canvas`：`ImageRenderer` 导出分享图时也在。
 /// `reveal` 是首次读取照片库时用的进度：印从上到下显出来。
 struct SealMark: View, Animatable {
@@ -16,7 +9,6 @@ struct SealMark: View, Animatable {
     var style = SealInk.Style()
     var reveal: CGFloat = 1
     @Environment(\.displayScale) private var displayScale
-    @Environment(\.sealFace) private var environmentFace
 
     var animatableData: CGFloat {
         get { reveal }
@@ -24,9 +16,7 @@ struct SealMark: View, Animatable {
     }
 
     var body: some View {
-        var style = style
-        if style.face.isOriginal { style.face = environmentFace }
-        return SealImage(request: .init(pixels: Int((width * displayScale).rounded(.up)), style: style), scale: displayScale)
+        SealImage(request: .init(pixels: Int((width * displayScale).rounded(.up)), style: style), scale: displayScale)
             .frame(width: width, height: width)
             .mask { if reveal < 1 { curtain } else { Color.black } }
             .accessibilityHidden(true)

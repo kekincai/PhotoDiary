@@ -10,7 +10,6 @@ struct PostageStamp: View {
     var rise: CGFloat = 1
     /// 直接按放大后的尺寸画，不是画好再拉大。
     var scale: CGFloat = 1
-    @Environment(\.sealFace) private var face
     @Environment(\.displayScale) private var displayScale
 
     static let size = CGSize(width: 46, height: 56)
@@ -22,7 +21,7 @@ struct PostageStamp: View {
             .overlay {
                 // 取景放大一点：小票上也看得清雪顶和太阳。
                 ScenePicture(rise: rise, climb: moment.yearProgress, look: moment.look, night: moment.night, drift: moment.drift,
-                             sun: carved ? ScenePicture.sun(face, night: moment.night, pixels: Int(24 * scale * displayScale)) : nil, zoom: 1.5, left: 0.30)
+                             sun: carved ? ScenePicture.sun(night: moment.night, pixels: Int(24 * scale * displayScale)) : nil, zoom: 1.5, left: 0.30)
                     .clipShape(.rect(cornerRadius: 0.5))
                     .padding(4 * scale)
             }

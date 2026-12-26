@@ -590,7 +590,7 @@ private struct NorenFace: View {
             VStack(spacing: 3) {
                 // 汉字和假名拉开一点字距，像布上染的字；拉丁字母不拉。
                 Text("设置").font(.headline).tracking(Locale.app.language.languageCode?.identifier == "en" ? 0.5 : 6).foregroundStyle(Color.ink).padding(.leading, Locale.app.language.languageCode?.identifier == "en" ? 0 : 6)
-                Text("外观、印章、提醒、语言、导出").font(.footnote).foregroundStyle(Color.meta).multilineTextAlignment(.center)
+                Text("外观、提醒、语言、导出").font(.footnote).foregroundStyle(Color.meta).multilineTextAlignment(.center)
             }
         }
         .contentShape(Rectangle())

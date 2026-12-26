@@ -200,10 +200,8 @@ nonisolated struct SharedDiary: Transferable, Sendable {
             photo = image
         }
         guard let photo else { throw CocoaError(.fileReadUnknown) }
-        let face = SealPreference.current
         return try await SharePaper.jpegData(ShareCard(entry: entry, photo: photo, number: store.numberInYear(entry.id))
-            .environment(\.brand, brand)
-            .environment(\.sealFace, face))
+            .environment(\.brand, brand))
     }
 }
 

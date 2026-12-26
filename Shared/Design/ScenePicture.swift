@@ -67,10 +67,9 @@ struct ScenePicture: View, Animatable {
     var zoom: CGFloat = 1
     var left: CGFloat = 0
 
-    /// 太阳用设置里的印面；方印当不了太阳，画一轮红日。
-    static func sun(_ face: SealFace, night: Bool, pixels: Int) -> CGImage? {
-        guard face.isOriginal || face.layoutShape == .round else { return nil }
-        return SealCache.shared.image(.init(pixels: pixels, style: SealInk.Style(tone: night ? .dark : .light, face: face)))
+    /// 太阳是那枚印。
+    static func sun(night: Bool, pixels: Int) -> CGImage? {
+        SealCache.shared.image(.init(pixels: pixels, style: SealInk.Style(tone: night ? .dark : .light)))
     }
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {

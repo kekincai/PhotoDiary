@@ -1,10 +1,9 @@
-import SealKit
 import SwiftUI
 import Photos
 import UniformTypeIdentifiers
 import UIKit
 
-/// 设置：一间邮局的大厅。最上面是一张明信片样张，换外观、主题色、印面时它跟着变；
+/// 设置：一间邮局的大厅。最上面是一张明信片样张，换外观、主题色时它跟着变；
 /// 下面四个编了号的窗口：邮票、收寄、信箱、问询，每个窗口压着一张单据。每次改动立即生效。
 /// 行首不放图标，只用行尾符号说明动作：› 进下一页，↗ 去系统设置，分享符号是导出。件在 SettingsParts.swift 和 SettingsStationery.swift。
 struct SettingsView: View {
@@ -14,7 +13,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(SealPreference.storageKey) private var sealData: Data?
     @AppStorage(BrandColor.storageKey) private var theme: BrandColor = .lake
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
@@ -35,13 +33,16 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            SettingsPage {
-                SamplePostcardHeader()
+            // 横着的 iPad 上分两栏：左边是看得见的——样张和改它的那个窗口，日戳落在底下；右边是另外三个窗口。
+            SettingsSpread { wide in
+                SamplePostcardHeader(share: wide ? 0.9 : 0.68, widest: wide ? 400 : 300)
                 stampsWindow
+                if wide { VersionPostmark() }
+            } trailing: { wide in
                 postWindow
                 boxWindow
                 enquiriesWindow
-                VersionPostmark()
+                if !wide { VersionPostmark() }
             }
             .paperBar()
             .navigationTitle("设置")
@@ -76,18 +77,18 @@ struct SettingsView: View {
                 Task { await checkNotifications() }
             }
         }
+        // iPad 上是一张大表单：横着时四个窗口一眼看全。手机上表单本来就占满一屏，这一句没有作用。
+        .presentationSizing(.page)
         .tint(.brand(hex: theme.rawValue))
-        // 设置表单在按语言重建的那层外面：主题色自己传给子页（印章页的选中点、说明格式页的示例标签）。
+        // 设置表单在按语言重建的那层外面：主题色自己传给子页（说明格式页的示例标签）。
         .environment(\.brand, .brand(hex: theme.rawValue))
-        // 设置表单是从 App 层弹出的，不在根视图的环境里：印面自己注入，印章页一改这里的印也跟着换。
-        .sealFaceFromSettings()
     }
 
     private func checkNotifications() async {
         if reminderOn, await ReminderScheduler.shared.isDenied() { reminderOn = false }
     }
 
-    // MARK: 1 邮票：深浅色、主题色、印章
+    // MARK: 1 邮票：深浅色、主题色
 
     private var stampsWindow: some View {
         SettingsCard(window: 1, title: Text("邮票")) {
@@ -101,26 +102,8 @@ struct SettingsView: View {
             if paletteOpen {
                 ExpandedCell { BrandSheet(selection: $theme) }.joinsPreviousRow()
             }
-            sealRow
         }
     }
-
-    /// 印章：填写格里写着是哪一枚，点进去换印面。印本身盖在顶上样张的邮票里，这里不再盖一枚（一屏最多一枚）。
-    private var sealRow: some View {
-        NavigationLink {
-            SealSettingsView().paperBackButton()
-        } label: {
-            SettingsRow(title: Text("印章"), value: Text(verbatim: SealSettings.written(sealFace)), symbol: "glyph.chevron.right")
-        }
-        .buttonStyle(.formRow)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("印章"))
-        .accessibilityValue(Text(SealSettings.spoken(sealFace)))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("settings-seal")
-    }
-
-    private var sealFace: SealFace { SealSettings.face(from: sealData) }
 
     // MARK: 2 收寄：提醒、语言、Apple Intelligence
 

@@ -54,8 +54,6 @@ struct RootView: View {
             }
         }
         .sensoryFeedback(.success, trigger: welcomes)
-        // 全 App 的印用设置里选的印面（设置 → 印章），改了立刻换。
-        .sealFaceFromSettings()
     }
 }
 

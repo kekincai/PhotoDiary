@@ -223,7 +223,7 @@ enum Preview {
         return cg.makeImage()!
     }
 
-    /// App 里的印：原印、四个预设印面、日期印，浅色纸和深色纸，从 96 到 20 pt（@3x）。
+    /// App 里的印：原印、日期印，浅色纸和深色纸，从 96 到 20 pt（@3x）。
     static func seals() -> CGImage {
         let cg = IconGenerator.context(1500, 1080, opaque: true)
         for (row, tone) in [SealInk.Tone.light, .dark].enumerated() {
@@ -238,12 +238,6 @@ enum Preview {
                 x += CGFloat(pixels) + 30
             }
             x = 40
-            for face in SealFace.presets.dropFirst() + [SealFace(text: "KC"), SealFace(text: "照片日記", cut: .red)] {
-                if let image = SealInk.impression(pixels: 150, style: .init(tone: tone, face: face)) {
-                    IconGenerator.put(image, in: CGRect(x: x, y: top + 360, width: 150, height: 150), cg)
-                }
-                x += 180
-            }
             for text in ["7", "24"] {
                 if let image = SealInk.dateStamp(pixels: 102, text: text, style: .init(tone: tone)) {
                     IconGenerator.put(image, in: CGRect(x: x, y: top + 384, width: 102, height: 102), cg)

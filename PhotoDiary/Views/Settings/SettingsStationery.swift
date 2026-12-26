@@ -4,13 +4,16 @@ import SwiftUI
 
 // MARK: 明信片样张
 
-/// 设置顶上的样张：和详情页一样的一张明信片，缩小、斜着放。它是活的：换深浅色、主题色、印面时，
+/// 设置顶上的样张：和详情页一样的一张明信片，缩小、斜着放。它是活的：换深浅色、主题色时，
 /// 纸边、纸边上那枚标签、邮票里的太阳都跟着变。只是给人看的，不能点。
 struct SamplePostcardHeader: View {
+    /// 占这一栏多宽，最宽多少。分两栏时一栏比手机窄不了多少，样张占得满一些。
+    var share: CGFloat = 0.68
+    var widest: CGFloat = 300
     @State private var page: CGFloat = 358
 
     var body: some View {
-        SamplePostcard(width: min(page * 0.68, 300), tag: true)
+        SamplePostcard(width: min(page * share, widest), tag: true)
             // 先画成一张图再转，斜边不起锯齿；四周留出投影的地方。
             .padding(12)
             .drawingGroup()

@@ -65,7 +65,7 @@ PHPhotoLibrary（照片说明是唯一正本）
 ## 状态归谁
 
 - `DiaryStore`、`Router`、`Intelligence`：`PhotoDiaryApp` 的 `@State`，经环境下发。
-- 设置项（主题色、外观、语言、印面、提醒）：`UserDefaults`，界面用 `@AppStorage` 读写，后台代码直接读。
+- 设置项（主题色、外观、语言、提醒）：`UserDefaults`，界面用 `@AppStorage` 读写，后台代码直接读。
 - 一次性信号（滚回顶部、地图居中、落印、追加后落到详情）：都在 `Router`，发起方写、接收方清。
 - 单例：`AssetImages`、`WatchBridge`、`WidgetBridge`、`ReminderScheduler`、`ShareProgress`、`DeepLinkInbox`、`PaperMenus`。
 

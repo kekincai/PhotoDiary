@@ -75,7 +75,7 @@ Apple 的“手记”App 会为附加的照片保存一份副本，内容锁在�
 
 ```
 Shared/             iPhone 和 Apple Watch 共用：说明格式、日期、条目模型、界面语言、品牌图形、同步数据结构
-SealKit/            印：印面、篆书“本”的矢量、画成位图。只用 CoreGraphics，图标脚本和各个目标共用，单独成静态库
+SealKit/            印：篆书“本”的矢量、画成位图。只用 CoreGraphics，图标脚本和各个目标共用，单独成静态库
 WidgetShared/       App 和小组件共用：小组件快照、photodiary:// 链接、“给最新一张照片写日记”
 PhotoDiary/         iPhone / iPad / Mac App
   App/              入口、路由、日志、晚间提醒、快捷指令、Watch 和小组件的连接
@@ -127,7 +127,7 @@ Tools/test.sh
 
 - **单元测试**（`PhotoDiaryTests/`）：内存里的假照片库（`Support/FakeLibrary.swift`），覆盖说明格式、同步、索引、写入、标签改名、Watch 消息。假照片库可以让增量读取、全量读取停在半路，用来测“同步和保存同时发生”。
 - **真实照片库测试**（`PhotoKitIntegrationTests`）：在测试模拟器的照片库里造照片和视频，真的写说明、关键词，读增量、取图取视频。PhotoKit 在哪条线程回调只有这里测得到。会往照片库里加照片，所以默认不跑，`Tools/test.sh` 用 `TEST_RUNNER_PHOTODIARY_PHOTOKIT_TESTS=1` 打开；每个测试结束后清掉自己写的说明；造的照片默认拍于 2001 年，排在照片库最后。
-- **界面测试**（`PhotoDiaryUITests/`）：像用户一样点完每一条流程——写日记、追加、编辑、清除、取消、删除、长按菜单、标签补全和改名、四种视图、日历、大图、分享、搜索、回顾、设置（外观、主题色、印章、语言、晚间提醒、隐藏的说明、说明格式、导出、重建索引；一周从哪天开始跟系统走）。每次保存后都确认 App 还在前台。App 收到 `-uiTesting` 时关掉动画、从“跟随系统”的语言开始。
+- **界面测试**（`PhotoDiaryUITests/`）：像用户一样点完每一条流程——写日记、追加、编辑、清除、取消、删除、长按菜单、标签补全和改名、四种视图、日历、大图、分享、搜索、回顾、设置（外观、主题色、语言、晚间提醒、隐藏的说明、说明格式、导出、重建索引；一周从哪天开始跟系统走）。每次保存后都确认 App 还在前台。App 收到 `-uiTesting` 时关掉动画、从“跟随系统”的语言开始。
 
 1 万篇日记规模的耗时测试默认不跑，加 `TEST_RUNNER_PERF=1` 运行（`PhotoDiaryTests/PerformanceTests.swift`）。
 

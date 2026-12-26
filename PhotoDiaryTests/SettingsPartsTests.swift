@@ -114,8 +114,8 @@ struct SettingsPartsTests {
     /// 三种语言里，每个行名最多折两行，最长的那个词放得进栏目格。
     @Test func rowNamesFitTheirColumn() throws {
         defer { AppLanguage.apply(AppLanguage.stored, persist: false); AppLanguage.apply(.chinese, persist: false) }
-        let keys = ["外观", "主题色", "印章", "晚间提醒", "提醒时间", "界面语言", "照片访问", "选择更多照片", "隐藏的说明", "说明格式",
-                    "导出全部日记", "导出诊断日志", "重建索引", "刻法", "印形", "印文", "添加…"]
+        let keys = ["外观", "主题色", "晚间提醒", "提醒时间", "界面语言", "照片访问", "选择更多照片", "隐藏的说明", "说明格式",
+                    "导出全部日记", "导出诊断日志", "重建索引", "添加…"]
         let font = UIFont.systemFont(ofSize: 15)
         for language in [AppLanguage.chinese, .japanese, .english] {
             AppLanguage.apply(language, persist: false)
@@ -310,21 +310,14 @@ struct SettingsPartsTests {
 
     // MARK: 样张、时间牌、日戳
 
-    /// 顶上的样张是活的：标签是一枚主题色的荷札，换印面时邮票里的太阳跟着换。
-    @Test func sampleFollowsThemeAndSeal() async throws {
-        func shot(_ face: SealFace) async throws -> Shot {
-            try await Shot(SamplePostcard(width: 240, tag: true).environment(\.brand, Self.brand).environment(\.sealFace, face)
-                .environment(\.colorScheme, .light), size: 260)
-        }
-        let original = try await shot(.original)
+    /// 顶上的样张是活的：标签是一枚主题色的荷札；邮票里的太阳是那枚印。
+    @Test func sampleFollowsTheme() async throws {
+        let sample = try await Shot(SamplePostcard(width: 240, tag: true).environment(\.brand, Self.brand)
+            .environment(\.colorScheme, .light), size: 260)
         let foot = CGRect(x: 8, y: 160, width: 110, height: 40)
-        #expect(original.pixels(in: foot, where: isBrand).count > 150, "纸边上没有主题色的荷札")
-        // 方印当不了太阳，画一轮红日：没有白字，红得更满。
-        let square = try await shot(SealFace(text: "山", cut: .white, shape: .square))
+        #expect(sample.pixels(in: foot, where: isBrand).count > 150, "纸边上没有主题色的荷札")
         let stamp = CGRect(x: 195, y: 2, width: 44, height: 50)
-        func red(_ shot: Shot) -> Int { shot.pixels(in: stamp) { r, g, b in r > 200 && g < 100 && b < 85 }.count }
-        #expect(red(original) > 60)
-        #expect(red(square) > red(original) + 10, "换了印面，邮票里的太阳没变：\(red(original)) → \(red(square))")
+        #expect(sample.pixels(in: stamp) { r, g, b in r > 200 && g < 100 && b < 85 }.count > 60, "邮票里没有太阳")
     }
 
     /// 时间牌、日戳：两种外观下都看得清；日戳读得出 App 名和版本。

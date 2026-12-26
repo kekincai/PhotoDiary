@@ -19,6 +19,9 @@ enum SettingsMetrics {
     }
     /// 宽屏上单据最宽这么多，居中。
     static let maxWidth: CGFloat = 640
+    /// 一页够这么宽（iPad 上横着时那张大表单）就分左右两栏，中间隔这么多。
+    static let spreadWidth: CGFloat = 840
+    static let gutter: CGFloat = 24
     /// 栏目格的宽度，按界面语言最长的词定，跟着字号放大。放不下的行名折成两行，不截断。
     static var column: CGFloat {
         switch AppLanguage.current {
@@ -43,18 +46,75 @@ extension Color {
 struct SettingsPage<Content: View>: View {
     var spacing: CGFloat = Metrics.Spacing.xl
     var top: CGFloat = Metrics.Spacing.l
+    var maxWidth: CGFloat = SettingsMetrics.maxWidth
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) { content }
-                .frame(maxWidth: SettingsMetrics.maxWidth)
+                .frame(maxWidth: maxWidth)
                 .padding(.horizontal, Metrics.page)
                 .padding(.top, top)
                 .padding(.bottom, Metrics.Spacing.xxl)
                 .frame(maxWidth: .infinity)
         }
         .background(Color.canvas)
+    }
+}
+
+/// 分两栏的一页，设置和它的三个子页都是：够宽（iPad 上横着时那张大表单）左右并排，一眼看全，不用滚；
+/// 窄的时候左栏在上、右栏接在下面，就是手机上那一列。两种排法是同一棵视图：转屏时展开着的行、打到一半的字都还在。
+/// 两个闭包拿到的是这一页现在分没分栏：页尾的日戳这类东西，分栏时跟左栏，不分时放最后。
+struct SettingsSpread<Leading: View, Trailing: View>: View {
+    var spacing: CGFloat = Metrics.Spacing.xl
+    var top: CGFloat = Metrics.Spacing.l
+    /// 右栏没有东西的时候传 false：不分栏，一列居中。
+    var splits = true
+    @ViewBuilder let leading: (_ wide: Bool) -> Leading
+    @ViewBuilder let trailing: (_ wide: Bool) -> Trailing
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let wide = splits && width >= SettingsMetrics.spreadWidth
+        SettingsPage(spacing: 0, top: top, maxWidth: wide ? SettingsMetrics.maxWidth * 2 + SettingsMetrics.gutter : SettingsMetrics.maxWidth) {
+            SpreadColumns(wide: wide, gap: wide ? SettingsMetrics.gutter : spacing) {
+                VStack(alignment: .leading, spacing: spacing) { leading(wide) }
+                VStack(alignment: .leading, spacing: spacing) { trailing(wide) }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// 两栏的摆法。并排时两栏一样宽、顶对齐：栏里的东西再宽也撑不动栏（说明格式页的明信片是按栏宽画的，栏跟着它变宽就没完了）。
+/// 不并排时上下接着排，空的那一栏不占间距。
+private struct SpreadColumns: Layout {
+    var wide: Bool
+    var gap: CGFloat
+
+    private func column(_ width: CGFloat) -> CGFloat { wide ? max((width - gap) / 2, 0) : width }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column(width), height: nil)).height }
+        let filled = heights.filter { $0 > 0 }
+        let height = wide ? heights.max() ?? 0 : filled.reduce(0, +) + gap * CGFloat(max(filled.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = column(bounds.width)
+        var x = bounds.minX, y = bounds.minY
+        for subview in subviews {
+            let size = ProposedViewSize(width: column, height: nil)
+            subview.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: size)
+            if wide {
+                x += column + gap
+            } else {
+                let height = subview.sizeThatFits(size).height
+                if height > 0 { y += height + gap }
+            }
+        }
     }
 }
 

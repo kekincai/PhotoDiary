@@ -13,8 +13,12 @@ struct CaptionFormatView: View {
     var body: some View {
         let sample = CaptionSample.current
         let segments = sample.display.displaySegments
-        SettingsPage(spacing: 40) {
+        // 分两栏时两种读法并排：左边读到的，右边存着的。
+        SettingsSpread(spacing: 40) { _ in
             VStack(alignment: .leading, spacing: 0) {
+                // 量这一栏有多宽。量在一条不占地方的线上，不量整栏：明信片是按量到的宽画的定宽，栏变窄时（先按一列排、再分成两栏）整栏被它撑着，量不到变窄。
+                Color.clear.frame(height: 0)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 SamplePostcard(width: min(width, 480))
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
@@ -63,8 +67,7 @@ struct CaptionFormatView: View {
                 .padding(.horizontal, SettingsMetrics.inset)
                 .padding(.top, 24)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-
+        } trailing: { _ in
             SettingsCard(title: Text("照片中的说明"), footer: Text("日记在照片的说明里，删除 App 不会丢失。")) {
                 // 原文：换行、标签、日期行都原样保留，日期行是存储格式，不按界面语言改写。
                 Text(verbatim: sample.caption)

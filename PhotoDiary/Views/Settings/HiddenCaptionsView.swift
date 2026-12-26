@@ -10,7 +10,8 @@ struct HiddenCaptionsView: View {
     var body: some View {
         let counts = store.hiddenCaptionCounts()
         let suggestions = store.frequentShortCaptions()
-        SettingsPage {
+        // 分两栏时左边是已隐藏的，右边是可以隐藏的：点右边一行，它到左边去。没有常见的短说明就不分栏。
+        SettingsSpread(splits: !suggestions.isEmpty) { _ in
             SettingsCard(title: Text("已隐藏"),
                          footer: Text("整条说明匹配时，这些照片不列入日记。忽略首尾空白和大小写，不修改照片说明。")) {
                 if captions.isEmpty {
@@ -25,6 +26,7 @@ struct HiddenCaptionsView: View {
                 }
                 AddCaptionRow(existing: captions, add: hide)
             }
+        } trailing: { _ in
             if !suggestions.isEmpty {
                 SettingsCard(title: Text("常见的短说明")) {
                     ForEach(suggestions, id: \.caption) { item in

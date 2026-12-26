@@ -10,7 +10,6 @@ struct PermissionView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @Environment(\.displayScale) private var displayScale
-    @Environment(\.sealFace) private var sealFace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var requesting = false
     @State private var appeared = false
@@ -119,7 +118,7 @@ struct PermissionView: View {
             .shadow(color: .black.opacity(0.14), radius: 7, y: 4)
             .overlay {
                 ScenePicture(rise: sunrise ?? (night ? 0 : 1), climb: 0, look: night ? .night : .day, night: night,
-                             sun: ScenePicture.sun(sealFace, night: night, pixels: Int(40 * displayScale)), zoom: 1.107, left: 0.05)
+                             sun: ScenePicture.sun(night: night, pixels: Int(40 * displayScale)), zoom: 1.107, left: 0.05)
                     .clipShape(.rect(cornerRadius: 1.5))
                     .padding(10)
             }

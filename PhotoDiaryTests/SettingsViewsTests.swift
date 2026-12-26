@@ -255,8 +255,6 @@ struct SettingsViewsTests {
             })
             try save("segments", scale: 3, VStack(spacing: 14) {
                 ForEach(Appearance.allCases) { AppearanceSegments(selection: .constant($0)).frame(width: 222) }
-                SettingsSegments(name: Text(verbatim: "刻法"), options: [0, 1], selection: .constant(0)) { ["白文", "朱文"][$0] }.frame(width: 222)
-                SettingsSegments(name: Text(verbatim: "印形"), options: [0, 1], selection: .constant(0)) { ["方", "圆"][$0] }.frame(width: 222).disabled(true)
                 AppearanceSegments(selection: .constant(.light)).frame(width: 110)
             })
             try save("segments-closeup", scale: 12, AppearanceSegments(selection: .constant(.light)).frame(width: 222))
@@ -343,7 +341,7 @@ struct SettingsViewsTests {
         for language in ["en", "ja"] {
             let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
             let bundle = try #require(Bundle(path: path))
-            for key in ["拷贝", "已拷贝", "小时", "分钟", "清除", "邮票", "收寄", "信箱", "问询", "刻法", "印形", "%lld 条"] {
+            for key in ["拷贝", "已拷贝", "小时", "分钟", "清除", "邮票", "收寄", "信箱", "问询", "%lld 条"] {
                 #expect(bundle.localizedString(forKey: key, value: "缺", table: nil) != "缺", "\(language)：\(key)")
             }
         }

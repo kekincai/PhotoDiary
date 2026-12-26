@@ -7,7 +7,6 @@ import SwiftUI
 struct SceneCard: View {
     @Environment(DiaryStore.self) private var store
     @Environment(Router.self) private var router
-    @Environment(\.sealFace) private var face
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     @State private var rise: CGFloat = 0
@@ -19,7 +18,7 @@ struct SceneCard: View {
         TimelineView(.everyMinute) { timeline in
             let moment = Moment(timeline.date)
             ScenePicture(rise: rise, replay: CGFloat(replay.count), climb: moment.yearProgress, look: moment.look, night: moment.night,
-                         drift: moment.drift, sun: ScenePicture.sun(face, night: moment.night, pixels: Int(120 * displayScale)))
+                         drift: moment.drift, sun: ScenePicture.sun(night: moment.night, pixels: Int(120 * displayScale)))
                 .aspectRatio(1 / (1 - StampScene.liveTop), contentMode: .fit)
                 .contentShape(.rect)
                 .onTapGesture(perform: play)

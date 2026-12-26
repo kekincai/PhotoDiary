@@ -53,7 +53,8 @@ enum BrandColor: String, CaseIterable, Identifiable {
         if let stored = defaults.string(forKey: storageKey), BrandColor(rawValue: stored) == nil {
             defaults.set(nearest(to: stored).rawValue, forKey: storageKey)
         }
-        for key in ["brandCustom", "weekStart"] { defaults.removeObject(forKey: key) }
+        // seal.face：以前能换印面时存的那一枚，2026-12-26 起印只有原印。
+        for key in ["brandCustom", "weekStart", "seal.face"] { defaults.removeObject(forKey: key) }
     }
 }
 

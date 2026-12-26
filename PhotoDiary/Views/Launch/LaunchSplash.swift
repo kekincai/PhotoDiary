@@ -39,8 +39,7 @@ struct LaunchSplash: View {
     var body: some View {
         ZStack {
             Color("LaunchBackground").ignoresSafeArea()
-            // 印面跟设置走（设置 → 印章）。直接写进 style：开屏在根视图注入环境之前就要画。
-            SealMark(width: DiarySeal.launchSize, style: SealInk.Style(tone: palette.inkTone, face: SealPreference.current))
+            SealMark(width: DiarySeal.launchSize, style: SealInk.Style(tone: palette.inkTone))
                 .scaleEffect(pressed ? 0.9 : 1)
             if slow && !leaving {
                 // 印的下沿往下 28 pt。

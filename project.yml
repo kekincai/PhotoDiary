@@ -22,7 +22,7 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     DEVELOPMENT_TEAM: B82CAW4M9Y
 targets:
-  # 画印的纯计算（SealInk、印面 SealFace、篆书“本”的矢量 Mark）。单独成静态库，图标脚本和各个目标共用，Debug 也按 -O 编：
+  # 画印的纯计算（SealInk、篆书“本”的矢量 Mark）。单独成静态库，图标脚本和各个目标共用，Debug 也按 -O 编：
   # 印在主线程上同步画。别搬回 App 目标，见 docs/seal-design.md。
   # 每个平台一个目标（SealKit_iOS、SealKit_watchOS），模块名都是 SealKit。静态库不嵌入、不签名。
   SealKit:
